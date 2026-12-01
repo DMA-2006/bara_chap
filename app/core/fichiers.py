@@ -1,0 +1,123 @@
+"""Contrôle des fichiers reçus. Le nom et le type annoncés par l'envoyeur sont ignorés."""
+
+from dataclasses import dataclass
+from io import BytesIO
+from typing import Literal
+
+from fastapi import UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from app.core.config import get_settings
+from app.core.errors import ErreurMetier
+
+PIXELS_MAX = 40_000_000
+_QUALITES = (85, 75, 65, 55, 45)
+
+
+@dataclass(frozen=True)
+class FichierPret:
+    type: Literal["photo", "vocal"]
+    type_mime: str
+    extension: str
+    contenu: bytes
+
+
+def _format_non_accepte() -> ErreurMetier:
+    return ErreurMetier(
+        415, "format_non_accepte", "Formats acceptés : photo JPEG, PNG ou WebP, note vocale"
+    )
+
+
+def _trop_gros() -> ErreurMetier:
+    return ErreurMetier(413, "fichier_trop_gros", "Fichier trop volumineux")
+
+
+def _est_une_image(debut: bytes) -> bool:
+    return (
+        debut.startswith(b"\xff\xd8\xff")
+        or debut.startswith(b"\x89PNG\r\n\x1a\n")
+        or (debut[:4] == b"RIFF" and debut[8:12] == b"WEBP")
+    )
+
+
+def _format_audio(debut: bytes) -> tuple[str, str] | None:
+    """Renvoie (type MIME, extension) pour les formats des enregistreurs de téléphone."""
+    if debut.startswith(b"OggS"):
+        return "audio/ogg", "ogg"
+    if debut.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm", "webm"
+    if debut.startswith(b"#!AMR"):
+        return "audio/amr", "amr"
+    if debut.startswith(b"ID3") or debut[:2] in (b"\xff\xfb", b"\xff\xf3"):
+        return "audio/mpeg", "mp3"
+    if debut[:4] == b"RIFF" and debut[8:12] == b"WAVE":
+        return "audio/wav", "wav"
+    # Conteneur MP4 : on liste les marques admises, les photos HEIC utilisent le même.
+    if debut[4:8] == b"ftyp" and debut[8:12] in (
+        b"M4A ",
+        b"mp41",
+        b"mp42",
+        b"isom",
+        b"iso2",
+        b"iso5",
+        b"iso6",
+        b"3gp4",
+        b"3gp5",
+        b"dash",
+    ):
+        return "audio/mp4", "m4a"
+    return None
+
+
+def preparer_photo(
+    contenu: bytes, dimension_max: int = 1600, octets_max: int = 300 * 1024
+) -> FichierPret:
+    """Réécrit la photo : JPEG léger, bien orienté, sans aucune métadonnée (dont le GPS)."""
+    try:
+        with Image.open(BytesIO(contenu), formats=["JPEG", "PNG", "WEBP"]) as source:
+            # Vérifié avant de décompresser : une petite image peut cacher des milliards de pixels.
+            if source.width * source.height > PIXELS_MAX:
+                raise _trop_gros()
+            droite = ImageOps.exif_transpose(source).convert("RGBA")
+    except Image.DecompressionBombError as erreur:
+        raise _trop_gros() from erreur
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as erreur:
+        raise _format_non_accepte() from erreur
+
+    # Une image neuve sur fond blanc : rien de l'originale n'est recopié hormis les pixels.
+    propre = Image.new("RGB", droite.size, "white")
+    propre.paste(droite, mask=droite.getchannel("A"))
+
+    dimension = dimension_max
+    while True:
+        reduite = propre.copy()
+        reduite.thumbnail((dimension, dimension))
+        for qualite in _QUALITES:
+            sortie = BytesIO()
+            reduite.save(sortie, "JPEG", quality=qualite, optimize=True)
+            if sortie.tell() <= octets_max:
+                return FichierPret("photo", "image/jpeg", "jpg", sortie.getvalue())
+        dimension = int(dimension * 0.8)
+
+
+def lire_envoi(envoi: UploadFile, maximum: int) -> bytes:
+    contenu = envoi.file.read(maximum + 1)
+    if len(contenu) > maximum:
+        raise _trop_gros()
+    if not contenu:
+        raise _format_non_accepte()
+    return contenu
+
+
+def preparer_envoi(envoi: UploadFile) -> FichierPret:
+    """Accepte une photo ou une note vocale."""
+    reglages = get_settings()
+    contenu = lire_envoi(envoi, reglages.taille_max_photo_recue)
+    if _est_une_image(contenu[:12]):
+        return preparer_photo(contenu)
+    audio = _format_audio(contenu[:12])
+    if audio is None:
+        raise _format_non_accepte()
+    if len(contenu) > reglages.taille_max_vocal:
+        raise _trop_gros()
+    return FichierPret("vocal", audio[0], audio[1], contenu)

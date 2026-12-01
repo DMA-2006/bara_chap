@@ -1,0 +1,17 @@
+# Réglages et secrets
+.env
+.env.*
+!.env.example
+
+# Fichiers envoyés par les utilisateurs
+var/
+# Sauvegardes : elles contiennent des données personnelles
+*.dump
+sauvegarde-*
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.log

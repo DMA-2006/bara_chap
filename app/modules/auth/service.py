@@ -1,0 +1,193 @@
+import hmac
+import logging
+import math
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.database import verrouiller
+from app.core.errors import ErreurMetier
+from app.core.horloge import maintenant
+from app.core.lots import Bilan
+from app.core.securite import (
+    empreinte_adresse,
+    empreinte_code,
+    empreinte_jeton,
+    nouveau_code_sms,
+    nouveau_jeton,
+)
+from app.modules.auth.models import CodeOtp, SessionUtilisateur
+from app.modules.auth.schemas import Inscription
+from app.modules.auth.sessions import ouvrir_session
+from app.modules.auth.sms import EnvoiSms
+from app.modules.comptes import service as comptes
+from app.modules.comptes.models import Role, Utilisateur
+
+logger = logging.getLogger(__name__)
+
+GARDE_DES_CODES = timedelta(days=2)
+# Après leur expiration ou leur révocation, pour pouvoir enquêter sur un abus récent.
+GARDE_DES_SESSIONS = timedelta(days=7)
+
+
+def _code_invalide() -> ErreurMetier:
+    return ErreurMetier(400, "code_invalide", "Code invalide ou expiré")
+
+
+def _trop_de_demandes(attente_secondes: float) -> ErreurMetier:
+    attente = max(1, math.ceil(attente_secondes))
+    return ErreurMetier(
+        429,
+        "trop_de_demandes",
+        "Trop de demandes de code, réessayez plus tard",
+        {"Retry-After": str(attente)},
+    )
+
+
+def _envois_depuis(db: Session, depuis: datetime, condition) -> list[datetime]:
+    """Dates des codes envoyés depuis un instant, le plus récent d'abord."""
+    requete = select(CodeOtp.cree_le).where(condition, CodeOtp.cree_le > depuis)
+    return list(db.scalars(requete.order_by(CodeOtp.cree_le.desc())))
+
+
+def _verifier_les_limites(db: Session, telephone: str, origine: str | None) -> None:
+    """Par numéro (délai, heure, jour) et par adresse : le budget des SMS est protégé."""
+    reglages = get_settings()
+    instant = maintenant()
+    un_jour, une_heure = timedelta(days=1), timedelta(hours=1)
+    sur_un_jour = _envois_depuis(db, instant - un_jour, CodeOtp.telephone == telephone)
+    sur_une_heure = [envoi for envoi in sur_un_jour if envoi > instant - une_heure]
+
+    delai = timedelta(seconds=reglages.otp_delai_renvoi_secondes)
+    if sur_un_jour and instant - sur_un_jour[0] < delai:
+        raise _trop_de_demandes((sur_un_jour[0] + delai - instant).total_seconds())
+    # La limite du jour d'abord : son attente est la plus longue. Elle borne aussi le
+    # nombre de codes qu'on peut essayer de deviner sur un compte.
+    if len(sur_un_jour) >= reglages.otp_max_par_jour:
+        liberation = sur_un_jour[reglages.otp_max_par_jour - 1] + un_jour
+        raise _trop_de_demandes((liberation - instant).total_seconds())
+    if len(sur_une_heure) >= reglages.otp_max_par_heure:
+        liberation = sur_une_heure[reglages.otp_max_par_heure - 1] + une_heure
+        raise _trop_de_demandes((liberation - instant).total_seconds())
+
+    if origine is None:
+        return
+    # Toujours pris après celui du numéro : deux demandes ne s'attendent jamais en rond.
+    verrouiller(db, f"origine:{origine}")
+    depuis_ladresse = _envois_depuis(db, instant - une_heure, CodeOtp.origine == origine)
+    if len(depuis_ladresse) >= reglages.otp_max_par_ip_par_heure:
+        liberation = depuis_ladresse[reglages.otp_max_par_ip_par_heure - 1] + une_heure
+        raise _trop_de_demandes((liberation - instant).total_seconds())
+
+
+def demander_code(db: Session, sms: EnvoiSms, telephone: str, adresse: str | None = None) -> None:
+    reglages = get_settings()
+    # Verrou par numéro : des demandes simultanées ne contournent pas les limites.
+    verrouiller(db, telephone)
+    origine = empreinte_adresse(adresse) if adresse else None
+    _verifier_les_limites(db, telephone, origine)
+
+    instant = maintenant()
+    code = nouveau_code_sms()
+    ligne = CodeOtp(
+        telephone=telephone,
+        origine=origine,
+        empreinte=empreinte_code(telephone, code),
+        cree_le=instant,
+        expire_le=instant + timedelta(minutes=reglages.otp_duree_minutes),
+    )
+    db.add(ligne)
+    db.commit()
+
+    try:
+        sms.envoyer(
+            telephone,
+            f"BARA'CHAP : votre code est {code}. "
+            f"Il expire dans {reglages.otp_duree_minutes} minutes.",
+        )
+    except Exception as erreur:
+        logger.exception("Échec de l'envoi d'un SMS")
+        # Un SMS non parti ne doit pas bloquer la tentative suivante.
+        db.delete(ligne)
+        db.commit()
+        raise ErreurMetier(503, "sms_indisponible", "Envoi de SMS indisponible") from erreur
+
+
+def verifier_code(db: Session, telephone: str, code: str) -> tuple[Utilisateur | None, str]:
+    """Renvoie (utilisateur, jeton de session) ou (None, jeton d'inscription)."""
+    reglages = get_settings()
+    # FOR UPDATE : des essais simultanés sont comptés un par un.
+    ligne = db.scalar(
+        select(CodeOtp)
+        .where(CodeOtp.telephone == telephone)
+        .order_by(CodeOtp.cree_le.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    instant = maintenant()
+    if ligne is None or ligne.utilise_le is not None or ligne.expire_le <= instant:
+        raise _code_invalide()
+    if ligne.essais >= reglages.otp_max_essais:
+        raise ErreurMetier(429, "trop_d_essais", "Trop d'essais, demandez un nouveau code")
+
+    ligne.essais += 1
+    if not hmac.compare_digest(ligne.empreinte, empreinte_code(telephone, code)):
+        db.commit()  # l'essai raté doit être conservé
+        raise _code_invalide()
+
+    ligne.utilise_le = instant
+    utilisateur = comptes.trouver_par_telephone(db, telephone)
+    if utilisateur is None:
+        jeton = nouveau_jeton()
+        ligne.empreinte_inscription = empreinte_jeton(jeton)
+        ligne.inscription_expire_le = instant + timedelta(
+            minutes=reglages.inscription_duree_minutes
+        )
+        db.commit()
+        return None, jeton
+
+    if not utilisateur.actif:
+        db.commit()
+        raise ErreurMetier(403, "compte_desactive", "Ce compte est désactivé")
+    jeton = ouvrir_session(db, utilisateur.id)
+    db.commit()
+    return utilisateur, jeton
+
+
+def purger(db: Session) -> Bilan:
+    """Efface les codes et les connexions qui ne servent plus à rien."""
+    instant = maintenant()
+    # Deux jours : les limites d'envoi regardent les dernières 24 heures.
+    codes = db.execute(delete(CodeOtp).where(CodeOtp.cree_le < instant - GARDE_DES_CODES))
+    limite = instant - GARDE_DES_SESSIONS
+    sessions = db.execute(
+        delete(SessionUtilisateur).where(
+            or_(SessionUtilisateur.expire_le < limite, SessionUtilisateur.revoquee_le < limite)
+        )
+    )
+    db.commit()
+    return Bilan(traites=codes.rowcount + sessions.rowcount)
+
+
+def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str]:
+    ligne = db.scalar(
+        select(CodeOtp)
+        .where(
+            CodeOtp.empreinte_inscription == empreinte_jeton(donnees.jeton_inscription),
+            CodeOtp.inscription_expire_le > maintenant(),
+        )
+        .with_for_update()
+    )
+    if ligne is None:
+        raise ErreurMetier(
+            401, "inscription_expiree", "Inscription expirée, demandez un nouveau code"
+        )
+    # Le numéro vient du code vérifié, jamais du corps de la requête.
+    utilisateur = comptes.ajouter_utilisateur(db, ligne.telephone, donnees.nom, Role.CLIENT)
+    comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)
+    ligne.empreinte_inscription = None
+    jeton = ouvrir_session(db, utilisateur.id)
+    db.commit()
+    return utilisateur, jeton

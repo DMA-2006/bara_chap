@@ -1,0 +1,488 @@
+# BARA'CHAP — backend
+
+API FastAPI de BARA'CHAP : réparations et petits travaux à Abidjan. La référence
+fonctionnelle est le cahier des charges v2.
+
+## Prérequis
+
+- [uv](https://docs.astral.sh/uv/) (installe Python 3.13 tout seul)
+- Docker Desktop, démarré
+
+## Démarrer
+
+Toutes les commandes se lancent depuis la racine du projet.
+
+```powershell
+Copy-Item .env.example .env        # la première fois seulement, puis remplir SECRET_KEY
+uv sync                            # installe les dépendances
+docker compose up -d --wait        # démarre PostgreSQL (port 5434)
+uv run alembic upgrade head        # applique les migrations
+uv run uvicorn app.main:app --reload --port 8001
+```
+
+Dans un second terminal, les tâches automatiques (voir plus bas) :
+
+```powershell
+uv run python -m app.cli planifier
+```
+
+- Documentation interactive : <http://127.0.0.1:8001/docs> (désactivée en production)
+- État de l'API et de la base : <http://127.0.0.1:8001/api/v1/health>
+
+Le premier administrateur se crée en ligne de commande :
+
+```powershell
+uv run python -m app.cli creer-admin --telephone 0700000000 --nom "Prénom Nom"
+```
+
+## Connexion
+
+Tout le monde se connecte avec son numéro et un code reçu par SMS. En développement,
+le code s'affiche dans le terminal du serveur.
+
+1. `POST /api/v1/auth/code` avec `{"telephone": "0700000000"}`.
+2. `POST /api/v1/auth/verifier` avec le numéro et le code.
+   - Compte existant : la réponse contient le `jeton`.
+   - Nouveau numéro : la réponse contient un `jeton_inscription`, à envoyer à
+     `POST /api/v1/auth/inscription` avec le nom et l'entreprise du client.
+3. Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utiliser le
+   bouton « Authorize ».
+
+| Règle | Valeur |
+|---|---|
+| Validité d'un code | 5 minutes, 5 essais |
+| Envois par numéro | 1 par minute, 5 par heure, 10 par jour |
+| Envois par adresse IP | 30 par heure (les adresses ne sont pas enregistrées en clair) |
+| Durée d'une connexion | 30 jours, révocable (déconnexion, désactivation du compte) |
+| Numéros acceptés | Mobiles ivoiriens (01, 05, 07) |
+
+Les erreurs métier ont la forme `{"detail": "message", "code": "identifiant_stable"}`.
+Les frontends doivent se fier au `code`.
+
+## Qui peut faire quoi
+
+| Action | Client | Réparateur | Opérateur | Admin |
+|---|---|---|---|---|
+| Voir son compte (`/moi`) | Oui | Oui | Oui | Oui |
+| Modifier sa propre entreprise | Oui | | | |
+| Consulter entreprises et réparateurs | | | Oui | Oui |
+| Créer, modifier, valider, suspendre | | | | Oui |
+| Modifier les paramètres | | | | Oui |
+| Créer une demande | Oui | | | |
+| Voir et annuler une demande | Les siennes | | Toutes | Toutes |
+| Prendre en charge, lire le journal | | | Oui | Oui |
+| Lire et envoyer des messages | Son fil | Son fil | Tous les fils | Tous les fils |
+| Consulter un réparateur, voir toutes les offres | | | Oui | Oui |
+| Proposer un prix, renoncer | | Ses offres | | |
+| Préparer et envoyer un devis, relancer | | | Oui | Oui |
+| Envoyer un devis sous la marge minimale | | | | Oui, avec un motif |
+| Voir les devis | Les siens, sans coûts ni marge | | Oui | Oui |
+| Accepter ou refuser un devis | Les siens | | | |
+| Retirer un devis sans réponse | | | Oui | Oui |
+| Saisir ou corriger un paiement | | | | Oui |
+| Voir les paiements | Les siens | Les siens | Tous | Tous |
+| Émettre une facture | | | | Oui |
+| Voir les factures | Les siennes | | Toutes | Toutes |
+| Voir les finances d'un dossier, l'encours d'un client | | | Oui | Oui |
+| Liste des réparateurs à payer, retenues | | | | Oui |
+| Ouvrir un litige | Ses demandes | Ses missions | Oui | Oui |
+| Trancher un litige, ajuster une annulation | | | | Oui |
+| Signaler une panne sous garantie | Ses demandes | | Oui | Oui |
+| Planifier et clore un retour | | | Oui | Oui |
+| Indiquer le lieu et le contact sur place | Oui | | Oui | Oui |
+| Affecter, changer le créneau, remplacer | | | Oui | Oui |
+| Affecter un remplaçant sous la marge minimale | | | | Oui, avec un motif |
+| Voir l'intervention | La sienne, sans prix | Ses missions | Toutes | Toutes |
+| Envoyer des photos, démarrer, terminer, signaler un complément | | Ses missions | | |
+| Valider le travail | Le sien | | | |
+| Voir la pièce d'identité d'un réparateur | | | | Oui |
+| Voir les relances, les indicateurs, les tâches | | | | Oui |
+
+La matrice complète est vérifiée par `tests/test_droits.py` : une nouvelle route y fait
+échouer les tests tant que ses droits n'y sont pas déclarés.
+
+## Demandes, messages et fichiers
+
+| Action | Route (préfixe `/api/v1`) |
+|---|---|
+| Créer, lister, lire | `POST /demandes`, `GET /demandes`, `GET /demandes/{id}` |
+| Prendre en charge, annuler | `POST /demandes/{id}/prendre-en-charge`, `.../annuler` |
+| Historique des statuts | `GET /demandes/{id}/journal` |
+| Photos et vocaux de la panne | `POST` et `GET /demandes/{id}/pieces-jointes` |
+| Messages | `GET` et `POST /demandes/{id}/messages`, `POST .../messages/fichier` |
+| Télécharger un fichier | `GET /pieces-jointes/{id}/contenu` |
+| Fils d'un réparateur | `GET /moi/fils` |
+
+### Réseau faible : `cle_envoi`
+
+Chaque création (demande, message, fichier) porte un identifiant `cle_envoi` (UUID)
+choisi par le téléphone. En cas de coupure, **renvoyer avec la même clé** : le serveur
+répond 200 avec ce qu'il avait déjà reçu, sans doublon. Un nouvel envoi doit avoir une
+nouvelle clé.
+
+Pour les nouveaux messages, rappeler `GET .../messages?apres=<dernier numero reçu>`.
+
+### Fils de discussion
+
+- Le client et BARA'CHAP échangent dans le fil `client`.
+- Chaque réparateur a son propre fil avec BARA'CHAP : le personnel précise
+  `canal=reparateur` et `reparateur_id`.
+- Seul le personnel ouvre un fil réparateur, en écrivant à un réparateur validé et actif
+  ou en le consultant.
+- Un réparateur ne voit ni les autres fils, ni les fichiers du client, sauf ceux que
+  BARA'CHAP partage avec lui en le consultant. Il n'a l'adresse qu'une fois affecté.
+
+### Fichiers
+
+| Type | Formats | Limite reçue | Traitement |
+|---|---|---|---|
+| Photo | JPEG, PNG, WebP | 5 Mo | Réécrite en JPEG sous 300 Ko, sans métadonnées (GPS compris) |
+| Note vocale | OGG, WebM, M4A, AMR, MP3, WAV | 2 Mo | Conservée telle quelle |
+
+Dix fichiers au plus par demande (hors messages), ajoutés tant qu'elle est `NOUVELLE` ou
+`EN_QUALIFICATION`. Les fichiers sont dans `var/fichiers/` (réglable avec
+`DOSSIER_STOCKAGE`) : à sauvegarder en même temps que la base.
+
+## Prix : offres et devis
+
+| Étape | Qui | Route (préfixe `/api/v1`) |
+|---|---|---|
+| Consulter un réparateur | Personnel | `POST /demandes/{id}/offres` |
+| Voir ses consultations | Réparateur | `GET /moi/offres`, `GET /moi/offres/{id}` |
+| Envoyer son prix, renoncer | Réparateur | `PUT /moi/offres/{id}/prix`, `POST .../decliner` |
+| Comparer, écarter une offre | Personnel | `GET /demandes/{id}/offres`, `POST .../refuser` |
+| Calculer la marge sans envoyer | Personnel | `GET /demandes/{id}/devis/simulation` |
+| Envoyer le devis | Personnel | `POST /demandes/{id}/devis` |
+| Lire les devis | Client, personnel | `GET /demandes/{id}/devis` |
+| Accepter, refuser | Client | `POST .../devis/{devis_id}/accepter` ou `/refuser` |
+| Relancer après un refus | Personnel | `POST /demandes/{id}/relancer` |
+
+- La consultation se fait sur une demande `EN_QUALIFICATION`. Le texte lu par le
+  réparateur est **rédigé par BARA'CHAP** : la description du client n'est jamais
+  transmise telle quelle. N'y mettre ni coordonnées ni prix.
+- Le réparateur corrige son prix librement tant que le devis n'est pas parti.
+- Le devis copie les coûts de l'offre : ils ne changent plus ensuite.
+- L'acompte, les frais et la marge sont calculés par le serveur.
+- Le client accepte : la demande reste `DEVIS_ENVOYE` jusqu'à la saisie de l'acompte,
+  et le devis n'expire plus. Les autres offres sont écartées. Le personnel voit
+  `accord_client_le` sur la demande.
+- Un devis sans réponse se **retire** avec un motif (`POST .../devis/{devis_id}/retirer`),
+  pour le corriger.
+- Annuler la demande annule le devis et écarte toutes les offres.
+
+### Marge
+
+Marge = prix client − main-d'œuvre − matériaux − frais de paiement. Elle doit atteindre
+**à la fois** 20 % du prix client et 5 000 F. Avec 3 % de frais et un coût de 42 000 F,
+le prix minimal est de 54 546 F.
+
+La contrainte « prix client ≥ coût × 1,25 » du modèle de données du cahier des charges
+n'est pas appliquée : elle laisse passer des marges inférieures à 20 %.
+
+### Expiration
+
+Passé son échéance, un devis ne peut plus être accepté et s'affiche `expire`. La demande
+passe à `DEVIS_REFUSE` à la prochaine action sur ce devis, ou au passage de la tâche
+`expirer-devis`.
+
+## Terrain : acompte, intervention, validation
+
+| Étape | Qui | Route (préfixe `/api/v1`) | Statut obtenu |
+|---|---|---|---|
+| Saisir l'acompte | Admin | `POST /demandes/{id}/paiements` | `ACCEPTEE` |
+| Indiquer le lieu | Client, personnel | `PUT /demandes/{id}/localisation` | |
+| Affecter | Personnel | `POST /demandes/{id}/affecter` | `AFFECTEE` |
+| Voir sa mission | Réparateur | `GET /moi/interventions` | |
+| Voir qui vient | Client | `GET /demandes/{id}/intervention`, `.../photo-reparateur` | |
+| Photos « avant », démarrer | Réparateur | `POST /moi/interventions/{id}/photos`, `.../demarrer` | `EN_COURS` |
+| Photos « après », terminer | Réparateur | `.../photos`, `.../terminer` | `PREUVES_ENVOYEES` |
+| Valider | Client | `POST /demandes/{id}/valider` | `VALIDEE` |
+
+- **Acompte** : saisi à la main, après l'accord du client, en une ou plusieurs fois. La
+  référence (transaction ou reçu) empêche une double saisie. `ACCEPTEE` quand le total
+  atteint le montant du devis. D'autres acomptes restent possibles jusqu'à la facture.
+- **Affectation** : acompte encaissé, réparateur validé **avec photo**, lieu (position ou
+  adresse) et contact sur place, créneau futur avec fuseau.
+- **Remplacement** (avant le début des travaux) : `.../desaffecter` avec un motif, puis
+  consulter un autre réparateur et affecter avec son `offre_id`. Le prix client ne change
+  pas ; sous la marge minimale, un administrateur doit déroger.
+- **Preuves** : au moins 2 photos avant, 2 après, datées par le serveur. Le client les voit
+  une fois le travail terminé.
+- **Adresse** : le réparateur la reçoit à l'affectation et la perd à la validation ou s'il
+  est remplacé.
+
+### Travail en plus (RG5)
+
+1. Le réparateur le signale : `POST /moi/interventions/{id}/complement`.
+2. Le personnel envoie un devis complémentaire (`POST /demandes/{id}/devis` avec l'offre
+   et un `objet` lisible par le client). Marge minimale : 20 %, sans les 5 000 F. Pas
+   d'acompte.
+3. Le client accepte ou refuse. Le réparateur suit la `reponse` dans sa mission et ne fait
+   le travail en plus que si elle vaut `accepte`.
+
+Tant que la réponse manque, le travail ne peut pas être déclaré terminé. Pour débloquer :
+écarter la demande (`.../offres/{offre_id}/refuser`).
+
+### Validation automatique
+
+Sans réponse du client sous 48 h, la tâche `valider-interventions` valide le travail. Un
+litige ouvert la suspend. La validation démarre la garantie de 30 jours.
+
+## Argent : paiements, factures, retenues
+
+BARA'CHAP n'encaisse et ne verse rien par l'application : un administrateur **saisit** ce
+qui a été payé. Aucun solde n'est enregistré, tout se calcule à partir des paiements.
+
+### Les cinq paiements (`POST /demandes/{id}/paiements`)
+
+| `objet` | Sens | Quand | Au plus |
+|---|---|---|---|
+| `acompte` | Client → BARA'CHAP | De l'accord à la facture | Le prix convenu |
+| `solde` | Client → BARA'CHAP | Après la facture, ou frais d'annulation | Ce qui reste dû |
+| `materiaux` | BARA'CHAP → réparateur | Dès l'affectation, **avec un reçu** | Les matériaux prévus |
+| `main_oeuvre` | BARA'CHAP → réparateur | Après la validation, ou pour une indemnité | Ce qui reste dû |
+| `remboursement` | BARA'CHAP → client | Après une annulation | Le trop-perçu |
+
+- `materiaux` et `main_oeuvre` demandent `reparateur_id`. `materiaux` demande en plus
+  `justificatif_id` : une photo du reçu envoyée par ce réparateur
+  (`POST /moi/interventions/{id}/photos` avec `phase=justificatif`, ou dans son fil). Le
+  client ne la voit jamais.
+- **Corriger une saisie** : `POST .../paiements/{paiement_id}/annuler` avec un motif. La
+  ligne reste, sa référence se libère. Un dossier clôturé à tort revient à `FACTUREE`.
+  Pour annuler un versement déjà remboursé, annuler d'abord le remboursement.
+- Aucun paiement au réparateur pendant un litige.
+
+### Facture et clôture
+
+| Action | Route (préfixe `/api/v1`) |
+|---|---|
+| Émettre (travail validé) | `POST /demandes/{id}/facture` |
+| Lire, lister | `GET /demandes/{id}/facture`, `GET /factures?statut=en_retard` |
+
+- Montant : la somme des devis acceptés. Numéros `F-2026-000001`, sans trou.
+- La base interdit de modifier ou de supprimer une facture. Le nom et l'adresse du client
+  sont ceux du jour d'émission.
+- Échéance à 3 jours. La demande passe à `CLOTUREE` dès que tout est encaissé.
+- Il n'y a ni TVA, ni avoir, ni PDF : à voir avec un comptable.
+
+### Protection de la trésorerie
+
+- **RG11** : une facture impayée depuis 15 jours bloque les nouvelles demandes du client.
+- **RG12** : à l'accord sur un devis, ce que le client devrait après l'acompte ne doit pas
+  dépasser son plafond (`GET /entreprises/{id}/encours`). L'administrateur peut relever le
+  plafond (`PATCH /admin/entreprises/{id}`).
+
+### Suivi et retenues
+
+| Action | Route (préfixe `/api/v1`) |
+|---|---|
+| Finances et marge d'un dossier | `GET /demandes/{id}/finances` |
+| Réparateurs à payer (sous 24 h) | `GET /admin/a-payer` |
+| Suivi du réparateur | `GET /moi/paiements` |
+| Décider une retenue (motif lu par le réparateur) | `POST /admin/reparateurs/{id}/retenues` |
+| La prélever sur un dossier | `POST /demandes/{id}/imputations` |
+| Corriger | `POST /admin/retenues/{id}/annuler`, `POST .../imputations/{id}/annuler` |
+
+Des matériaux avancés à un réparateur remplacé apparaissent en `trop_verse` dans les
+finances : les récupérer par une retenue.
+
+## Annulation, litiges et garantie
+
+### Annulation (`POST /demandes/{id}/annuler`)
+
+| Moment | Ce que le client paie |
+|---|---|
+| Avant l'affectation | Rien : l'acompte est à rembourser |
+| Après l'affectation, à sa demande | 5 000 F, plus les matériaux non récupérables |
+| Après l'affectation, du fait de BARA'CHAP | Rien |
+| Travaux commencés | Pas d'annulation directe : ouvrir un litige |
+
+Le personnel qui annule un dossier affecté précise `a_la_demande_du_client`. Les matériaux
+non récupérables et l'indemnité du réparateur s'ajoutent ensuite avec
+`PUT /demandes/{id}/annulation` (administrateur).
+
+### Litiges
+
+Entre l'affectation et la validation : `POST /demandes/{id}/litige` (client, personnel) ou
+`POST /moi/interventions/{id}/litige` (réparateur). L'administrateur tranche avec
+`POST /demandes/{id}/litige/trancher`, toujours avec un `motif` :
+
+| `decision` | Résultat | Montants à indiquer |
+|---|---|---|
+| `reprendre_avant_travaux` | `AFFECTEE` | |
+| `reprendre_travaux` | `EN_COURS`, nouvelles photos « après » | |
+| `changer_reparateur` | `ACCEPTEE` | `indemnite_reparateur` |
+| `valider` | `VALIDEE` | |
+| `annuler` | `ANNULEE` | `montant_retenu_client`, `indemnite_reparateur` |
+
+### Garantie
+
+1. Le client signale la panne : `POST /demandes/{id}/garantie` (30 jours après la
+   validation).
+2. Le personnel planifie le retour (`.../{retour_id}/planifier`) avec une `consigne` pour
+   le réparateur, qui retrouve l'adresse le temps du retour.
+3. Il constate l'issue (`.../cloturer`) : `realise`, `non_honore` ou `refuse`.
+
+Un retour non honoré peut donner lieu à une retenue.
+
+## Tâches automatiques
+
+`uv run python -m app.cli planifier` exécute les quatre tâches toutes les 5 minutes
+(`--minutes` pour changer), jusqu'à Ctrl+C.
+
+| Tâche | Effet |
+|---|---|
+| `expirer-devis` | Clôt les devis restés sans réponse (RG4) |
+| `valider-interventions` | Valide les travaux restés sans réponse du client (RG9) |
+| `relancer-impayes` | Envoie les relances de paiement par SMS (RG11) |
+| `purger` | Efface les codes SMS de plus de 2 jours et les connexions finies depuis 7 jours |
+
+- Chacune se lance aussi seule (`python -m app.cli purger`) ; `taches` les passe toutes une
+  fois, pour cron.
+- Une tâche ne tourne jamais deux fois en même temps, et un dossier en erreur ne bloque pas
+  les autres.
+- `GET /admin/taches` montre la dernière exécution de chacune ; `en_retard` signale une tâche
+  sans réussite depuis une heure.
+
+### Relances de paiement
+
+- Un SMS à **J+3** puis à **J+7** de la facture, au client qui a déclaré la panne (ou un
+  autre compte actif de son entreprise), avec le montant restant et la date du blocage.
+- Seulement du lundi au samedi de 8 h à 18 h.
+- Chaque relance part une fois. Après une interruption, seule la plus avancée est envoyée. Un
+  envoi raté est retenté au passage suivant.
+- `GET /admin/relances` (filtre `demande_id`) les liste.
+- Les frais d'annulation, qui n'ont pas de facture, ne sont pas relancés.
+
+En développement, le SMS s'affiche dans le terminal du planificateur. Pour en voir un sans
+attendre : mettre `relance_1_jours` à 0, et élargir `heure_ouverture`, `heure_fermeture` et
+`jours_ouvres_par_semaine` si besoin.
+
+## Indicateurs
+
+`GET /admin/indicateurs?mois=2026-11` calcule les dix indicateurs du cahier (section 11),
+avec leur cible. Les définitions, à valider, sont dans
+[docs/indicateurs.md](docs/indicateurs.md).
+
+## Réglages
+
+Modifiables par l'administrateur (`PUT /admin/parametres/{cle}`). Les taux sont en
+**pour mille** : 200 = 20 %. Un changement ne touche pas les devis déjà envoyés.
+
+| Clé | Départ |
+|---|---|
+| `marge_min_taux` | 200 |
+| `marge_min_montant` | 5 000 F |
+| `marge_cible_min_taux`, `marge_cible_max_taux` | 250, 400 |
+| `frais_encaissement_taux` | 30 (hypothèse à confirmer) |
+| `frais_reversement_taux` | 0 |
+| `acompte_taux` | 400 |
+| `devis_validite_heures` | 48 |
+| `consultation_max_reparateurs` | 3 |
+| `preuves_photos_min` | 2 |
+| `validation_auto_heures` | 48 |
+| `garantie_jours` | 30 |
+| `delai_paiement_client_jours` | 3 |
+| `blocage_impaye_jours` | 15 |
+| `delai_paiement_reparateur_heures` | 24 |
+| `frais_deplacement_annulation` | 5 000 F |
+| `plafond_encours_defaut` (pour les nouveaux clients) | 300 000 F |
+| `relance_1_jours`, `relance_2_jours` | 3, 7 |
+| `heure_ouverture`, `heure_fermeture` (heure d'Abidjan) | 8, 18 |
+| `jours_ouvres_par_semaine` (à partir du lundi) | 6 |
+| `cible_…` (dix cibles des indicateurs) | Celles du cahier |
+
+Les limites d'envoi des codes SMS ne sont pas des règles de gestion : elles se règlent dans
+`.env` (`OTP_MAX_PAR_JOUR`, `OTP_MAX_PAR_IP_PAR_HEURE`).
+
+## Sites web autorisés
+
+Un frontend dans un navigateur ne peut appeler l'API que si son adresse est dans
+`CORS_ORIGINES` (fichier `.env`), par exemple `CORS_ORIGINES=http://localhost:5173`.
+Plusieurs adresses se séparent par des virgules ; `*` est refusé.
+
+## Mise en production
+
+Voir [docs/mise-en-production.md](docs/mise-en-production.md) : fournisseur de SMS (encore à
+intégrer), rôle PostgreSQL limité, HTTPS, tâches, sauvegardes.
+
+## Tester
+
+La base doit être démarrée. Les tests utilisent une base séparée, `barachap_test`,
+créée automatiquement.
+
+```powershell
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```
+
+## Migrations
+
+Après avoir créé ou modifié un modèle, importez-le dans `app/models.py`, puis :
+
+```powershell
+uv run alembic revision --autogenerate -m "description courte"
+uv run alembic upgrade head
+```
+
+Relisez toujours la migration générée avant de l'appliquer.
+
+## Organisation
+
+```
+app/
+  main.py        création de l'application
+  models.py      liste des modèles, lue par Alembic
+  cli.py         commandes d'administration
+  api/           routeur principal et route de santé
+  core/          configuration, base, sécurité, types partagés
+  modules/
+    auth/          codes SMS, sessions, contrôle des droits
+    comptes/       utilisateurs et entreprises
+    reparateurs/   fiches, documents et validation des réparateurs
+    parametres/    valeurs des règles de gestion
+    demandes/      demandes, transitions de statut, journal
+    echanges/      messages et fichiers
+    offres/        consultation des réparateurs et leurs prix
+    devis/         marge, acompte, réponse du client, expiration
+    paiements/     saisie des paiements, soldes, retenues
+    factures/      émission et numérotation des factures
+    interventions/ affectation, photos, compléments, validation
+    litiges/       ouverture et décision
+    garantie/      retours gratuits après validation
+    indicateurs/   les dix indicateurs de réussite
+    taches/        tâches planifiées et leur suivi
+migrations/      migrations Alembic
+tests/           tests automatiques
+docs/            décisions fonctionnelles, indicateurs, mise en production
+```
+
+Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`) et routes
+(`router.py`).
+
+## Conventions
+
+- Montants : entiers en FCFA.
+- Dates : stockées avec fuseau, en UTC (l'heure d'Abidjan).
+- Les valeurs chiffrées des règles de gestion sont des paramètres, pas des constantes
+  dans le code.
+
+## Avancement
+
+| Lot | Contenu | État |
+|---|---|---|
+| 0 | Socle : structure, configuration, base, migrations, tests | Fait |
+| 1 | Comptes : code SMS, rôles, entreprises, réparateurs | Fait |
+| 2 | Demandes : statuts, journal, photos, vocaux, messages | Fait |
+| 3 | Prix : offres, devis, marge, expiration | Fait |
+| 4 | Terrain : acompte, affectation, preuves, devis complémentaire, validation | Fait |
+| 5 | Argent : paiements manuels, factures, annulation, litiges, garantie | Fait |
+| 6 | Automatismes : tâches planifiées, relances, indicateurs, sécurité | Fait |
+
+Les transitions de statut sont décrites dans
+[docs/transitions-statut.md](docs/transitions-statut.md).
+
+Restent hors de ces lots : le fournisseur de SMS et, prévus en version 2 par le cahier, le
+paiement Mobile Money intégré, les factures PDF, les notifications et la notation des
+réparateurs.
