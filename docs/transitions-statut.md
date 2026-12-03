@@ -23,7 +23,7 @@ La colonne « Origine » distingue ce qui vient du cahier (CDC) de ce qui est aj
 |---|---|---|---|---|---|
 | T01 | (création) | `NOUVELLE` | Client | Aucune facture impayée depuis 15 jours ou plus (RG11) | CDC |
 | T02 | `NOUVELLE` | `EN_QUALIFICATION` | Opérateur | L'opérateur devient responsable du dossier | CDC |
-| T03 | `EN_QUALIFICATION` | `DEVIS_ENVOYE` | Opérateur | Offre retenue (RG1). Marge minimale respectée (RG2) ou dérogation de l'administrateur. Validité de 48 h (RG4) | CDC |
+| T03 | `EN_QUALIFICATION` | `DEVIS_ENVOYE` | Opérateur | Offre retenue (RG1). Marge minimale respectée (RG2) ou dérogation de l'administrateur. Validité de 48 h (RG4). Aucun diagnostic en attente | CDC |
 | T04 | `DEVIS_ENVOYE` | `ACCEPTEE` | Système | Devis accepté par le client **et** acompte enregistré (RG6). Plafond d'encours respecté (RG12) | CDC, précisé |
 | T05 | `DEVIS_ENVOYE` | `DEVIS_REFUSE` | Client, ou Système | Refus du client, ou 48 h sans réponse | CDC |
 | T06 | `DEVIS_REFUSE` | `EN_QUALIFICATION` | Opérateur | Relance avec un nouveau devis | CDC |
@@ -77,6 +77,7 @@ Depuis `EN_COURS` ou `PREUVES_ENVOYEES`, une annulation passe par un litige (T14
 
 | Événement | Traitement |
 |---|---|
+| Diagnostic payant | La demande reste `EN_QUALIFICATION`. Un acompte déjà couvert par le diagnostic fait passer à `ACCEPTEE` dès l'accord sur le devis (T04) |
 | Devis complémentaire | La demande reste `EN_COURS`. Tant qu'il attend une réponse, T09 est bloquée. S'il est refusé ou expire, le réparateur termine le travail prévu, ou un litige est ouvert |
 | Retour sous garantie | Un retour est suivi à part (signalé, planifié, puis réalisé, non honoré ou refusé), depuis `VALIDEE`, `FACTUREE` ou `CLOTUREE` |
 | Retard de paiement | La facture s'affiche `en_retard`, la demande reste `FACTUREE` |

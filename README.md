@@ -78,6 +78,9 @@ Les frontends doivent se fier au `code`.
 | Envoyer un devis sous la marge minimale | | | | Oui, avec un motif |
 | Voir les devis | Les siens, sans coûts ni marge | | Oui | Oui |
 | Accepter ou refuser un devis | Les siens | | | |
+| Proposer un diagnostic, le programmer, l'annuler | | | Oui | Oui |
+| Accepter ou refuser un diagnostic | Les siens | | | |
+| Constater la visite de diagnostic | | Ses visites | Oui | Oui |
 | Retirer un devis sans réponse | | | Oui | Oui |
 | Saisir ou corriger un paiement | | | | Oui |
 | Voir les paiements | Les siens | Les siens | Tous | Tous |
@@ -185,6 +188,48 @@ Passé son échéance, un devis ne peut plus être accepté et s'affiche `expire
 passe à `DEVIS_REFUSE` à la prochaine action sur ce devis, ou au passage de la tâche
 `expirer-devis`.
 
+## Diagnostic payant (pannes floues)
+
+Quand la panne ne peut pas être chiffrée sur photo, BARA'CHAP propose une visite payante.
+La demande reste `EN_QUALIFICATION` : le diagnostic a son propre suivi.
+
+**À régler d'abord** : `diagnostic_prix_client` et `diagnostic_part_reparateur` (plus
+petite). Tant qu'ils sont à zéro, aucun diagnostic ne se propose.
+
+| Étape | Qui | Route (préfixe `/api/v1/demandes/{id}`) | État |
+|---|---|---|---|
+| Proposer | Personnel | `POST /diagnostics` | `propose` |
+| Répondre | Client | `POST /diagnostics/{diagnostic_id}/accepter` ou `/refuser` | `accepte`, `refuse` |
+| Saisir le paiement | Admin | `POST /paiements`, `objet=acompte` | |
+| Programmer | Personnel | `POST .../planifier` (réparateur et créneau) | `planifie` |
+| Voir sa visite | Réparateur | `GET /api/v1/moi/diagnostics` | |
+| Constater | Réparateur ou personnel | `POST /api/v1/moi/diagnostics/{id}/realiser` ou `.../realiser` | `realise` |
+| Abandonner avant la visite | Personnel | `POST .../annuler` avec un motif | `annule` |
+
+- La visite se programme une fois **payée**, avec un réparateur **consulté** sur la demande
+  (il rend compte dans son fil puis envoie son prix), en règle et avec photo, un lieu et un
+  contact. Rappeler `.../planifier` change de réparateur ou de créneau.
+- Aucun devis ne part tant qu'une visite est proposée, acceptée ou programmée.
+- **Devis accepté** : le prix du devis comprend le diagnostic, la somme versée s'en déduit
+  (acompte compris).
+- **Devis refusé ou expiré** : le client a payé la visite, rien ne lui est rendu.
+
+| Ce qui arrive | Le client doit | Le réparateur de la visite reçoit |
+|---|---|---|
+| Il refuse la visite proposée | Rien | Rien |
+| Abandon avant la visite | Rien (à rembourser) | Rien |
+| Visite faite, les travaux lui sont confiés | Le prix du devis | Rien de plus : comprise |
+| Visite faite, travaux confiés à un autre | Le prix du devis | Sa part |
+| Visite faite, devis refusé ou expiré | Le diagnostic | Sa part |
+| Visite faite, le client annule | Le diagnostic | Sa part |
+| Visite faite, BARA'CHAP annule | Rien, sauf ajustement par un administrateur | Sa part |
+
+Après une visite, l'annulation par le personnel précise `a_la_demande_du_client`. Quand les
+travaux vont à un autre réparateur, la part de la visite entre dans le coût du devis et
+dans la marge minimale (`cout_visite`).
+
+Un dossier qui s'arrête au diagnostic n'a **pas de facture** : à voir avec un comptable.
+
 ## Terrain : acompte, intervention, validation
 
 | Étape | Qui | Route (préfixe `/api/v1`) | Statut obtenu |
@@ -237,10 +282,10 @@ qui a été payé. Aucun solde n'est enregistré, tout se calcule à partir des 
 
 | `objet` | Sens | Quand | Au plus |
 |---|---|---|---|
-| `acompte` | Client → BARA'CHAP | De l'accord à la facture | Le prix convenu |
+| `acompte` | Client → BARA'CHAP | De l'accord (devis ou diagnostic) à la facture | Le prix convenu |
 | `solde` | Client → BARA'CHAP | Après la facture, ou frais d'annulation | Ce qui reste dû |
 | `materiaux` | BARA'CHAP → réparateur | Dès l'affectation, **avec un reçu** | Les matériaux prévus |
-| `main_oeuvre` | BARA'CHAP → réparateur | Après la validation, ou pour une indemnité | Ce qui reste dû |
+| `main_oeuvre` | BARA'CHAP → réparateur | Après la validation, pour une indemnité ou une visite de diagnostic | Ce qui reste dû |
 | `remboursement` | BARA'CHAP → client | Après une annulation | Le trop-perçu |
 
 - `materiaux` et `main_oeuvre` demandent `reparateur_id`. `materiaux` demande en plus
@@ -300,6 +345,9 @@ finances : les récupérer par une retenue.
 Le personnel qui annule un dossier affecté précise `a_la_demande_du_client`. Les matériaux
 non récupérables et l'indemnité du réparateur s'ajoutent ensuite avec
 `PUT /demandes/{id}/annulation` (administrateur).
+
+Une visite de diagnostic déjà faite s'ajoute à ce que doit le client qui annule, quel que
+soit le moment.
 
 ### Litiges
 
@@ -386,6 +434,7 @@ Modifiables par l'administrateur (`PUT /admin/parametres/{cle}`). Les taux sont 
 | `blocage_impaye_jours` | 15 |
 | `delai_paiement_reparateur_heures` | 24 |
 | `frais_deplacement_annulation` | 5 000 F |
+| `diagnostic_prix_client`, `diagnostic_part_reparateur` | 0, 0 (à décider : sans eux, pas de diagnostic) |
 | `plafond_encours_defaut` (pour les nouveaux clients) | 300 000 F |
 | `relance_1_jours`, `relance_2_jours` | 3, 7 |
 | `heure_ouverture`, `heure_fermeture` (heure d'Abidjan) | 8, 18 |
@@ -446,6 +495,7 @@ app/
     echanges/      messages et fichiers
     offres/        consultation des réparateurs et leurs prix
     devis/         marge, acompte, réponse du client, expiration
+    diagnostics/   visite payante avant le devis
     paiements/     saisie des paiements, soldes, retenues
     factures/      émission et numérotation des factures
     interventions/ affectation, photos, compléments, validation
@@ -479,6 +529,7 @@ Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`
 | 4 | Terrain : acompte, affectation, preuves, devis complémentaire, validation | Fait |
 | 5 | Argent : paiements manuels, factures, annulation, litiges, garantie | Fait |
 | 6 | Automatismes : tâches planifiées, relances, indicateurs, sécurité | Fait |
+| 7 | Diagnostic payant, déduit du devis accepté | Fait |
 
 Les transitions de statut sont décrites dans
 [docs/transitions-statut.md](docs/transitions-statut.md).

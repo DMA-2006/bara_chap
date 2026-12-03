@@ -9,6 +9,7 @@ from app.modules.auth import models as auth
 from app.modules.comptes import models as comptes
 from app.modules.demandes import models as demandes
 from app.modules.devis import models as devis
+from app.modules.diagnostics import models as diagnostics
 from app.modules.echanges import models as echanges
 from app.modules.factures import models as factures
 from app.modules.garantie import models as garantie
@@ -25,6 +26,7 @@ __all__ = [
     "comptes",
     "demandes",
     "devis",
+    "diagnostics",
     "echanges",
     "factures",
     "garantie",

@@ -10,6 +10,7 @@ from app.core.horloge import maintenant
 from app.modules.comptes.models import Utilisateur
 from app.modules.demandes.etats import verrouiller_demande
 from app.modules.demandes.models import Demande, Statut
+from app.modules.diagnostics import effets as diagnostics
 from app.modules.echanges.models import Canal, Phase, PieceJointe
 from app.modules.offres.models import STATUTS_ACTIFS, Offre, StatutOffre, TypeOffre
 from app.modules.offres.schemas import Consultation, PrixPropose
@@ -175,6 +176,7 @@ def refuser(db: Session, demande_id: uuid.UUID, offre_id: uuid.UUID) -> Offre:
     if offre.statut == StatutOffre.RETENUE and not remplacable:
         raise ErreurMetier(409, "offre_retenue", "Un devis repose sur cette offre")
     offre.statut = StatutOffre.REFUSEE
+    diagnostics.liberer(db, demande_id, offre.reparateur_id)
     db.commit()
     return offre
 
@@ -238,5 +240,6 @@ def decliner(db: Session, reparateur: Utilisateur, offre_id: uuid.UUID) -> Offre
         raise _consultation_close()
     offre.statut = StatutOffre.DECLINEE
     offre.repondu_le = maintenant()
+    diagnostics.liberer(db, offre.demande_id, offre.reparateur_id)
     db.commit()
     return offre

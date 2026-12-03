@@ -1,4 +1,5 @@
-"""Qui doit combien. Tout se calcule à partir des devis, des paiements et des retenues.
+"""Qui doit combien. Tout se calcule à partir des devis, des diagnostics, des paiements et
+des retenues.
 
 Aucun solde n'est enregistré : il ne peut pas diverger des mouvements. Ce module ne
 dépend que des modèles, pour être utilisable partout.
@@ -6,12 +7,15 @@ dépend que des modèles, pour être utilisable partout.
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.modules.demandes.models import Annulation, Demande, Statut
+from app.modules.demandes.models import Annulation, Demande, JournalStatut, Statut
 from app.modules.devis.models import Devis, StatutDevis, TypeDevis
+from app.modules.diagnostics.models import DUS as DIAGNOSTICS_DUS
+from app.modules.diagnostics.models import Diagnostic, StatutDiagnostic
 from app.modules.interventions.models import Intervention
 from app.modules.paiements.models import (
     OBJETS_AU_REPARATEUR,
@@ -92,11 +96,22 @@ class SoldeClient:
         return max(self.net - self.du, 0)
 
 
+def diagnostic_du(db: Session, demande_id: uuid.UUID) -> int:
+    """Le prix de la visite acceptée par le client, faite ou à faire."""
+    return _somme(
+        db,
+        Diagnostic.prix_client,
+        Diagnostic.demande_id == demande_id,
+        Diagnostic.statut.in_(DIAGNOSTICS_DUS),
+    )
+
+
 def du_par_le_client(db: Session, demande: Demande) -> int:
     if demande.statut == Statut.ANNULEE:
         annulation = db.get(Annulation, demande.id, populate_existing=True)
         return annulation.montant_retenu if annulation else 0
-    return total_des_devis(db, demande.id)
+    # Un devis accepté comprend le diagnostic : ce qui a été versé pour lui s'en déduit.
+    return total_des_devis(db, demande.id) or diagnostic_du(db, demande.id)
 
 
 def solde_client(db: Session, demande: Demande) -> SoldeClient:
@@ -174,6 +189,8 @@ class SoldeReparateur:
     materiaux: int
     main_oeuvre: int
     indemnites: int
+    # Diagnostic fait par un réparateur qui n'a pas obtenu les travaux.
+    visite: int
     materiaux_payes: int
     main_oeuvre_payee: int
     retenu: int
@@ -183,7 +200,7 @@ class SoldeReparateur:
 
     @property
     def du(self) -> int:
-        return self.materiaux + self.main_oeuvre + self.indemnites
+        return self.materiaux + self.main_oeuvre + self.indemnites + self.visite
 
     @property
     def paye(self) -> int:
@@ -206,8 +223,8 @@ class SoldeReparateur:
 
     @property
     def main_oeuvre_exigible(self) -> int:
-        """Main-d'œuvre validée et indemnités, moins ce qui est déjà réglé."""
-        acquis = self.indemnites + (self.main_oeuvre if self.validee else 0)
+        """Main-d'œuvre validée, visite et indemnités, moins ce qui est déjà réglé."""
+        acquis = self.indemnites + self.visite + (self.main_oeuvre if self.validee else 0)
         return max(min(acquis - self.main_oeuvre_payee - self.retenu, self.reste), 0)
 
 
@@ -246,9 +263,55 @@ def interventions_de(db: Session, demande_id: uuid.UUID) -> list[Intervention]:
     )
 
 
+def visite_faite(db: Session, demande_id: uuid.UUID) -> Diagnostic | None:
+    return db.scalar(
+        select(Diagnostic)
+        .where(Diagnostic.demande_id == demande_id, Diagnostic.statut == StatutDiagnostic.REALISE)
+        .execution_options(populate_existing=True)
+    )
+
+
+def visite_exigible_depuis(db: Session, demande: Demande, visite: Diagnostic) -> datetime | None:
+    """Depuis quand la visite est à payer à part. None : pas encore, ou jamais.
+
+    Elle est comprise dans le prix des travaux pour le réparateur qui les obtient. Elle se
+    paie quand le client refuse le devis, quand le dossier s'arrête, ou quand les travaux
+    vont à un autre.
+    """
+    if demande.statut in (Statut.DEVIS_REFUSE, Statut.ANNULEE):
+        return db.scalar(
+            select(func.max(JournalStatut.cree_le)).where(
+                JournalStatut.demande_id == demande.id,
+                JournalStatut.nouveau_statut == demande.statut,
+            )
+        )
+    for mission in interventions_de(db, demande.id):
+        if mission.annulee_le is None:
+            return mission.affectee_le if mission.reparateur_id != visite.reparateur_id else None
+    # Accord donné, personne d'affecté : le devis dit à qui iront les travaux.
+    accord = db.scalar(
+        select(Devis)
+        .where(
+            Devis.demande_id == demande.id,
+            Devis.type == TypeDevis.INITIAL,
+            Devis.statut == StatutDevis.ACCEPTE,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if accord and accord.offre.reparateur_id != visite.reparateur_id:
+        return accord.repondu_le
+    return None
+
+
+def cout_visite(db: Session, demande_id: uuid.UUID, reparateur_id: uuid.UUID) -> int:
+    """Ce que la visite déjà faite coûte en plus si les travaux vont à ce réparateur."""
+    visite = visite_faite(db, demande_id)
+    return visite.part_reparateur if visite and visite.reparateur_id != reparateur_id else 0
+
+
 def solde_reparateur(db: Session, demande: Demande, reparateur_id: uuid.UUID) -> SoldeReparateur:
     materiaux = main_oeuvre = indemnites = 0
-    validee = ouverts = False
+    validee = ouverts = en_mission = False
     for intervention in interventions_de(db, demande.id):
         if intervention.reparateur_id != reparateur_id:
             continue
@@ -256,6 +319,7 @@ def solde_reparateur(db: Session, demande: Demande, reparateur_id: uuid.UUID) ->
             indemnites += intervention.indemnite
             continue
         main_oeuvre, materiaux = cout_de_la_mission(db, intervention)
+        en_mission = True
         validee = intervention.validee_le is not None
         ouverts = demande.statut in MATERIAUX_AVANCABLES
 
@@ -275,13 +339,23 @@ def solde_reparateur(db: Session, demande: Demande, reparateur_id: uuid.UUID) ->
         Imputation.reparateur_id == reparateur_id,
         Imputation.annulee_le.is_(None),
     )
+    main_oeuvre_payee = verse(Objet.MAIN_OEUVRE)
+    visite = 0
+    diagnostic = visite_faite(db, demande.id)
+    if diagnostic and diagnostic.reparateur_id == reparateur_id:
+        if visite_exigible_depuis(db, demande, diagnostic):
+            visite = diagnostic.part_reparateur
+        elif not en_mission:
+            # Payée quand elle était due, puis le devis relancé : rien à récupérer.
+            visite = min(diagnostic.part_reparateur, main_oeuvre_payee)
     return SoldeReparateur(
         reparateur_id=reparateur_id,
+        visite=visite,
         materiaux=materiaux,
         main_oeuvre=main_oeuvre,
         indemnites=indemnites,
         materiaux_payes=verse(Objet.MATERIAUX),
-        main_oeuvre_payee=verse(Objet.MAIN_OEUVRE),
+        main_oeuvre_payee=main_oeuvre_payee,
         retenu=retenu,
         validee=validee,
         materiaux_ouverts=ouverts,

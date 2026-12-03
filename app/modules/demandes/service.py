@@ -19,6 +19,9 @@ from app.modules.demandes.models import (
 )
 from app.modules.demandes.schemas import AjustementAnnulation, DemandeCreation, Localisation
 from app.modules.devis import effets as devis
+from app.modules.diagnostics import effets as diagnostics
+from app.modules.diagnostics.models import EN_ATTENTE as DIAGNOSTIC_EN_ATTENTE
+from app.modules.diagnostics.models import StatutDiagnostic
 from app.modules.factures import effets as factures
 from app.modules.interventions import effets as interventions
 from app.modules.paiements import soldes
@@ -123,11 +126,14 @@ def prendre_en_charge(db: Session, demande_id: uuid.UUID, operateur: Utilisateur
     return demande
 
 
-def _initiative(demande: Demande, utilisateur: Utilisateur, du_client: bool | None) -> Initiative:
+def _initiative(
+    demande: Demande, utilisateur: Utilisateur, du_client: bool | None, visite_faite: bool
+) -> Initiative:
     if utilisateur.role == Role.CLIENT:
         return Initiative.CLIENT
-    # Après l'affectation, la réponse change ce que le client paie : pas de valeur supposée.
-    if du_client is None and demande.statut == Statut.AFFECTEE:
+    # Après l'affectation ou la visite de diagnostic, la réponse change ce que le client
+    # paie : pas de valeur supposée.
+    if du_client is None and (demande.statut == Statut.AFFECTEE or visite_faite):
         raise ErreurMetier(
             422,
             "initiative_obligatoire",
@@ -145,6 +151,7 @@ def annuler(
 ) -> Demande:
     """T20 à T22. Gratuit avant l'affectation ; ensuite, des frais si le client annule (RG14).
 
+    Un diagnostic déjà fait reste dû si le client annule. Pas encore fait, il est abandonné.
     Rien n'est remboursé ici : le montant à rendre apparaît, un administrateur le saisit.
     """
     demande_accessible(db, demande_id, utilisateur)
@@ -153,13 +160,20 @@ def annuler(
         raise ErreurMetier(
             409, "transition_interdite", f"Une demande {demande.statut.value} ne s'annule pas"
         )
-    initiative = _initiative(demande, utilisateur, a_la_demande_du_client)
+    diagnostic = diagnostics.actif(db, demande_id)
+    visite_faite = diagnostic is not None and diagnostic.statut == StatutDiagnostic.REALISE
+    initiative = _initiative(demande, utilisateur, a_la_demande_du_client, visite_faite)
     mission = interventions.active(db, demande_id) if demande.statut == Statut.AFFECTEE else None
     retenu = maximum = 0
     if mission and initiative == Initiative.CLIENT:
         retenu = parametres.lire(db, parametres.Cle.FRAIS_DEPLACEMENT_ANNULATION)
         # Un administrateur peut ajouter les matériaux qui ne se récupèrent pas.
         maximum = retenu + mission.cout_materiaux
+    if visite_faite:
+        # BARA'CHAP annule : rien n'est retenu, sauf décision d'un administrateur.
+        maximum += diagnostic.prix_client
+        if initiative == Initiative.CLIENT:
+            retenu += diagnostic.prix_client
 
     demande = etats.changer_statut(
         db,
@@ -172,6 +186,8 @@ def annuler(
     if mission:
         interventions.retirer(db, mission, motif or MOTIF_ANNULATION)
     devis.a_l_annulation(db, demande_id)
+    if diagnostic and diagnostic.statut in DIAGNOSTIC_EN_ATTENTE:
+        diagnostics.annuler(diagnostic, motif or MOTIF_ANNULATION)
     db.add(
         Annulation(
             demande_id=demande_id,

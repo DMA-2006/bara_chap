@@ -32,6 +32,8 @@ Précisions :
 - **Litiges** : le calcul porte sur les dossiers affectés, car un litige n'est possible
   qu'ensuite.
 - **Heures ouvrées** : du lundi au samedi de 8 h à 18 h, sans les jours fériés (réglables).
+- **Délai du devis** : les dossiers avec diagnostic payant comptent aussi. L'attente de la
+  visite allonge leur délai.
 - **Marge** : celle de `GET /demandes/{id}/finances`, avec les frais de paiement saisis.
 
 ## Lire la réponse

@@ -72,6 +72,8 @@ class Devis(Base):
     # Copiés à l'envoi : le réparateur peut corriger son offre après un refus.
     cout_main_oeuvre: Mapped[int]
     cout_materiaux: Mapped[int]
+    # Visite de diagnostic due à un autre réparateur que celui de l'offre.
+    cout_visite: Mapped[int] = mapped_column(default=0, server_default="0")
     frais: Mapped[int]
     # Marge sous le minimum, autorisée par un administrateur (RG2).
     derogation_motif: Mapped[str | None] = mapped_column(String(500))
@@ -98,7 +100,8 @@ class Devis(Base):
     # La marge se calcule, elle ne s'enregistre pas.
     @property
     def marge(self) -> int:
-        return self.prix_client - self.cout_main_oeuvre - self.cout_materiaux - self.frais
+        couts = self.cout_main_oeuvre + self.cout_materiaux + self.cout_visite
+        return self.prix_client - couts - self.frais
 
     @property
     def taux_marge(self) -> int:

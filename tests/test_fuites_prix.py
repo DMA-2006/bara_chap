@@ -8,12 +8,16 @@ leurs réponses fouillées, avec celles de leurs propres actions.
 
 import re
 import uuid
+from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
 
+from app.core.horloge import maintenant
 from app.main import app
+from app.modules.diagnostics.models import Diagnostic
 from tests.prix import DossierPrix
-from tests.terrain import DossierTerrain
+from tests.terrain import DossierTerrain, creneau
 
 # Prix du réparateur retenu, de son concurrent, et du devis.
 PREMIER = (31_337, 12_721)
@@ -207,6 +211,7 @@ def test_aucun_prix_ne_traverse(enquete: Enquete, issue: str) -> None:
         "entreprise_id": [d.demande()["entreprise_id"]],
         "piece_id": [piece],
         "intervention_id": [str(uuid.uuid4())],
+        "diagnostic_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # consultation en cours
@@ -324,6 +329,7 @@ def test_rien_ne_traverse_sur_le_terrain(terrain: DossierTerrain, issue: str) ->
         "entreprise_id": [d.demande()["entreprise_id"]],
         "piece_id": [str(uuid.uuid4())],
         "intervention_id": [str(uuid.uuid4())],
+        "diagnostic_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # payé, pas encore affecté : le lieu reste caché à tous
@@ -447,6 +453,7 @@ def test_rien_ne_traverse_avec_largent(terrain: DossierTerrain) -> None:
         "entreprise_id": [d.demande()["entreprise_id"]],
         "piece_id": [recu, *pieces],
         "intervention_id": [mission],
+        "diagnostic_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # facturée, en partie payée
@@ -472,3 +479,79 @@ def test_rien_ne_traverse_avec_largent(terrain: DossierTerrain) -> None:
     for partie in enquete.parties:
         assert partie.vus == partie.attendus, partie.nom
     assert enquete.lectures_reussies > 80
+
+
+# Diagnostic : la visite du premier, puis les travaux confiés au second.
+PRIX_VISITE = 7_877
+PART_VISITE = 4_243
+ACOMPTE_RESTANT = 35_045 - PRIX_VISITE  # 27 168
+# Marge du devis, visite comprise dans les coûts.
+MARGE_AVEC_VISITE = PRIX_CLIENT - sum(SECOND) - PART_VISITE - 2628  # 33 044
+
+
+def test_rien_ne_traverse_avec_le_diagnostic(terrain: DossierTerrain) -> None:
+    d = terrain
+    enquete = EnqueteTerrain(d)
+    tout_visite = {PRIX_VISITE, PART_VISITE, ACOMPTE_RESTANT, MARGE_AVEC_VISITE}
+    enquete.cliente.interdits |= tout_visite - {PRIX_VISITE, ACOMPTE_RESTANT}
+    enquete.cliente.attendus = {PRIX_CLIENT, 35_045, PRIX_VISITE, ACOMPTE_RESTANT}
+    enquete.premier.interdits |= tout_visite - {PART_VISITE}
+    enquete.premier.attendus = {*PREMIER, PART_VISITE}
+    enquete.second.attendus = set(SECOND)
+    for partie in (enquete.second, enquete.renonce):
+        partie.interdits |= tout_visite
+
+    d.regler("diagnostic_prix_client", PRIX_VISITE)
+    d.regler("diagnostic_part_reparateur", PART_VISITE)
+    d.prendre_en_charge()
+    base = f"{d.base}/diagnostics"
+    visite = d.http.post(base, headers=d.operateur.headers).json()["id"]
+    accord = d.http.post(f"{base}/{visite}/accepter", headers=d.cliente.headers)
+    enquete.cliente.examiner("accord pour la visite", accord)
+    assert d.payer(PRIX_VISITE).status_code == 201
+    offres = {}
+    for partie, (main_oeuvre, materiaux) in (
+        (enquete.premier, PREMIER),
+        (enquete.second, SECOND),
+    ):
+        offres[partie] = d.consulter(partie.compte).json()["id"]
+        d.proposer(partie.compte, offres[partie], main_oeuvre=main_oeuvre, materiaux=materiaux)
+    d.donner_photo(d.premier)
+    d.localiser(**LIEU_SECRET)
+    planification = {"reparateur_id": str(d.premier.utilisateur.id), **creneau()}
+    reponse = d.http.post(
+        f"{base}/{visite}/planifier", json=planification, headers=d.operateur.headers
+    )
+    assert reponse.status_code == 200, reponse.text
+
+    enquete.variantes = {
+        "demande_id": [d.id],
+        "offre_id": list(offres.values()),
+        "reparateur_id": [str(p.compte.utilisateur.id) for p in (enquete.premier, enquete.second)],
+        "utilisateur_id": [str(d.cliente.utilisateur.id)],
+        "entreprise_id": [d.demande()["entreprise_id"]],
+        "piece_id": [str(uuid.uuid4())],
+        "intervention_id": [str(uuid.uuid4())],
+        "diagnostic_id": [visite],
+        "cle": ["marge_min_taux"],
+    }
+    enquete.ouvrir_le_lieu()
+    enquete.tout_lire()  # visite programmée : le lieu pour le seul réparateur désigné
+    assert TEXTES_DU_LIEU <= enquete.premier.textes
+
+    d.db.execute(update(Diagnostic).values(creneau_debut=maintenant() - timedelta(minutes=1)))
+    d.db.commit()
+    faite = d.http.post(f"/api/v1/moi/diagnostics/{visite}/realiser", headers=d.premier.headers)
+    enquete.premier.examiner("visite faite", faite)
+    enquete.refermer_le_lieu()
+    enquete.tout_lire()
+
+    devis = d.envoyer_devis(offres[enquete.second], PRIX_CLIENT).json()
+    assert (devis["cout_visite"], devis["marge"]) == (PART_VISITE, MARGE_AVEC_VISITE)
+    enquete.cliente.examiner("accord", d.repondre(devis["id"], "accepter"))
+    assert d.payer(ACOMPTE_RESTANT).status_code == 201
+    assert d.verser("main_oeuvre", PART_VISITE).status_code == 201
+    enquete.tout_lire()  # travaux confiés à un autre, visite payée
+
+    for partie in enquete.parties:
+        assert partie.vus == partie.attendus, partie.nom

@@ -33,9 +33,12 @@ from app.modules.paiements.models import (
 from app.modules.paiements.schemas import PaiementSaisie
 
 MOTIF_ACOMPTE = "Acompte reçu"
-# Tant qu'il n'y a pas de facture, tout versement du client est un acompte.
+# Tant qu'il n'y a pas de facture, tout versement du client est un acompte. Avant un
+# devis accepté, rien n'est dû hors diagnostic : c'est alors lui qui se paie.
 STATUTS_ACOMPTE = (
+    Statut.EN_QUALIFICATION,
     Statut.DEVIS_ENVOYE,
+    Statut.DEVIS_REFUSE,
     Statut.ACCEPTEE,
     Statut.AFFECTEE,
     Statut.EN_COURS,
@@ -77,7 +80,7 @@ def _verifier_versement_du_client(db: Session, demande: Demande, saisie: Paiemen
             raise ErreurMetier(
                 409,
                 "acompte_non_attendu",
-                "Un acompte suit l'accord du client et précède la facture",
+                "Un acompte suit l'accord du client, sur un devis ou un diagnostic",
             )
     elif demande.statut not in STATUTS_SOLDE or solde.reste == 0:
         raise ErreurMetier(409, "solde_non_attendu", "Aucun solde n'est attendu sur ce dossier")
@@ -149,8 +152,8 @@ def _passer_a_acceptee_si_lacompte_suffit(
             Devis.type == TypeDevis.INITIAL,
             Devis.statut == StatutDevis.ACCEPTE,
         )
-    ).one()
-    if soldes.solde_client(db, demande).net >= devis.acompte:
+    ).one_or_none()
+    if devis and soldes.solde_client(db, demande).net >= devis.acompte:
         etats.changer_statut(
             db, demande.id, Statut.ACCEPTEE, Acteur.SYSTEME, admin.id, MOTIF_ACOMPTE
         )

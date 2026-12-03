@@ -61,6 +61,7 @@ class DevisInterne(DevisClient):
     reparateur_nom: str
     cout_main_oeuvre: int
     cout_materiaux: int
+    cout_visite: int
     frais: int
     marge: int
     taux_marge: int = Field(description="En pour mille du prix client")
@@ -78,6 +79,8 @@ class Simulation(BaseModel):
     offre_id: uuid.UUID
     cout_main_oeuvre: int
     cout_materiaux: int
+    # Diagnostic fait par un autre réparateur, à payer en plus. Compris dans cout_total.
+    cout_visite: int
     cout_total: int
     prix_minimum: int
     prix_cible_bas: int

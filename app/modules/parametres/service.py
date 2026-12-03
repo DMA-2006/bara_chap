@@ -30,6 +30,9 @@ class Cle(StrEnum):
     BLOCAGE_IMPAYE_JOURS = "blocage_impaye_jours"
     DELAI_PAIEMENT_REPARATEUR_HEURES = "delai_paiement_reparateur_heures"
     FRAIS_DEPLACEMENT_ANNULATION = "frais_deplacement_annulation"
+    # À zéro, aucun diagnostic payant ne se propose.
+    DIAGNOSTIC_PRIX_CLIENT = "diagnostic_prix_client"
+    DIAGNOSTIC_PART_REPARATEUR = "diagnostic_part_reparateur"
     RELANCE_1_JOURS = "relance_1_jours"
     RELANCE_2_JOURS = "relance_2_jours"
     HEURE_OUVERTURE = "heure_ouverture"
@@ -68,6 +71,8 @@ BORNES: dict[Cle, tuple[int, int]] = {
     Cle.BLOCAGE_IMPAYE_JOURS: (1, 365),
     Cle.DELAI_PAIEMENT_REPARATEUR_HEURES: (1, 720),
     Cle.FRAIS_DEPLACEMENT_ANNULATION: (0, 100_000_000),
+    Cle.DIAGNOSTIC_PRIX_CLIENT: (0, 100_000_000),
+    Cle.DIAGNOSTIC_PART_REPARATEUR: (0, 100_000_000),
     Cle.RELANCE_1_JOURS: (0, 90),
     Cle.RELANCE_2_JOURS: (0, 90),
     # L'ouverture reste avant la fermeture quelles que soient les valeurs choisies.

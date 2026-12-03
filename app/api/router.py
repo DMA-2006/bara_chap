@@ -5,6 +5,7 @@ from app.modules.auth import router as auth
 from app.modules.comptes import router as comptes
 from app.modules.demandes import router as demandes
 from app.modules.devis import router as devis
+from app.modules.diagnostics import router as diagnostics
 from app.modules.echanges import router as echanges
 from app.modules.factures import router as factures
 from app.modules.garantie import router as garantie
@@ -27,6 +28,7 @@ api_router.include_router(parametres.router)
 api_router.include_router(demandes.router)
 api_router.include_router(echanges.router)
 api_router.include_router(offres.router)
+api_router.include_router(diagnostics.router)
 api_router.include_router(devis.router)
 api_router.include_router(paiements.router)
 api_router.include_router(interventions.router)
