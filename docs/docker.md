@@ -61,7 +61,8 @@ les routes de l'API : les règles métier s'appliquent comme en vrai.
 
 La commande **refuse** de tourner en production, ou sur une base qui a déjà des comptes.
 
-Options : `--demandes 200 --clients 50` pour un jeu plus gros.
+Pour un jeu plus gros, ajoute les options à la fin de la commande :
+`... run --rm simulation --demandes 200 --clients 50`.
 
 ## Le test de charge
 

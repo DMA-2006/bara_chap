@@ -30,7 +30,9 @@ FROM commun AS outils
 COPY --from=construction-outils /app/.venv /app/.venv
 COPY simulation ./simulation
 USER barachap
-CMD ["python", "-m", "simulation.charger"]
+# Un point d'entrée, pas une commande : « run simulation --demandes 28 » ajoute les options
+# au lieu de remplacer tout le lancement.
+ENTRYPOINT ["python", "-m", "simulation.charger"]
 
 # En dernier : c'est l'image construite quand aucune n'est précisée.
 FROM commun AS api
