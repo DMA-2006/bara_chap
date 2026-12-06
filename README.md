@@ -314,8 +314,10 @@ Un dossier qui s'arrête au diagnostic n'a **pas de facture** : à voir avec un 
   est remplacé.
 - **Itinéraire** : avec une position GPS, le réparateur reçoit aussi `lien_carte`, une adresse
   Google Maps gratuite et sans clé. La position vient du téléphone du client.
-- **Zone** : une position hors d'Abidjan est refusée (`position_hors_zone`). C'est un
-  rectangle large (`app/modules/referentiel.py`), pas la frontière exacte du district.
+- **Zone** : une position hors de la Côte d'Ivoire est refusée (`position_hors_pays`) : valeurs
+  d'exemple de Swagger, latitude et longitude inversées, autre pays. C'est un rectangle autour
+  du pays (`app/modules/referentiel.py`), pas la frontière exacte. Un client loin d'Abidjan est
+  accepté : c'est à l'équipe d'en tenir compte.
 
 ### Travail en plus (RG5)
 

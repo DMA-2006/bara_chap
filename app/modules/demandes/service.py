@@ -26,7 +26,7 @@ from app.modules.factures import effets as factures
 from app.modules.interventions import effets as interventions
 from app.modules.paiements import soldes
 from app.modules.parametres import service as parametres
-from app.modules.referentiel import dans_la_zone
+from app.modules.referentiel import dans_le_pays
 
 # Avant les travaux. Ensuite, une annulation passe par un litige (T14 puis T19).
 ANNULABLES = {
@@ -258,11 +258,11 @@ def localiser(
         raise ErreurMetier(
             409, "localisation_figee", "Le lieu ne peut plus être modifié à ce stade"
         )
-    if lieu.latitude is not None and not dans_la_zone(lieu.latitude, lieu.longitude):
+    if lieu.latitude is not None and not dans_le_pays(lieu.latitude, lieu.longitude):
         raise ErreurMetier(
             422,
-            "position_hors_zone",
-            "Cette position est hors d'Abidjan : envoyer une position sur place, "
+            "position_hors_pays",
+            "Cette position est hors de la Côte d'Ivoire : envoyer une position sur place, "
             "ou seulement l'adresse",
         )
     for champ, valeur in lieu.model_dump().items():

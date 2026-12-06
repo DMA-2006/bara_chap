@@ -152,25 +152,27 @@ def test_lieu_invalide(d: DossierTerrain, changement) -> None:
         (-90, -180),  # les valeurs d'exemple de Swagger
         (48.8566, 2.3522),  # Paris
         (-3.9741, 5.3364),  # latitude et longitude inversées
-        (6.8276, -5.2893),  # Yamoussoukro
+        (5.3364, 15.0),  # Cameroun
+        (7.5399, -11.5),  # trop à l'ouest : Guinée
     ],
 )
-def test_position_hors_dabidjan_refusee(d: DossierTerrain, latitude, longitude) -> None:
+def test_position_hors_du_pays_refusee(d: DossierTerrain, latitude, longitude) -> None:
     reponse = d.localiser(latitude=latitude, longitude=longitude)
 
-    assert code(reponse) == (422, "position_hors_zone")
+    assert code(reponse) == (422, "position_hors_pays")
 
 
 @pytest.mark.parametrize(
     ("latitude", "longitude"),
     [
         (5.4946, -4.0518),  # Anyama
-        (5.3200, -4.2600),  # Songon
-        (5.3550, -3.8850),  # Bingerville
         (5.2557, -3.9262),  # Port-Bouët
+        (6.8276, -5.2893),  # Yamoussoukro
+        (7.6906, -5.0366),  # Bouaké
+        (9.4580, -5.6294),  # Korhogo
     ],
 )
-def test_position_aux_bords_du_district_acceptee(d: DossierTerrain, latitude, longitude) -> None:
+def test_position_ailleurs_en_cote_divoire_acceptee(d: DossierTerrain, latitude, longitude) -> None:
     assert d.localiser(latitude=latitude, longitude=longitude).status_code == 200
 
 

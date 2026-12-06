@@ -21,16 +21,17 @@ class Commune(StrEnum):
     YOPOUGON = "yopougon"
 
 
-# Rectangle large autour du district : il arrête les positions manifestement fausses
-# (valeurs d'exemple, latitude et longitude inversées), sans tracer sa frontière exacte.
-LATITUDES_ABIDJAN = (5.15, 5.70)
-LONGITUDES_ABIDJAN = (-4.50, -3.65)
+# Rectangle autour de la Côte d'Ivoire : il arrête les positions impossibles (valeurs
+# d'exemple, latitude et longitude inversées, autre pays), sans tracer la frontière exacte.
+# Un client loin d'Abidjan est accepté : c'est à l'équipe d'en tenir compte.
+LATITUDES_PAYS = (4.30, 10.80)
+LONGITUDES_PAYS = (-8.70, -2.40)
 
 
-def dans_la_zone(latitude: float, longitude: float) -> bool:
+def dans_le_pays(latitude: float, longitude: float) -> bool:
     return (
-        LATITUDES_ABIDJAN[0] <= latitude <= LATITUDES_ABIDJAN[1]
-        and LONGITUDES_ABIDJAN[0] <= longitude <= LONGITUDES_ABIDJAN[1]
+        LATITUDES_PAYS[0] <= latitude <= LATITUDES_PAYS[1]
+        and LONGITUDES_PAYS[0] <= longitude <= LONGITUDES_PAYS[1]
     )
 
 

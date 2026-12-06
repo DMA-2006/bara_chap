@@ -244,7 +244,7 @@ Chaque ligne **doit** être refusée.
 - [ ] **CLIENT** `GET /api/v1/reparateurs` : 403.
 - [ ] **CLIENT** Sur une demande en cours, avant le début des travaux,
   `PUT .../localisation` avec la position de Paris (`"latitude": 48.85, "longitude": 2.35`) :
-  422 `position_hors_zone`.
+  422 `position_hors_pays`.
 - [ ] **RÉPARATEUR** `GET /api/v1/demandes/{demande_id}/devis` : 403.
 
 Et à vérifier à l'œil :
