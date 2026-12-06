@@ -13,6 +13,7 @@ from app.modules.auth.schemas import (
     VerificationCode,
 )
 from app.modules.auth.sms import ServiceSms
+from app.modules.reparateurs.schemas import InscriptionReparateur
 
 router = APIRouter(prefix="/auth", tags=["connexion"])
 
@@ -29,7 +30,7 @@ def demander_code(donnees: DemandeCode, requete: Request, db: DbSession, sms: Se
 
 @router.post("/verifier", response_model=Connexion | InscriptionRequise)
 def verifier_code(donnees: VerificationCode, db: DbSession):
-    """Connecte un compte existant, ou ouvre l'inscription d'un nouveau client."""
+    """Connecte un compte existant, ou ouvre l'inscription d'un nouveau numéro."""
     utilisateur, jeton = service.verifier_code(db, donnees.telephone, donnees.code)
     if utilisateur is None:
         return InscriptionRequise(jeton_inscription=jeton)
@@ -39,6 +40,15 @@ def verifier_code(donnees: VerificationCode, db: DbSession):
 @router.post("/inscription", response_model=Connexion, status_code=status.HTTP_201_CREATED)
 def inscrire(donnees: Inscription, db: DbSession):
     utilisateur, jeton = service.inscrire_client(db, donnees)
+    return Connexion(jeton=jeton, utilisateur=utilisateur)
+
+
+@router.post(
+    "/inscription-reparateur", response_model=Connexion, status_code=status.HTTP_201_CREATED
+)
+def inscrire_reparateur(donnees: InscriptionReparateur, db: DbSession):
+    """Candidature : il reste à envoyer les documents, puis à soumettre le dossier."""
+    utilisateur, jeton = service.inscrire_reparateur(db, donnees)
     return Connexion(jeton=jeton, utilisateur=utilisateur)
 
 

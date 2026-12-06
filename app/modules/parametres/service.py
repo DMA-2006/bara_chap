@@ -33,6 +33,8 @@ class Cle(StrEnum):
     # À zéro, aucun diagnostic payant ne se propose.
     DIAGNOSTIC_PRIX_CLIENT = "diagnostic_prix_client"
     DIAGNOSTIC_PART_REPARATEUR = "diagnostic_part_reparateur"
+    # Documents d'une inscription de réparateur refusée ou abandonnée.
+    CONSERVATION_CANDIDATURE_JOURS = "conservation_candidature_jours"
     RELANCE_1_JOURS = "relance_1_jours"
     RELANCE_2_JOURS = "relance_2_jours"
     HEURE_OUVERTURE = "heure_ouverture"
@@ -73,6 +75,7 @@ BORNES: dict[Cle, tuple[int, int]] = {
     Cle.FRAIS_DEPLACEMENT_ANNULATION: (0, 100_000_000),
     Cle.DIAGNOSTIC_PRIX_CLIENT: (0, 100_000_000),
     Cle.DIAGNOSTIC_PART_REPARATEUR: (0, 100_000_000),
+    Cle.CONSERVATION_CANDIDATURE_JOURS: (1, 3650),
     Cle.RELANCE_1_JOURS: (0, 90),
     Cle.RELANCE_2_JOURS: (0, 90),
     # L'ouverture reste avant la fermeture quelles que soient les valeurs choisies.

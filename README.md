@@ -13,7 +13,7 @@ fonctionnelle est le cahier des charges v2.
 Toutes les commandes se lancent depuis la racine du projet.
 
 ```powershell
-Copy-Item .env.example .env        # la première fois seulement, puis remplir SECRET_KEY
+Copy-Item .env.example .env        # la première fois, puis remplir SECRET_KEY et CLE_CHIFFREMENT
 uv sync                            # installe les dépendances
 docker compose up -d --wait        # démarre PostgreSQL (port 5434)
 uv run alembic upgrade head        # applique les migrations
@@ -66,7 +66,9 @@ Les frontends doivent se fier au `code`.
 | Voir son compte (`/moi`) | Oui | Oui | Oui | Oui |
 | Modifier sa propre entreprise | Oui | | | |
 | Consulter entreprises et réparateurs | | | Oui | Oui |
-| Créer, modifier, valider, suspendre | | | | Oui |
+| Créer, modifier, valider, refuser, suspendre | | | | Oui |
+| S'inscrire comme réparateur, compléter et envoyer son dossier | | Le sien | | |
+| Examiner un dossier d'inscription (preuves, référence) | | | | Oui |
 | Modifier les paramètres | | | | Oui |
 | Créer une demande | Oui | | | |
 | Voir et annuler une demande | Les siennes | | Toutes | Toutes |
@@ -99,10 +101,65 @@ Les frontends doivent se fier au `code`.
 | Envoyer des photos, démarrer, terminer, signaler un complément | | Ses missions | | |
 | Valider le travail | Le sien | | | |
 | Voir la pièce d'identité d'un réparateur | | | | Oui |
+| Lire le journal des consultations | | | | Oui |
 | Voir les relances, les indicateurs, les tâches | | | | Oui |
 
 La matrice complète est vérifiée par `tests/test_droits.py` : une nouvelle route y fait
 échouer les tests tant que ses droits n'y sont pas déclarés.
+
+## Inscription d'un réparateur
+
+Le réparateur s'inscrit lui-même ; l'administrateur peut aussi créer sa fiche
+(`POST /admin/reparateurs`). Ce parcours en ligne remplace la règle du cahier des charges
+« compte créé et validé par l'administrateur ».
+
+1. Le candidat vérifie son numéro (`/auth/code`, `/auth/verifier`), puis
+   `POST /auth/inscription-reparateur` : nom, métiers, communes, numéro de paiement et une
+   **référence** (une autre personne, avec son numéro).
+2. Il envoie sa photo (`PUT /moi/inscription/photo`), sa pièce d'identité
+   (`PUT /moi/inscription/piece-identite`) et au moins une **preuve du métier**
+   (`POST /moi/inscription/preuves` : `diplome`, `attestation` ou `realisation`).
+3. `POST /moi/inscription/envoyer`. `GET /moi/inscription` dit ce qui manque.
+4. L'administrateur liste les dossiers (`GET /reparateurs?statut=a_examiner`), les examine
+   (`GET /admin/reparateurs/{id}/dossier`, pièce d'identité et preuves), appelle la
+   référence, puis valide ou refuse.
+
+| Statut | Sens | Le candidat peut modifier |
+|---|---|---|
+| `en_attente` | Dossier pas encore envoyé | Oui |
+| `a_examiner` | Envoyé | Non |
+| `refuse` | Refusé, avec un motif qu'il lit | Oui, puis il renvoie |
+| `valide` | Admis : il peut recevoir des missions | Non |
+| `suspendu` | Écarté | Non |
+
+- La validation exige toujours le **contrat signé** et l'**identité vérifiée**, deux dates
+  que seul l'administrateur saisit (`PATCH /admin/reparateurs/{id}`).
+- Remplacer la pièce d'identité efface la date de vérification.
+- Tant qu'il n'est pas validé, un candidat ne reçoit ni consultation ni mission.
+- 8 preuves au maximum, en photo (JPEG, PNG, WebP) : un diplôme se photographie.
+- Aucun SMS ne prévient le candidat de la décision : il la lit dans son dossier.
+
+### Protection de ses données
+
+| Donnée | Qui la voit |
+|---|---|
+| Pièce d'identité, preuves, référence | L'administrateur, et le candidat pour sa référence |
+| Photo du visage | L'équipe, et le client avant la venue du réparateur |
+| Téléphone, numéro de paiement | L'équipe (opérateur compris), jamais le client |
+
+- **Journal des consultations** : chaque ouverture d'un dossier, d'une pièce d'identité ou
+  d'une preuve par un administrateur est notée (`GET /admin/consultations`, filtre
+  `reparateur_id`). La base interdit de modifier ou d'effacer ces lignes.
+- **Effacement** : une inscription en ligne refusée ou jamais envoyée, sans geste du candidat
+  depuis 30 jours (`conservation_candidature_jours`, à confirmer avec un juriste), perd sa
+  photo, sa pièce d'identité, ses preuves et sa référence. Le nom, le téléphone, les métiers,
+  les communes et le numéro de paiement restent. Il faut que le planificateur tourne.
+- **Chiffrement** : photo, pièce d'identité et preuves sont chiffrées sur le disque
+  (AES-256-GCM, `CLE_CHIFFREMENT` dans `.env`). L'application les déchiffre à la lecture,
+  après avoir contrôlé les droits. La clé perdue, les documents le sont aussi.
+- Le chiffrement ne protège ni d'un compte administrateur volé, ni d'un serveur compromis.
+  La base (référence, numéros) et les fichiers des demandes ne sont pas chiffrés par
+  l'application : chiffrer les sauvegardes. Elles gardent ce qui a été effacé depuis.
 
 ## Demandes, messages et fichiers
 
@@ -255,6 +312,10 @@ Un dossier qui s'arrête au diagnostic n'a **pas de facture** : à voir avec un 
   une fois le travail terminé.
 - **Adresse** : le réparateur la reçoit à l'affectation et la perd à la validation ou s'il
   est remplacé.
+- **Itinéraire** : avec une position GPS, le réparateur reçoit aussi `lien_carte`, une adresse
+  Google Maps gratuite et sans clé. La position vient du téléphone du client.
+- **Zone** : une position hors d'Abidjan est refusée (`position_hors_zone`). C'est un
+  rectangle large (`app/modules/referentiel.py`), pas la frontière exacte du district.
 
 ### Travail en plus (RG5)
 
@@ -375,7 +436,7 @@ Un retour non honoré peut donner lieu à une retenue.
 
 ## Tâches automatiques
 
-`uv run python -m app.cli planifier` exécute les quatre tâches toutes les 5 minutes
+`uv run python -m app.cli planifier` exécute les cinq tâches toutes les 5 minutes
 (`--minutes` pour changer), jusqu'à Ctrl+C.
 
 | Tâche | Effet |
@@ -384,6 +445,7 @@ Un retour non honoré peut donner lieu à une retenue.
 | `valider-interventions` | Valide les travaux restés sans réponse du client (RG9) |
 | `relancer-impayes` | Envoie les relances de paiement par SMS (RG11) |
 | `purger` | Efface les codes SMS de plus de 2 jours et les connexions finies depuis 7 jours |
+| `effacer-candidatures` | Efface les documents des inscriptions refusées ou abandonnées |
 
 - Chacune se lance aussi seule (`python -m app.cli purger`) ; `taches` les passe toutes une
   fois, pour cron.
@@ -436,6 +498,7 @@ Modifiables par l'administrateur (`PUT /admin/parametres/{cle}`). Les taux sont 
 | `frais_deplacement_annulation` | 5 000 F |
 | `diagnostic_prix_client`, `diagnostic_part_reparateur` | 0, 0 (à décider : sans eux, pas de diagnostic) |
 | `plafond_encours_defaut` (pour les nouveaux clients) | 300 000 F |
+| `conservation_candidature_jours` | 30 |
 | `relance_1_jours`, `relance_2_jours` | 3, 7 |
 | `heure_ouverture`, `heure_fermeture` (heure d'Abidjan) | 8, 18 |
 | `jours_ouvres_par_semaine` (à partir du lundi) | 6 |
@@ -450,10 +513,49 @@ Un frontend dans un navigateur ne peut appeler l'API que si son adresse est dans
 `CORS_ORIGINES` (fichier `.env`), par exemple `CORS_ORIGINES=http://localhost:5173`.
 Plusieurs adresses se séparent par des virgules ; `*` est refusé.
 
+## Réglages de protection
+
+Dans `.env` (voir `.env.example`). Les valeurs par défaut conviennent pour commencer.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `HOTES_AUTORISES` | vide (tous) | Noms de domaine sous lesquels l'API répond. À remplir en production |
+| `LIMITE_REQUETES_PAR_MINUTE` | 600 | Requêtes par visiteur, sur toute l'API |
+| `LIMITE_CONNEXION_PAR_MINUTE` | 60 | Requêtes par visiteur, en plus, sur `/auth/` |
+| `DB_POOL_TAILLE`, `DB_POOL_DEBORDEMENT` | 8, 8 | Connexions à la base par processus |
+| `WEB_CONCURRENCY` | 2 (image Docker) | Nombre de processus de l'API |
+| `DB_DELAI_REQUETE_MS` | 30000 | Durée maximale d'une requête en base |
+
+Détail de chaque protection : [docs/securite.md](docs/securite.md).
+
+## Documentation
+
+| Document | Pour quoi faire |
+|---|---|
+| [docs/guide-de-test.md](docs/guide-de-test.md) | Tout essayer à la main dans Swagger, pas à pas |
+| [docs/securite.md](docs/securite.md) | Ce qui protège quoi, et ce qui n'est pas couvert |
+| [docs/docker.md](docs/docker.md) | La démonstration complète dans Docker, avec des données inventées |
+| [docs/tests-de-charge.md](docs/tests-de-charge.md) | Mesurer la tenue du serveur, et les résultats obtenus |
+| [docs/ci-cd.md](docs/ci-cd.md) | Les contrôles à chaque envoi et la publication de l'image |
+| [docs/mise-en-production.md](docs/mise-en-production.md) | Mettre en ligne : SMS, base, HTTPS, tâches, sauvegardes |
+| [docs/transitions-statut.md](docs/transitions-statut.md) | Les statuts d'une demande et leurs passages |
+| [docs/indicateurs.md](docs/indicateurs.md) | Les dix indicateurs de réussite |
+
 ## Mise en production
 
 Voir [docs/mise-en-production.md](docs/mise-en-production.md) : fournisseur de SMS (encore à
 intégrer), rôle PostgreSQL limité, HTTPS, tâches, sauvegardes.
+
+## Docker
+
+```powershell
+uv run python scripts/preparer_demo.py
+docker compose -f compose.demo.yaml --env-file .env.demo up -d --build api taches
+docker compose -f compose.demo.yaml --env-file .env.demo --profile outils run --rm simulation
+```
+
+L'API et ses données inventées sont alors sur <http://127.0.0.1:8002/docs>. Le détail est dans
+[docs/docker.md](docs/docker.md).
 
 ## Tester
 
@@ -465,6 +567,9 @@ uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 ```
+
+Les mêmes contrôles tournent à chaque envoi sur GitHub ([docs/ci-cd.md](docs/ci-cd.md)). La
+tenue en charge se mesure avec Locust ([docs/tests-de-charge.md](docs/tests-de-charge.md)).
 
 ## Migrations
 
@@ -485,11 +590,11 @@ app/
   models.py      liste des modèles, lue par Alembic
   cli.py         commandes d'administration
   api/           routeur principal et route de santé
-  core/          configuration, base, sécurité, types partagés
+  core/          configuration, base, sécurité (débit, en-têtes, journal), types partagés
   modules/
     auth/          codes SMS, sessions, contrôle des droits
     comptes/       utilisateurs et entreprises
-    reparateurs/   fiches, documents et validation des réparateurs
+    reparateurs/   inscription, fiches, documents et validation des réparateurs
     parametres/    valeurs des règles de gestion
     demandes/      demandes, transitions de statut, journal
     echanges/      messages et fichiers
@@ -505,7 +610,13 @@ app/
     taches/        tâches planifiées et leur suivi
 migrations/      migrations Alembic
 tests/           tests automatiques
-docs/            décisions fonctionnelles, indicateurs, mise en production
+simulation/      données inventées pour la démonstration (absentes de l'image de production)
+charge/          scénario du test de charge (Locust)
+scripts/         préparation de la démonstration
+docs/            décisions fonctionnelles, sécurité, Docker, charge, CI/CD, mise en production
+Dockerfile       image de production (api) et image d'outils (outils)
+compose.demo.yaml  la démonstration complète
+.github/         pipeline d'intégration et de livraison continues
 ```
 
 Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`) et routes
@@ -530,6 +641,8 @@ Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`
 | 5 | Argent : paiements manuels, factures, annulation, litiges, garantie | Fait |
 | 6 | Automatismes : tâches planifiées, relances, indicateurs, sécurité | Fait |
 | 7 | Diagnostic payant, déduit du devis accepté | Fait |
+| 8 | Inscription des réparateurs par eux-mêmes, examen par l'administrateur | Fait |
+| 9 | Barrières de sécurité, Docker, simulation, test de charge, CI/CD | Fait |
 
 Les transitions de statut sont décrites dans
 [docs/transitions-statut.md](docs/transitions-statut.md).

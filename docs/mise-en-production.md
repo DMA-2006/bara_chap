@@ -18,10 +18,17 @@ adapter et à vérifier sur la machine réelle.
 |---|---|
 | `ENVIRONMENT` | `prod` (documentation masquée, SMS de développement interdit) |
 | `SECRET_KEY` | Au moins 32 caractères aléatoires, propres à ce serveur |
+| `CLE_CHIFFREMENT` | 32 octets en base64, propres à ce serveur (commande dans `.env.example`). Voir Sauvegardes |
 | `DATABASE_URL` | Le rôle limité de l'application (voir plus bas) |
 | `DATABASE_URL_MIGRATIONS` | Le propriétaire des tables |
 | `CORS_ORIGINES` | Les sites du client web et du back-office, par exemple `https://app.exemple.ci,https://bureau.exemple.ci` |
+| `HOTES_AUTORISES` | Le nom de domaine de l'API, par exemple `api.exemple.ci` : toute requête adressée à un autre nom est refusée |
 | `DOSSIER_STOCKAGE` | Un dossier hors du code, sauvegardé |
+
+Les limites de débit (`LIMITE_REQUETES_PAR_MINUTE`, `LIMITE_CONNEXION_PAR_MINUTE`) et les
+réglages de la base (`DB_POOL_TAILLE`, `DB_POOL_DEBORDEMENT`, `DB_DELAI_REQUETE_MS`) ont des
+valeurs par défaut raisonnables. Les ajuster d'après les mesures de
+[tests-de-charge.md](tests-de-charge.md) ; le détail est dans [securite.md](securite.md).
 
 Le fichier `.env` ne doit être lisible que par le compte qui fait tourner l'application.
 `DATABASE_URL_MIGRATIONS` n'a pas besoin d'y rester : on peut la fournir seulement le temps
@@ -46,6 +53,24 @@ uv run --no-dev python -m app.cli creer-admin --telephone 0700000000 --nom "Pré
 Le rôle de l'application lit et écrit les données. Il ne peut ni modifier le schéma, ni
 désactiver les protections, ni supprimer une facture, un paiement ou le journal des statuts.
 
+## Avec Docker
+
+Le `Dockerfile` produit l'image de production (`--target api`) : compte sans droits, aucun outil
+de test. Le pipeline la publie sur `ghcr.io` à chaque fusion dans `main`
+([ci-cd.md](ci-cd.md)). Elle se lance avec les mêmes variables que ci-dessous, fournies par
+l'environnement (jamais écrites dans l'image) :
+
+```bash
+docker run -d --name barachap-api --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges --env-file /etc/barachap/api.env \
+    -v /srv/barachap/fichiers:/donnees/fichiers -p 127.0.0.1:8001:8001 \
+    -e FORWARDED_ALLOW_IPS=127.0.0.1 ghcr.io/proprietaire/depot:latest
+```
+
+`compose.demo.yaml` montre l'ensemble (base, migration avec le propriétaire, API avec le rôle
+limité, tâches). C'est une démonstration : ses réglages ne conviennent pas tels quels à la
+production ([docker.md](docker.md)).
+
 ## API
 
 ```bash
@@ -63,7 +88,8 @@ server {
     ssl_certificate_key /chemin/cle.pem;
 
     client_max_body_size 6m;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    # L'API envoie elle-même Strict-Transport-Security quand elle voit que la requête
+    # est arrivée en HTTPS (X-Forwarded-Proto). Ne pas l'ajouter ici : il serait en double.
 
     location / {
         proxy_pass http://127.0.0.1:8001;
@@ -134,6 +160,12 @@ docker compose cp db:/tmp/barachap.dump sauvegarde-barachap.dump
 docker compose exec -T db unlink /tmp/barachap.dump
 Copy-Item var\fichiers sauvegarde-fichiers -Recurse
 ```
+
+**La clé `CLE_CHIFFREMENT`** se garde à part, par exemple dans un gestionnaire de mots de
+passe, **jamais avec les sauvegardes des fichiers**. Sans elle, les documents des
+réparateurs restaurés sont illisibles. Elle ne se change pas : aucune commande ne
+rechiffre les fichiers avec une nouvelle clé. Après la mise à jour d'un serveur qui avait
+déjà des documents : `uv run --no-dev python -m app.cli chiffrer-fichiers`.
 
 Les sauvegardes contiennent des données personnelles : les chiffrer et limiter leur accès.
 Essayer une restauration avant le lancement.

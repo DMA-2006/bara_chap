@@ -1,3 +1,4 @@
+import os
 import re
 import uuid
 from collections.abc import Callable, Iterator
@@ -5,6 +6,11 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import count
 from pathlib import Path
+
+# Avant d'importer l'application : tous les tests viennent de la même « adresse » et en
+# envoient des centaines par minute. Les limites elles-mêmes sont dans test_barrieres.py.
+os.environ["LIMITE_REQUETES_PAR_MINUTE"] = "1000000"
+os.environ["LIMITE_CONNEXION_PAR_MINUTE"] = "1000000"
 
 import pytest
 from alembic import command
@@ -15,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR, get_settings
 from app.core.database import get_db
-from app.core.stockage import StockageLocal, get_stockage
+from app.core.stockage import StockageChiffre, StockageLocal, get_stockage
 from app.main import app
 from app.modules.auth.sessions import ouvrir_session
 from app.modules.auth.sms import get_envoi_sms
@@ -89,12 +95,14 @@ def db_session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def stockage(tmp_path: Path) -> StockageLocal:
-    return StockageLocal(tmp_path / "fichiers")
+def stockage(tmp_path: Path) -> StockageChiffre:
+    # Chiffré comme en vrai.
+    dossier = StockageLocal(tmp_path / "fichiers")
+    return StockageChiffre(dossier, get_settings().octets_de_chiffrement)
 
 
 @pytest.fixture
-def client(db_session: Session, stockage: StockageLocal) -> Iterator[TestClient]:
+def client(db_session: Session, stockage: StockageChiffre) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
     # Les fichiers des tests vont dans un dossier temporaire.
     app.dependency_overrides[get_stockage] = lambda: stockage

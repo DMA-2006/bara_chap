@@ -1,0 +1,11 @@
+# Tout est écarté, puis on reprend ce qu'il faut : un secret oublié dans le dossier
+# ne peut pas finir dans une image.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!app
+!migrations
+!simulation
+**/__pycache__
+**/*.py[cod]

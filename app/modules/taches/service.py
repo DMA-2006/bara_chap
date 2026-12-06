@@ -15,11 +15,13 @@ from sqlalchemy.orm import Session
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
 from app.core.lots import Bilan
+from app.core.stockage import get_stockage
 from app.modules.auth import service as auth
 from app.modules.auth.sms import get_envoi_sms
 from app.modules.devis import service as devis
 from app.modules.factures import relances
 from app.modules.interventions import service as interventions
+from app.modules.reparateurs import donnees as donnees_reparateurs
 from app.modules.taches.models import ExecutionTache
 from app.modules.taches.schemas import TacheLue
 
@@ -56,6 +58,11 @@ TACHES = {
             lambda db: relances.envoyer_les_relances(db, get_envoi_sms),
         ),
         Tache("purger", "Effacer les codes SMS et les connexions périmés", auth.purger),
+        Tache(
+            "effacer-candidatures",
+            "Effacer les documents des inscriptions refusées ou abandonnées",
+            lambda db: donnees_reparateurs.effacer_les_candidatures_abandonnees(db, get_stockage()),
+        ),
     )
 }
 

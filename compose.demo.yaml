@@ -1,0 +1,115 @@
+# Démonstration complète avec des données inventées. Rien à voir avec la base de
+# développement (docker-compose.yml) : autre projet, autres volumes.
+# Mode d'emploi : docs/docker.md
+name: barachap-demo
+
+x-securite: &securite
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp"]
+
+x-reglages: &reglages
+  # « dev » : les codes SMS s'affichent dans les journaux et /docs est ouvert.
+  ENVIRONMENT: dev
+  SECRET_KEY: ${SECRET_KEY:?lancer scripts/preparer_demo.py}
+  CLE_CHIFFREMENT: ${CLE_CHIFFREMENT:?lancer scripts/preparer_demo.py}
+  # La simulation et le test de charge envoient tout depuis la même adresse.
+  LIMITE_REQUETES_PAR_MINUTE: ${LIMITE_REQUETES_PAR_MINUTE:-1000000}
+  LIMITE_CONNEXION_PAR_MINUTE: ${LIMITE_CONNEXION_PAR_MINUTE:-60}
+
+x-base-limitee: &base-limitee
+  DATABASE_URL: postgresql+psycopg://barachap_app:${MOT_DE_PASSE_ROLE:?}@db:5432/barachap
+
+x-base-proprietaire: &base-proprietaire
+  DATABASE_URL: postgresql+psycopg://barachap:${POSTGRES_PASSWORD:?}@db:5432/barachap
+
+services:
+  db:
+    image: postgres:16
+    # Aucun port publié : seuls les services de la démonstration atteignent la base.
+    environment:
+      POSTGRES_USER: barachap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lancer scripts/preparer_demo.py}
+      POSTGRES_DB: barachap
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U barachap -d barachap"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  migration:
+    <<: *securite
+    build: { context: ., target: api }
+    image: barachap-api:demo
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python -m app.cli preparer-role --nom barachap_app
+    environment:
+      <<: [*reglages, *base-proprietaire]
+      MOT_DE_PASSE_ROLE: ${MOT_DE_PASSE_ROLE:?}
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *securite
+    image: barachap-api:demo
+    environment:
+      <<: [*reglages, *base-limitee]
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      DB_POOL_TAILLE: ${DB_POOL_TAILLE:-8}
+      DB_POOL_DEBORDEMENT: ${DB_POOL_DEBORDEMENT:-8}
+    ports:
+      # Joignable depuis ce PC seulement.
+      - "127.0.0.1:${PORT_DEMO:-8002}:8001"
+    volumes:
+      - fichiers:/donnees/fichiers
+    depends_on:
+      migration: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  taches:
+    <<: *securite
+    image: barachap-api:demo
+    command: ["python", "-m", "app.cli", "planifier"]
+    environment:
+      <<: [*reglages, *base-limitee]
+    volumes:
+      - fichiers:/donnees/fichiers
+    healthcheck:
+      disable: true
+    depends_on:
+      migration: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  simulation:
+    <<: *securite
+    profiles: [outils]
+    build: { context: ., target: outils }
+    image: barachap-outils:demo
+    environment:
+      <<: [*reglages, *base-proprietaire]
+      API_URL: http://api:8001
+    volumes:
+      - sorties:/donnees/sorties
+    depends_on:
+      api: { condition: service_healthy }
+
+  charge:
+    profiles: [charge]
+    image: locustio/locust:2.32.4
+    working_dir: /charge
+    volumes:
+      - ./charge:/charge:ro
+      - sorties:/donnees/sorties:ro
+    entrypoint: ["locust", "-f", "/charge/locustfile.py", "--host", "http://api:8001"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  base:
+  fichiers:
+  sorties:

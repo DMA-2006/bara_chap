@@ -1,20 +1,31 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.horloge import maintenant
 from app.core.types import colonne_enum
 from app.modules.comptes.models import Utilisateur
 
 
 class StatutReparateur(StrEnum):
-    EN_ATTENTE = "en_attente"
+    EN_ATTENTE = "en_attente"  # dossier pas encore envoyé
+    A_EXAMINER = "a_examiner"
+    REFUSE = "refuse"  # le candidat peut corriger et renvoyer
     VALIDE = "valide"
     SUSPENDU = "suspendu"
+
+
+class TypePreuve(StrEnum):
+    """Ce qui montre que le candidat connaît son métier."""
+
+    DIPLOME = "diplome"
+    ATTESTATION = "attestation"
+    REALISATION = "realisation"  # photo d'un travail déjà fait
 
 
 class Reparateur(Base):
@@ -46,7 +57,19 @@ class Reparateur(Base):
     # Clés de stockage. La photo sera montrée au client, la pièce d'identité jamais.
     photo_cle: Mapped[str | None] = mapped_column(String(200))
     piece_identite_cle: Mapped[str | None] = mapped_column(String(200))
+    # Personne à appeler avant de valider. Lue par l'administrateur seulement.
+    reference_nom: Mapped[str | None] = mapped_column(String(120))
+    reference_telephone: Mapped[str | None] = mapped_column(String(14))
+    # Vide si c'est l'administrateur qui a créé la fiche.
+    inscrit_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    envoye_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motif_refus: Mapped[str | None] = mapped_column(String(500))
+    # Dernier geste du candidat, ou refus : sans suite, ses documents sont effacés.
+    derniere_action_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    preuves: Mapped[list["PreuveMetier"]] = relationship(
+        order_by="PreuveMetier.cree_le", cascade="all, delete-orphan"
+    )
     utilisateur: Mapped[Utilisateur] = relationship(lazy="joined")
 
     @property
@@ -77,3 +100,48 @@ class Reparateur(Base):
     @property
     def a_une_piece_identite(self) -> bool:
         return self.piece_identite_cle is not None
+
+
+class PreuveMetier(Base):
+    __tablename__ = "preuve_metier"
+    __table_args__ = (UniqueConstraint("reparateur_id", "cle_envoi"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    reparateur_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reparateur.utilisateur_id"), index=True
+    )
+    # Fournie par le téléphone : un envoi répété ne crée pas de doublon.
+    cle_envoi: Mapped[uuid.UUID]
+    type: Mapped[TypePreuve] = mapped_column(colonne_enum(TypePreuve, "type"))
+    fichier_cle: Mapped[str] = mapped_column(String(200))
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class ObjetConsulte(StrEnum):
+    DOSSIER = "dossier"
+    PIECE_IDENTITE = "piece_identite"
+    PREUVE = "preuve"
+
+
+class ConsultationDonnees(Base):
+    """Qui a ouvert les données sensibles d'un réparateur. La base interdit d'y toucher."""
+
+    __tablename__ = "consultation_donnees"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    auteur_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("utilisateur.id"))
+    reparateur_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reparateur.utilisateur_id"), index=True
+    )
+    objet: Mapped[ObjetConsulte] = mapped_column(colonne_enum(ObjetConsulte, "objet"))
+    # Sans clé étrangère : la trace reste quand la preuve est effacée.
+    preuve_id: Mapped[uuid.UUID | None]
+    cree_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=maintenant, index=True
+    )
+
+    auteur: Mapped[Utilisateur] = relationship(lazy="joined")
+
+    @property
+    def auteur_nom(self) -> str:
+        return self.auteur.nom

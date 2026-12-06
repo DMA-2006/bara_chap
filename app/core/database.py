@@ -24,10 +24,21 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> Engine:
+    reglages = get_settings()
+    options = (
+        "-c timezone=utc"
+        f" -c statement_timeout={reglages.db_delai_requete_ms}"
+        # Une transaction oubliée ne garde pas ses verrous indéfiniment.
+        " -c idle_in_transaction_session_timeout=60000"
+    )
     return create_engine(
-        get_settings().database_url,
+        reglages.database_url,
         pool_pre_ping=True,
-        connect_args={"connect_timeout": 5, "options": "-c timezone=utc"},
+        pool_size=reglages.db_pool_taille,
+        max_overflow=reglages.db_pool_debordement,
+        # Base saturée : mieux vaut répondre « réessayez » que faire attendre.
+        pool_timeout=10,
+        connect_args={"connect_timeout": 5, "options": options},
     )
 
 

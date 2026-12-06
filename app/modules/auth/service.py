@@ -24,6 +24,8 @@ from app.modules.auth.sessions import ouvrir_session
 from app.modules.auth.sms import EnvoiSms
 from app.modules.comptes import service as comptes
 from app.modules.comptes.models import Role, Utilisateur
+from app.modules.reparateurs.models import Reparateur
+from app.modules.reparateurs.schemas import InscriptionReparateur
 
 logger = logging.getLogger(__name__)
 
@@ -171,11 +173,11 @@ def purger(db: Session) -> Bilan:
     return Bilan(traites=codes.rowcount + sessions.rowcount)
 
 
-def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str]:
+def _numero_verifie(db: Session, jeton_inscription: str) -> CodeOtp:
     ligne = db.scalar(
         select(CodeOtp)
         .where(
-            CodeOtp.empreinte_inscription == empreinte_jeton(donnees.jeton_inscription),
+            CodeOtp.empreinte_inscription == empreinte_jeton(jeton_inscription),
             CodeOtp.inscription_expire_le > maintenant(),
         )
         .with_for_update()
@@ -184,6 +186,31 @@ def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str
         raise ErreurMetier(
             401, "inscription_expiree", "Inscription expirée, demandez un nouveau code"
         )
+    return ligne
+
+
+def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Utilisateur, str]:
+    """Ouvre un dossier de candidat : aucune mission avant la validation."""
+    ligne = _numero_verifie(db, donnees.jeton_inscription)
+    if donnees.reference_telephone == ligne.telephone:
+        raise ErreurMetier(409, "reference_invalide", "La référence doit être une autre personne")
+    utilisateur = comptes.ajouter_utilisateur(db, ligne.telephone, donnees.nom, Role.REPARATEUR)
+    db.add(
+        Reparateur(
+            utilisateur=utilisateur,
+            inscrit_le=maintenant(),
+            derniere_action_le=maintenant(),
+            **donnees.model_dump(exclude={"jeton_inscription", "nom"}),
+        )
+    )
+    ligne.empreinte_inscription = None
+    jeton = ouvrir_session(db, utilisateur.id)
+    db.commit()
+    return utilisateur, jeton
+
+
+def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str]:
+    ligne = _numero_verifie(db, donnees.jeton_inscription)
     # Le numéro vient du code vérifié, jamais du corps de la requête.
     utilisateur = comptes.ajouter_utilisateur(db, ligne.telephone, donnees.nom, Role.CLIENT)
     comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)

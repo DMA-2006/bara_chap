@@ -229,7 +229,11 @@ def test_les_autres_sites_sont_ecartes(application, origines) -> None:
 
 
 def reglages(**valeurs) -> Settings:
-    base = {"database_url": "postgresql+psycopg://x@localhost/x", "secret_key": "s" * 32}
+    base = {
+        "database_url": "postgresql+psycopg://x@localhost/x",
+        "secret_key": "s" * 32,
+        "cle_chiffrement": "A" * 43 + "=",
+    }
     return Settings(_env_file=None, **base, **valeurs)
 
 

@@ -5,6 +5,7 @@ uv run python -m app.cli planifier              # exécute les tâches toutes le
 uv run python -m app.cli taches                 # une seule passe, pour cron
 uv run python -m app.cli expirer-devis          # une seule tâche
 uv run python -m app.cli preparer-role --nom barachap_app
+uv run python -m app.cli chiffrer-fichiers      # documents reçus avant le chiffrement
 """
 
 import argparse
@@ -26,6 +27,7 @@ from app.core import role_application
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import ErreurMetier
+from app.core.stockage import get_stockage
 from app.modules.comptes import service
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import PersonnelCreation
@@ -84,6 +86,7 @@ def _lire_les_options(arguments: list[str] | None) -> argparse.Namespace:
     commandes.add_parser("taches", help="exécuter une fois toutes les tâches")
     for tache in taches.TACHES.values():
         commandes.add_parser(tache.nom, help=tache.description)
+    commandes.add_parser("chiffrer-fichiers", help="chiffrer les documents restés en clair")
     role = commandes.add_parser("preparer-role", help="créer le compte PostgreSQL limité")
     role.add_argument("--nom", required=True)
     options = parseur.parse_args(arguments)
@@ -108,6 +111,8 @@ def main(arguments: list[str] | None = None) -> int:
                 print("Cette tâche tourne déjà.", file=sys.stderr)
                 return 1
             return _afficher({options.commande: bilan})
+        elif options.commande == "chiffrer-fichiers":
+            print(f"{get_stockage().chiffrer_les_fichiers_en_clair()} fichier(s) chiffré(s)")
         elif options.commande == "preparer-role":
             _preparer_role(options.nom)
         else:

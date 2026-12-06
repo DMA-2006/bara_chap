@@ -13,6 +13,7 @@ ROUTES_PUBLIQUES = {
     "/api/v1/auth/code",
     "/api/v1/auth/verifier",
     "/api/v1/auth/inscription",
+    "/api/v1/auth/inscription-reparateur",
 }
 
 ID = uuid.uuid4()
@@ -43,6 +44,18 @@ DROITS = {
     ("PUT", "/admin/reparateurs/{reparateur_id}/piece-identite"): ADMIN,
     ("GET", "/admin/reparateurs/{reparateur_id}/piece-identite"): ADMIN,
     ("GET", "/reparateurs/{reparateur_id}/photo"): PERSONNEL,
+    # Inscription des réparateurs : le candidat remplit, l'administrateur examine.
+    ("GET", "/moi/inscription"): {Role.REPARATEUR},
+    ("PATCH", "/moi/inscription"): {Role.REPARATEUR},
+    ("PUT", "/moi/inscription/photo"): {Role.REPARATEUR},
+    ("PUT", "/moi/inscription/piece-identite"): {Role.REPARATEUR},
+    ("POST", "/moi/inscription/preuves"): {Role.REPARATEUR},
+    ("POST", "/moi/inscription/preuves/{preuve_id}/retirer"): {Role.REPARATEUR},
+    ("POST", "/moi/inscription/envoyer"): {Role.REPARATEUR},
+    ("GET", "/admin/reparateurs/{reparateur_id}/dossier"): ADMIN,
+    ("GET", "/admin/reparateurs/{reparateur_id}/preuves/{preuve_id}"): ADMIN,
+    ("POST", "/admin/reparateurs/{reparateur_id}/refuser"): ADMIN,
+    ("GET", "/admin/consultations"): ADMIN,
     ("POST", "/demandes"): {Role.CLIENT},
     ("GET", "/demandes"): CLIENT_ET_PERSONNEL,
     ("GET", "/demandes/{demande_id}"): CLIENT_ET_PERSONNEL,
@@ -156,6 +169,7 @@ def url(chemin: str) -> str:
         offre_id=ID,
         devis_id=ID,
         diagnostic_id=ID,
+        preuve_id=ID,
         intervention_id=ID,
         paiement_id=ID,
         retenue_id=ID,

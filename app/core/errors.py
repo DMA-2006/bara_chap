@@ -1,5 +1,10 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolSature
+
+logger = logging.getLogger(__name__)
 
 
 class ErreurMetier(Exception):
@@ -27,5 +32,16 @@ async def _repondre(request: Request, erreur: ErreurMetier) -> JSONResponse:
     )
 
 
+async def _saturation(request: Request, erreur: PoolSature) -> JSONResponse:
+    """Plus aucune connexion à la base disponible : le client peut réessayer."""
+    logger.error("Connexions à la base épuisées")
+    return JSONResponse(
+        {"detail": "Serveur très sollicité, réessayer", "code": "serveur_sature"},
+        status_code=503,
+        headers={"Retry-After": "5"},
+    )
+
+
 def installer_gestion_des_erreurs(app: FastAPI) -> None:
     app.add_exception_handler(ErreurMetier, _repondre)
+    app.add_exception_handler(PoolSature, _saturation)

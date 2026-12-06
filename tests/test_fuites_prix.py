@@ -43,6 +43,7 @@ CHAMPS_INTERDITS_REPARATEUR = (
     "entreprise",
     "adresse",
     "latitude",
+    "lien_carte",
     "contact",
 )
 
@@ -212,6 +213,7 @@ def test_aucun_prix_ne_traverse(enquete: Enquete, issue: str) -> None:
         "piece_id": [piece],
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [str(uuid.uuid4())],
+        "preuve_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # consultation en cours
@@ -271,9 +273,11 @@ TEXTES_DU_LIEU = {
     LIEU_SECRET["adresse"],
     LIEU_SECRET["contact_nom"],
     LIEU_SECRET["contact_telephone"],
+    # Le lien contient la position.
+    "https://www.google.com/maps/dir/?api=1&destination=5.318770%2C-4.012990",
 }
 # Champs que le réparateur affecté, et lui seul, a le droit de recevoir.
-CHAMPS_DU_LIEU = ("entreprise", "adresse", "latitude", "contact")
+CHAMPS_DU_LIEU = ("entreprise", "adresse", "latitude", "lien_carte", "contact")
 
 
 class EnqueteTerrain(Enquete):
@@ -330,6 +334,7 @@ def test_rien_ne_traverse_sur_le_terrain(terrain: DossierTerrain, issue: str) ->
         "piece_id": [str(uuid.uuid4())],
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [str(uuid.uuid4())],
+        "preuve_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # payé, pas encore affecté : le lieu reste caché à tous
@@ -454,6 +459,7 @@ def test_rien_ne_traverse_avec_largent(terrain: DossierTerrain) -> None:
         "piece_id": [recu, *pieces],
         "intervention_id": [mission],
         "diagnostic_id": [str(uuid.uuid4())],
+        "preuve_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # facturée, en partie payée
@@ -533,6 +539,7 @@ def test_rien_ne_traverse_avec_le_diagnostic(terrain: DossierTerrain) -> None:
         "piece_id": [str(uuid.uuid4())],
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [visite],
+        "preuve_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.ouvrir_le_lieu()
