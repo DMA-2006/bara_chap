@@ -1,0 +1,49 @@
+# Publie l'image de production sur ghcr.io quand « CI » a réussi sur « main ».
+# Aucun serveur n'est choisi : il n'y a pas encore de déploiement. Explications : docs/ci-cd.md
+name: Livraison
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  securite:
+    name: Contrôle de sécurité du commit livré
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    uses: ./.github/workflows/securite.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha }}
+
+  publier:
+    name: Publier l'image
+    needs: securite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Connexion au registre GitHub
+        env:
+          JETON: ${{ github.token }}
+        run: echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Construire et envoyer
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Le registre n'accepte que des minuscules.
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --target api -t "$image:$COMMIT" .
+          docker push "$image:$COMMIT"
+          docker tag "$image:$COMMIT" "$image:latest"
+          docker push "$image:latest"

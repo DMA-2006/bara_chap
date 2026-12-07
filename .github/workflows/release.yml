@@ -1,0 +1,49 @@
+# Version numérotée : une étiquette v* rejoue CI et Sécurité, publie l'image portant
+# ce numéro et crée la release GitHub. Explications : docs/ci-cd.md
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  securite:
+    name: Sécurité
+    uses: ./.github/workflows/securite.yml
+
+  publier:
+    name: Publier l'image et la release
+    needs: [ci, securite]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Connexion au registre GitHub
+        env:
+          JETON: ${{ github.token }}
+        run: echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Construire et envoyer l'image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --target api -t "$image:$GITHUB_REF_NAME" .
+          docker push "$image:$GITHUB_REF_NAME"
+          docker tag "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA"
+      - name: Créer la release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # v1.0.0-rc1 : version d'essai, signalée comme telle.
+          options=""
+          case "$GITHUB_REF_NAME" in *-*) options="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $options

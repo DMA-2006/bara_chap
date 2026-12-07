@@ -1,19 +1,22 @@
-# Intégration continue à chaque envoi ; livraison de l'image depuis « main » et les
-# étiquettes v*. Explications : docs/ci-cd.md
-name: CI/CD
+# Intégration continue : style, tests et pile Docker. Explications : docs/ci-cd.md
+# Rappelé tel quel par « Release » (workflow_call) avant de publier une version.
+name: CI
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
+  workflow_call:
+  workflow_dispatch:
 
-# Le jeton du pipeline ne peut que lire, sauf là où un travail demande davantage.
+# Le jeton du pipeline ne peut que lire.
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Nom fixe, et non github.workflow : appelé par « Release », il ne doit pas partager
+  # le groupe de « Sécurité », sinon les deux s'annuleraient.
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -61,25 +64,6 @@ jobs:
         run: uv run alembic check
       - run: uv run pytest -q
 
-  securite:
-    name: Dépendances et secrets
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # Tout l'historique : un secret retiré depuis reste lisible dans un ancien commit.
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@v6
-      - name: Failles connues des bibliothèques
-        run: |
-          uv export --locked --no-dev --format requirements-txt -o /tmp/dependances.txt
-          uvx pip-audit --disable-pip -r /tmp/dependances.txt
-      - name: Secrets oubliés dans le dépôt
-        run: >-
-          docker run --rm -v "$PWD:/depot" ghcr.io/gitleaks/gitleaks:v8.21.2
-          detect --source=/depot --redact --verbose
-
   demonstration:
     name: Images Docker, simulation et charge
     needs: qualite
@@ -101,30 +85,3 @@ jobs:
       - name: Journaux en cas d'échec
         if: failure()
         run: $COMPOSE logs --tail 200
-
-  livraison:
-    name: Publier l'image
-    needs: [qualite, tests, securite, demonstration]
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v5
-      - name: Connexion au registre GitHub
-        env:
-          JETON: ${{ github.token }}
-        run: echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Construire et envoyer
-        run: |
-          # Le registre n'accepte que des minuscules.
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --target api -t "$image:$GITHUB_SHA" .
-          docker push "$image:$GITHUB_SHA"
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then etiquette="$GITHUB_REF_NAME"; else etiquette=latest; fi
-          docker tag "$image:$GITHUB_SHA" "$image:$etiquette"
-          docker push "$image:$etiquette"
