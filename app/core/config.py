@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     smtp_securite: Literal["starttls", "ssl", "aucune"] = "starttls"
     smtp_delai_secondes: int = Field(default=10, ge=1)
     courriel_expediteur: str = "BARA'CHAP <ne-pas-repondre@barachap.ci>"
+    # Où joindre l'équipe, affiché dans le bloc « Besoin d'aide ? » des e-mails. Vide : pas de bloc.
+    contact_aide: str = Field(default="", max_length=200)
 
     otp_duree_minutes: int = 5
     otp_max_essais: int = 5

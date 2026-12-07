@@ -10,6 +10,7 @@ from fastapi import Depends
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ErreurMetier
+from app.modules.auth.modele_courriel import en_html
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class CourrielSmtp:
         message["To"] = destinataire
         message["Subject"] = sujet
         message.set_content(texte)
+        message.add_alternative(en_html(sujet, texte, reglages.contact_aide), subtype="html")
 
         contexte = ssl.create_default_context()
         if reglages.smtp_securite == "ssl":
