@@ -19,6 +19,7 @@ adapter et à vérifier sur la machine réelle.
 | `ENVIRONMENT` | `prod` (documentation masquée, codes jamais écrits dans les journaux) |
 | `SMTP_HOTE`, `SMTP_PORT`, `SMTP_SECURITE`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` | Le serveur qui envoie les codes de connexion (voir plus bas). `SMTP_SECURITE=aucune` est refusé en production |
 | `COURRIEL_EXPEDITEUR` | L'adresse d'expédition, sur un domaine dont on contrôle le DNS (voir plus bas) |
+| `CONTACT_AIDE` | Où joindre l'équipe (200 caractères), affiché dans le bloc « Besoin d'aide ? » de chaque e-mail. Vide : le bloc n'apparaît pas |
 | `SECRET_KEY` | Au moins 32 caractères aléatoires, propres à ce serveur |
 | `CLE_CHIFFREMENT` | 32 octets en base64, propres à ce serveur (commande dans `.env.example`). Voir Sauvegardes |
 | `DATABASE_URL` | Le rôle limité de l'application (voir plus bas) |

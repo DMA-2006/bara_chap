@@ -109,9 +109,13 @@ def demander_code(
         courriel.envoyer(
             email,
             "BARA'CHAP : votre code de connexion",
-            f"Votre code BARA'CHAP est {code}.\n"
-            f"Il expire dans {reglages.otp_duree_minutes} minutes.\n\n"
-            "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
+            "Bonjour,\n\n"
+            "Voici votre code de connexion BARA'CHAP :\n\n"
+            f"{code}\n\n"
+            f"Il est valable {reglages.otp_duree_minutes} minutes. Ne le communiquez à "
+            "personne : BARA'CHAP ne vous le demandera jamais.\n\n"
+            "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : "
+            "personne ne peut se connecter sans ce code.",
         )
     except Exception as erreur:
         logger.exception("Échec de l'envoi d'un e-mail")

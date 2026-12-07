@@ -12,6 +12,7 @@ from app.modules.auth.courriel import (
     CourrielSmtp,
     get_envoi_courriel,
 )
+from app.modules.auth.modele_courriel import en_html
 
 
 def reglages(**valeurs) -> Settings:
@@ -80,7 +81,72 @@ def test_starttls_puis_identification_puis_envoi(faux_smtp) -> None:
     assert serveur.message["To"] == "awa@exemple.ci"
     assert serveur.message["From"] == "BARA'CHAP <code@exemple.ci>"
     assert serveur.message["Subject"] == "Votre code"
-    assert "123456" in serveur.message.get_content()
+    assert "123456" in serveur.message.get_body(("plain",)).get_content()
+
+
+def test_le_message_part_en_texte_et_en_html(faux_smtp) -> None:
+    envoi = CourrielSmtp(reglages(smtp_hote="smtp.exemple.ci"))
+
+    envoi.envoyer("awa@exemple.ci", "BARA'CHAP : votre code de connexion", "Code :\n\n123456")
+
+    message = faux_smtp.instances[0].message
+    assert message.get_body(("plain",)).get_content().strip() == "Code :\n\n123456"
+    html = message.get_body(("html",)).get_content()
+    assert "123456" in html
+    assert "Votre code de connexion" in html
+
+
+def test_le_code_a_son_encadre_et_les_phrases_non() -> None:
+    html = en_html("BARA'CHAP : code", "Voici votre code :\n\n123456\n\nIl expire bientôt.")
+
+    assert ">123456</div>" in html
+    assert ">Voici votre code :</p>" in html
+    # Un nombre noyé dans une phrase n'est pas un code.
+    assert "</div>" not in en_html("Sujet", "Il reste 15000 F à régler.").split("<h1")[1]
+
+
+def test_le_texte_est_echappe_dans_le_html() -> None:
+    html = en_html("<b>Sujet</b>", "<script>alert(1)</script>\nligne <i>2</i>")
+
+    assert "<script>" not in html
+    assert "<b>Sujet" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;<br>ligne &lt;i&gt;2&lt;/i&gt;" in html
+
+
+def test_le_bloc_daide_napparait_que_si_un_contact_est_configure() -> None:
+    sans = en_html("Sujet", "Texte")
+    avec = en_html("Sujet", "Texte", "WhatsApp : 07 00 00 00 00")
+
+    assert "Besoin d'aide" not in sans
+    assert "Besoin d'aide ?</strong>WhatsApp : 07 00 00 00 00" in avec
+    assert "Besoin d'aide" not in en_html("Sujet", "Texte", "   ")
+
+
+def test_le_contact_daide_est_echappe() -> None:
+    html = en_html("Sujet", "Texte", "<script>x</script>")
+
+    assert "<script>" not in html
+    assert "&lt;script&gt;x&lt;/script&gt;" in html
+
+
+def test_le_contact_daide_configure_se_retrouve_dans_le_message(faux_smtp) -> None:
+    envoi = CourrielSmtp(
+        reglages(smtp_hote="smtp.exemple.ci", contact_aide="Appelez le 07 00 00 00 00")
+    )
+
+    envoi.envoyer("awa@exemple.ci", "Sujet", "Texte")
+
+    html = faux_smtp.instances[0].message.get_body(("html",)).get_content()
+    assert "Appelez le 07 00 00 00 00" in html
+    # La version texte reste celle de l'application, sans ajout.
+    assert "Appelez" not in faux_smtp.instances[0].message.get_body(("plain",)).get_content()
+
+
+def test_le_html_ne_charge_rien_et_ne_contient_aucun_lien() -> None:
+    html = en_html("BARA'CHAP : facture à régler", "Texte\n\n123456")
+
+    for interdit in ("http", "<img", "src=", "href=", "<script", "url("):
+        assert interdit not in html
 
 
 def test_ssl_direct_sans_starttls(faux_smtp) -> None:
