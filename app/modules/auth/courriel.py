@@ -10,7 +10,7 @@ from fastapi import Depends
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ErreurMetier
-from app.modules.auth.modele_courriel import en_html
+from app.modules.auth.modele_courriel import en_html, images_jointes
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,19 @@ class CourrielSmtp:
         message["To"] = destinataire
         message["Subject"] = sujet
         message.set_content(texte)
-        message.add_alternative(en_html(sujet, texte, reglages.contact_aide), subtype="html")
+        html = en_html(sujet, texte, reglages.contact_aide)
+        message.add_alternative(html, subtype="html")
+        # Les images sont jointes à la version HTML : rien à aller chercher ailleurs.
+        version_html = message.get_payload()[-1]
+        for cid, contenu in images_jointes(html).items():
+            version_html.add_related(
+                contenu,
+                "image",
+                "png",
+                cid=f"<{cid}>",
+                disposition="inline",
+                filename=f"{cid.partition('@')[0]}.png",
+            )
 
         contexte = ssl.create_default_context()
         if reglages.smtp_securite == "ssl":
