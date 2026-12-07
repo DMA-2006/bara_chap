@@ -21,6 +21,20 @@ class Commune(StrEnum):
     YOPOUGON = "yopougon"
 
 
+# Rectangle autour de la Côte d'Ivoire : il arrête les positions impossibles (valeurs
+# d'exemple, latitude et longitude inversées, autre pays), sans tracer la frontière exacte.
+# Un client loin d'Abidjan est accepté : c'est à l'équipe d'en tenir compte.
+LATITUDES_PAYS = (4.30, 10.80)
+LONGITUDES_PAYS = (-8.70, -2.40)
+
+
+def dans_le_pays(latitude: float, longitude: float) -> bool:
+    return (
+        LATITUDES_PAYS[0] <= latitude <= LATITUDES_PAYS[1]
+        and LONGITUDES_PAYS[0] <= longitude <= LONGITUDES_PAYS[1]
+    )
+
+
 class Metier(StrEnum):
     # Les trois métiers de départ du cahier des charges, à confirmer.
     CLIMATISATION = "climatisation"

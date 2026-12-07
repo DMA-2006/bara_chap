@@ -1,3 +1,4 @@
+import os
 import re
 import uuid
 from collections.abc import Callable, Iterator
@@ -5,6 +6,11 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import count
 from pathlib import Path
+
+# Avant d'importer l'application : tous les tests viennent de la même « adresse » et en
+# envoient des centaines par minute. Les limites elles-mêmes sont dans test_barrieres.py.
+os.environ["LIMITE_REQUETES_PAR_MINUTE"] = "1000000"
+os.environ["LIMITE_CONNEXION_PAR_MINUTE"] = "1000000"
 
 import pytest
 from alembic import command
@@ -15,10 +21,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR, get_settings
 from app.core.database import get_db
-from app.core.stockage import StockageLocal, get_stockage
+from app.core.stockage import StockageChiffre, StockageLocal, get_stockage
 from app.main import app
+from app.modules.auth.courriel import get_envoi_courriel
 from app.modules.auth.sessions import ouvrir_session
-from app.modules.auth.sms import get_envoi_sms
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import EntrepriseCreation
 from app.modules.comptes.service import ajouter_entreprise
@@ -89,12 +95,14 @@ def db_session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def stockage(tmp_path: Path) -> StockageLocal:
-    return StockageLocal(tmp_path / "fichiers")
+def stockage(tmp_path: Path) -> StockageChiffre:
+    # Chiffré comme en vrai.
+    dossier = StockageLocal(tmp_path / "fichiers")
+    return StockageChiffre(dossier, get_settings().octets_de_chiffrement)
 
 
 @pytest.fixture
-def client(db_session: Session, stockage: StockageLocal) -> Iterator[TestClient]:
+def client(db_session: Session, stockage: StockageChiffre) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
     # Les fichiers des tests vont dans un dossier temporaire.
     app.dependency_overrides[get_stockage] = lambda: stockage
@@ -103,23 +111,24 @@ def client(db_session: Session, stockage: StockageLocal) -> Iterator[TestClient]
     app.dependency_overrides.clear()
 
 
-class SmsMemoire:
-    """Remplace l'envoi de SMS : les messages restent en mémoire."""
+class CourrielMemoire:
+    """Remplace l'envoi d'e-mails : les messages restent en mémoire."""
 
     def __init__(self) -> None:
+        # (destinataire, texte)
         self.messages: list[tuple[str, str]] = []
 
-    def envoyer(self, telephone: str, message: str) -> None:
-        self.messages.append((telephone, message))
+    def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
+        self.messages.append((destinataire, texte))
 
     def dernier_code(self) -> str:
         return re.search(r"\b\d{6}\b", self.messages[-1][1]).group()
 
 
 @pytest.fixture
-def sms(client: TestClient) -> SmsMemoire:
-    boite = SmsMemoire()
-    app.dependency_overrides[get_envoi_sms] = lambda: boite
+def courriel(client: TestClient) -> CourrielMemoire:
+    boite = CourrielMemoire()
+    app.dependency_overrides[get_envoi_courriel] = lambda: boite
     return boite
 
 
@@ -131,7 +140,10 @@ def creer_compte(db_session: Session) -> Callable[..., Compte]:
     def creer(role: Role, nom: str | None = None) -> Compte:
         numero = next(compteur)
         utilisateur = Utilisateur(
-            telephone=f"+22507{numero:08d}", nom=nom or f"{role.value} {numero}", role=role
+            email=f"{role.value}{numero}@exemple.ci",
+            telephone=f"+22507{numero:08d}",
+            nom=nom or f"{role.value} {numero}",
+            role=role,
         )
         db_session.add(utilisateur)
         db_session.flush()

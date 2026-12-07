@@ -2,7 +2,14 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    model_validator,
+)
 
 from app.core.types import texte
 from app.modules.demandes.models import Urgence
@@ -80,6 +87,15 @@ class Lieu(BaseModel):
     longitude: float | None
     contact_nom: str | None
     contact_telephone: str | None
+
+    @computed_field(description="Ouvre l'itinéraire dans Google Maps ; vide sans position GPS")
+    @property
+    def lien_carte(self) -> str | None:
+        if self.latitude is None or self.longitude is None:
+            return None
+        # Adresse publique, sans clé ni abonnement. %2C : la virgule.
+        destination = f"{self.latitude:.6f}%2C{self.longitude:.6f}"
+        return f"https://www.google.com/maps/dir/?api=1&destination={destination}"
 
 
 class RetourReparateur(BaseModel):

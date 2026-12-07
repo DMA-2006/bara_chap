@@ -84,7 +84,9 @@ def lister_utilisateurs(admin: Admin, db: DbSession, page: Pagination, role: Rol
     tags=["utilisateurs"],
 )
 def creer_personnel(donnees: PersonnelCreation, admin: Admin, db: DbSession):
-    utilisateur = service.ajouter_utilisateur(db, donnees.telephone, donnees.nom, donnees.role)
+    utilisateur = service.ajouter_utilisateur(
+        db, donnees.email, donnees.telephone, donnees.nom, donnees.role
+    )
     db.commit()
     return utilisateur
 

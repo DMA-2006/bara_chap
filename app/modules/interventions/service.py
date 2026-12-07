@@ -114,7 +114,8 @@ def affecter(
 
     derogation = None
     if offre.statut != StatutOffre.RETENUE:  # remplacement : le prix client ne change pas
-        minimum = marge.prix_minimum(offre.cout_total, marge.charger(db))
+        cout = offre.cout_total + soldes.cout_visite(db, demande_id, reparateur.utilisateur_id)
+        minimum = marge.prix_minimum(cout, marge.charger(db))
         if soldes.total_des_devis(db, demande_id) < minimum:
             devis.verifier_derogation(auteur, donnees.derogation_motif, minimum)
             derogation = donnees.derogation_motif

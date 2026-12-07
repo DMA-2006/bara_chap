@@ -33,7 +33,9 @@ class Chantier(Scene):
         super().__init__(engine)
         [offre_id] = self.offres_chiffrees(engine, 1)
         with Session(engine, expire_on_commit=False) as db:
-            self.admin = comptes.ajouter_utilisateur(db, "+2250733333333", "Admin", Role.ADMIN).id
+            self.admin = comptes.ajouter_utilisateur(
+                db, "admin@exemple.ci", "+2250733333333", "Admin", Role.ADMIN
+            ).id
             db.commit()
             operateur = db.get(Utilisateur, self.operateur)
             saisie = DevisCreation(offre_id=offre_id, prix_client=60_000)

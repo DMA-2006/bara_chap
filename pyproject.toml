@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "cryptography>=45",
     "fastapi>=0.165.0",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.9",
@@ -24,11 +25,17 @@ line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-# Les migrations sont générées : on n'impose pas la longueur de ligne.
-"migrations/versions/*" = ["E501"]
+# Les migrations sont générées : on n'impose pas la longueur de ligne. Leur SQL est écrit
+# en dur, sans rien qui vienne d'un utilisateur.
+"migrations/versions/*" = ["E501", "S608"]
+# « S » vise le code exposé. Les tests utilisent assert et de faux secrets.
+"tests/*" = ["S"]
+# Outils de la démonstration : données inventées, jamais dans l'image de production.
+"simulation/*" = ["S101", "S311"]
+"charge/*" = ["S311"]
 
 [dependency-groups]
 dev = [

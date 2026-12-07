@@ -40,7 +40,11 @@ def test_le_reparateur_affecte_recoit_le_lieu(d: DossierTerrain) -> None:
 
     assert d.demande()["statut"] == "AFFECTEE"
     assert mission["etat"] == "affectee"
-    assert mission["lieu"] == {**LIEU, "entreprise_nom": d.demande()["entreprise_nom"]}
+    assert mission["lieu"] == {
+        **LIEU,
+        "entreprise_nom": d.demande()["entreprise_nom"],
+        "lien_carte": "https://www.google.com/maps/dir/?api=1&destination=5.336400%2C-3.974100",
+    }
     assert (mission["prix_main_oeuvre"], mission["prix_materiaux"]) == (30_000, 12_000)
     assert mission["photos_requises"] == 2
     assert "Jardins" not in str(mission)  # la description du client reste chez BARA'CHAP
@@ -56,6 +60,7 @@ def test_le_client_voit_qui_vient(d: DossierTerrain) -> None:
     assert vue["a_une_photo"] and photo.status_code == 200
     assert photo.headers["content-type"] == "image/jpeg"
     assert d.premier.utilisateur.telephone not in str(vue)
+    assert d.premier.utilisateur.email not in str(vue)
     assert "cout_total" not in vue and "reparateur_id" not in vue
 
 
@@ -142,6 +147,36 @@ def test_lieu_invalide(d: DossierTerrain, changement) -> None:
     assert d.localiser(**changement).status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("latitude", "longitude"),
+    [
+        (-90, -180),  # les valeurs d'exemple de Swagger
+        (48.8566, 2.3522),  # Paris
+        (-3.9741, 5.3364),  # latitude et longitude inversées
+        (5.3364, 15.0),  # Cameroun
+        (7.5399, -11.5),  # trop à l'ouest : Guinée
+    ],
+)
+def test_position_hors_du_pays_refusee(d: DossierTerrain, latitude, longitude) -> None:
+    reponse = d.localiser(latitude=latitude, longitude=longitude)
+
+    assert code(reponse) == (422, "position_hors_pays")
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"),
+    [
+        (5.4946, -4.0518),  # Anyama
+        (5.2557, -3.9262),  # Port-Bouët
+        (6.8276, -5.2893),  # Yamoussoukro
+        (7.6906, -5.0366),  # Bouaké
+        (9.4580, -5.6294),  # Korhogo
+    ],
+)
+def test_position_ailleurs_en_cote_divoire_acceptee(d: DossierTerrain, latitude, longitude) -> None:
+    assert d.localiser(latitude=latitude, longitude=longitude).status_code == 200
+
+
 def test_une_adresse_suffit_sans_position(d: DossierTerrain) -> None:
     reponse = d.localiser(latitude=None, longitude=None)
 
@@ -149,6 +184,13 @@ def test_une_adresse_suffit_sans_position(d: DossierTerrain) -> None:
     assert reponse.json()["adresse"] == LIEU["adresse"]
     lu = d.http.get(f"{d.base}/localisation", headers=d.cliente.headers)
     assert lu.json() == reponse.json()
+
+
+def test_sans_position_pas_de_lien_de_carte(d: DossierTerrain) -> None:
+    intervention_id = d.affectee()
+    assert d.localiser(latitude=None, longitude=None, compte=d.operateur).status_code == 200
+
+    assert d.mission(intervention_id)["lieu"]["lien_carte"] is None
 
 
 def test_le_lieu_change_jusquau_debut_des_travaux(d: DossierTerrain) -> None:

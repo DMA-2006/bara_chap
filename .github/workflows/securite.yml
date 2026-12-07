@@ -1,0 +1,52 @@
+# Failles des bibliothèques et secrets oubliés. Explications : docs/ci-cd.md
+# Tourne aussi chaque lundi : une faille peut être publiée sans qu'on ait touché au code.
+name: Sécurité
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit à contrôler (par défaut, celui qui a déclenché le workflow)"
+        type: string
+        default: ""
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: securite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bibliotheques:
+    name: Failles connues des bibliothèques
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: astral-sh/setup-uv@v6
+      - run: |
+          uv export --locked --no-dev --format requirements-txt -o /tmp/dependances.txt
+          uvx pip-audit --disable-pip -r /tmp/dependances.txt
+
+  secrets:
+    name: Secrets oubliés dans le dépôt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          # Tout l'historique : un secret retiré depuis reste lisible dans un ancien commit.
+          fetch-depth: 0
+      - run: >-
+          docker run --rm -v "$PWD:/depot" ghcr.io/gitleaks/gitleaks:v8.21.2
+          detect --source=/depot --redact --verbose

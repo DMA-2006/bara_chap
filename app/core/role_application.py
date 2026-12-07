@@ -10,7 +10,13 @@ from sqlalchemy import Engine
 from app.core.errors import ErreurMetier
 
 # Les seules tables où l'application efface des lignes.
-TABLES_AVEC_SUPPRESSION = ("code_otp", "session_utilisateur", "offre_piece", "relance_facture")
+TABLES_AVEC_SUPPRESSION = (
+    "code_otp",
+    "session_utilisateur",
+    "offre_piece",
+    "relance_facture",
+    "preuve_metier",
+)
 
 
 def preparer(engine: Engine, nom: str, mot_de_passe: str) -> None:
@@ -64,6 +70,7 @@ def _droits(role: sql.Identifier, base: sql.Identifier) -> list[sql.Composed]:
         "GRANT DELETE ON {suppressions} TO {role}",
         # Le journal s'écrit et se lit, c'est tout.
         "REVOKE UPDATE ON journal_statut FROM {role}",
+        "REVOKE UPDATE ON consultation_donnees FROM {role}",
         # Sur une facture, seule la date de paiement évolue.
         "REVOKE UPDATE ON facture FROM {role}",
         "GRANT UPDATE (payee_le) ON facture TO {role}",

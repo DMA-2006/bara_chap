@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.types import Telephone, texte
+from app.core.types import Courriel, Telephone, texte
 from app.modules.comptes.models import Role
 from app.modules.referentiel import Commune
 
@@ -20,6 +20,7 @@ class _Saisie(BaseModel):
 
 class UtilisateurLu(_Lecture):
     id: uuid.UUID
+    email: str
     telephone: str
     nom: str
     role: Role
@@ -30,6 +31,7 @@ class UtilisateurLu(_Lecture):
 class PersonnelCreation(_Saisie):
     """Comptes internes. Les clients s'inscrivent seuls, les réparateurs ont leur route."""
 
+    email: Courriel
     telephone: Telephone
     nom: texte(120)
     role: Literal[Role.OPERATEUR, Role.ADMIN]

@@ -1,0 +1,20 @@
+# Propose chaque semaine les mises à jour des bibliothèques, des actions et de l'image.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      bibliotheques:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    ignore:
+      # Python 3.14 se décide, il ne s'installe pas par une proposition automatique.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]

@@ -14,8 +14,8 @@ _MOBILE_IVOIRIEN = re.compile(r"^\+225(01|05|07)\d{8}$")
 def normaliser_telephone(valeur: str) -> str:
     """Ramène un numéro au format +225XXXXXXXXXX.
 
-    Seuls les mobiles ivoiriens sont acceptés : cela évite aussi qu'on fasse envoyer
-    des SMS payants vers des numéros étrangers surtaxés.
+    Seuls les mobiles ivoiriens sont acceptés : le numéro sert de contact (appels de l'équipe,
+    paiement Mobile Money), pas à se connecter.
     """
     numero = re.sub(r"[\s.\-()]", "", valeur)
     if numero.startswith("00225"):
@@ -28,6 +28,25 @@ def normaliser_telephone(valeur: str) -> str:
 
 
 Telephone = Annotated[str, AfterValidator(normaliser_telephone)]
+
+# Partie locale : caractères usuels, sans espace ni saut de ligne (aucune injection d'en-tête).
+# Domaine : au moins un point, des libellés alphanumériques. Pas d'adresse internationalisée.
+_COURRIEL = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
+
+
+def normaliser_courriel(valeur: str) -> str:
+    """Minuscules, sans espaces autour : « Awa@Exemple.CI » et « awa@exemple.ci » sont un compte."""
+    adresse = valeur.strip().lower()
+    if len(adresse) > 254 or not _COURRIEL.fullmatch(adresse) or ".." in adresse:
+        raise ValueError("Adresse e-mail invalide, par exemple awa@exemple.ci")
+    return adresse
+
+
+Courriel = Annotated[str, AfterValidator(normaliser_courriel)]
 
 
 def texte(longueur_max: int):

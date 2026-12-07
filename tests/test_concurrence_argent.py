@@ -139,7 +139,7 @@ def test_le_reparateur_nest_pas_paye_deux_fois(base_reelle: Engine) -> None:
 
 
 def test_une_relance_part_une_seule_fois(base_reelle: Engine) -> None:
-    """Plusieurs exécutions au même instant : un seul SMS, et aucune erreur."""
+    """Plusieurs exécutions au même instant : un seul e-mail, et aucune erreur."""
     dossier = Dossier(base_reelle)
     with Session(base_reelle, expire_on_commit=False) as db:
         dossier.facturer(db)
@@ -150,12 +150,12 @@ def test_une_relance_part_une_seule_fois(base_reelle: Engine) -> None:
         instant = db.scalars(select(Facture)).one().emise_le + timedelta(days=3, hours=1)
     messages = []
 
-    class Sms:
-        def envoyer(self, telephone: str, message: str) -> None:
-            messages.append(message)
+    class Courriel:
+        def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
+            messages.append(texte)
 
     resultats = en_parallele(
-        base_reelle, lambda db, rang: relances.envoyer_les_relances(db, Sms, instant)
+        base_reelle, lambda db, rang: relances.envoyer_les_relances(db, Courriel, instant)
     )
 
     assert sum(bilan.traites for bilan in resultats) == 1

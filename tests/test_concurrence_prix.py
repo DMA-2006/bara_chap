@@ -29,18 +29,24 @@ class Scene:
 
     def __init__(self, engine: Engine) -> None:
         with Session(engine, expire_on_commit=False) as db:
-            cliente = comptes.ajouter_utilisateur(db, "+2250766666666", "Cliente", Role.CLIENT)
+            cliente = comptes.ajouter_utilisateur(
+                db, "cliente@exemple.ci", "+2250766666666", "Cliente", Role.CLIENT
+            )
             entreprise = EntrepriseCreation(
                 nom="Maquis", commune="cocody", adresse="Zone 4", contact_facturation="x"
             )
             comptes.ajouter_entreprise(db, cliente, entreprise)
             operateur = comptes.ajouter_utilisateur(
-                db, "+2250755555555", "Opératrice", Role.OPERATEUR
+                db, "operatrice@exemple.ci", "+2250755555555", "Opératrice", Role.OPERATEUR
             )
             self.reparateurs = []
             for rang in range(SIMULTANEES):
                 utilisateur = comptes.ajouter_utilisateur(
-                    db, f"+22505444444{rang:02d}", f"Réparateur {rang}", Role.REPARATEUR
+                    db,
+                    f"reparateur{rang}@exemple.ci",
+                    f"+22505444444{rang:02d}",
+                    f"Réparateur {rang}",
+                    Role.REPARATEUR,
                 )
                 db.add(
                     Reparateur(

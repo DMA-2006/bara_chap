@@ -25,12 +25,15 @@ from app.modules.demandes.models import Demande, Statut
 from app.modules.devis import effets, marge
 from app.modules.devis.models import Devis, StatutDevis, TypeDevis
 from app.modules.devis.schemas import DevisCreation, Simulation
+from app.modules.diagnostics import effets as diagnostics
+from app.modules.diagnostics.models import EN_ATTENTE as DIAGNOSTIC_EN_ATTENTE
 from app.modules.offres import service as offres
 from app.modules.offres.models import Offre, StatutOffre, TypeOffre
 from app.modules.paiements import soldes
 
 MOTIF_EXPIRATION = "Devis expiré sans réponse"
 MOTIF_SANS_ACOMPTE = "Aucun acompte demandé"
+MOTIF_DEJA_VERSE = "Acompte couvert par le diagnostic payé"
 
 
 def _offre_non_disponible() -> ErreurMetier:
@@ -44,12 +47,14 @@ def simuler(
     if offre.statut not in (StatutOffre.PROPOSEE, StatutOffre.RETENUE):
         raise _offre_non_disponible()
     regles = marge.charger(db)
-    cout = offre.cout_total
     complement = offre.type == TypeOffre.COMPLEMENTAIRE
+    visite = 0 if complement else soldes.cout_visite(db, demande_id, offre.reparateur_id)
+    cout = offre.cout_total + visite
     resultat = Simulation(
         offre_id=offre.id,
         cout_main_oeuvre=offre.prix_main_oeuvre,
         cout_materiaux=offre.prix_materiaux,
+        cout_visite=visite,
         cout_total=cout,
         prix_minimum=marge.prix_minimum(cout, regles, complement),
         prix_cible_bas=marge.prix_pour_taux(cout, regles.marge_cible_min_taux, regles),
@@ -78,6 +83,13 @@ def envoyer(
     complement = offre.type == TypeOffre.COMPLEMENTAIRE
     if not complement:
         etats.verifier_transition(demande.statut, Statut.DEVIS_ENVOYE, acteur)
+        diagnostic = diagnostics.actif(db, demande_id)
+        if diagnostic and diagnostic.statut in DIAGNOSTIC_EN_ATTENTE:
+            raise ErreurMetier(
+                409,
+                "diagnostic_en_attente",
+                "Un diagnostic attend : le faire ou l'annuler avant d'envoyer le devis",
+            )
     elif demande.statut != Statut.EN_COURS:
         raise ErreurMetier(
             409, "transition_interdite", "Un devis complémentaire se fait pendant les travaux"
@@ -90,7 +102,8 @@ def envoyer(
         raise ErreurMetier(409, "reparateur_non_valide", "Ce réparateur n'est pas validé et actif")
 
     regles = marge.charger(db)
-    cout = offre.cout_total
+    visite = 0 if complement else soldes.cout_visite(db, demande_id, offre.reparateur_id)
+    cout = offre.cout_total + visite
     minimum = marge.prix_minimum(cout, regles, complement)
     sous_le_minimum = donnees.prix_client < minimum
     if sous_le_minimum:
@@ -108,6 +121,7 @@ def envoyer(
         acompte=acompte,
         cout_main_oeuvre=offre.prix_main_oeuvre,
         cout_materiaux=offre.prix_materiaux,
+        cout_visite=visite,
         frais=marge.frais(donnees.prix_client, cout, regles),
         derogation_motif=donnees.derogation_motif if sous_le_minimum else None,
         derogation_par=auteur.id if sous_le_minimum else None,
@@ -256,10 +270,10 @@ def accepter(db: Session, demande_id: uuid.UUID, devis_id: uuid.UUID, client: Ut
     devis.repondu_le = maintenant()
     if devis.type == TypeDevis.INITIAL:
         effets.ecarter_les_offres(db, demande_id, sauf=devis.offre_id)
-        if devis.acompte == 0:  # règle réglée à zéro : rien à attendre
-            etats.changer_statut(
-                db, demande_id, Statut.ACCEPTEE, Acteur.SYSTEME, None, MOTIF_SANS_ACOMPTE
-            )
+        # Rien à attendre si aucun acompte n'est demandé, ou si le diagnostic le couvre.
+        if soldes.solde_client(db, demande).net >= devis.acompte:
+            motif = MOTIF_DEJA_VERSE if devis.acompte else MOTIF_SANS_ACOMPTE
+            etats.changer_statut(db, demande_id, Statut.ACCEPTEE, Acteur.SYSTEME, None, motif)
     db.commit()
     return devis
 

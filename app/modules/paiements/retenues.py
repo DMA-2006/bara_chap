@@ -60,7 +60,8 @@ def creer(
     existante = _deja_saisie(db, Retenue, admin.id, saisie.cle_envoi, attendu)
     if existante:
         return existante, False
-    concerne = any(
+    visite = soldes.visite_faite(db, saisie.demande_id)
+    concerne = (visite is not None and visite.reparateur_id == reparateur_id) or any(
         i.reparateur_id == reparateur_id for i in soldes.interventions_de(db, saisie.demande_id)
     )
     if not concerne:

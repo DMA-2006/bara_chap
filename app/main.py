@@ -1,10 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.core.debit import LimiteDebit
 from app.core.entetes import EnTetesDeSecurite
 from app.core.errors import installer_gestion_des_erreurs
+from app.core.journal import JournalDesRefus
 from app.core.limites import LimiteTailleRequete
 
 
@@ -20,7 +23,16 @@ def create_app() -> FastAPI:
     )
     # Le dernier ajouté voit la requête en premier.
     app.add_middleware(LimiteTailleRequete, maximum=reglages.taille_max_requete)
+    app.add_middleware(
+        LimiteDebit,
+        par_minute=reglages.limite_requetes_par_minute,
+        connexion_par_minute=reglages.limite_connexion_par_minute,
+    )
+    # Autour des deux limites : leurs refus sont notés et portent les en-têtes.
+    app.add_middleware(JournalDesRefus)
     app.add_middleware(EnTetesDeSecurite)
+    if reglages.hotes:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.hotes)
     if reglages.origines_autorisees:
         # En dernier : un refus (requête trop grosse) doit aussi être lisible par le site.
         # Pas de cookies : la connexion passe par l'en-tête Authorization.

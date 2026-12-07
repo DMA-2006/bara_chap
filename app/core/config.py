@@ -1,3 +1,4 @@
+import base64
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Une erreur de configuration ne doit pas afficher les secrets.
+        hide_input_in_errors=True,
     )
 
     # « prod » par défaut : un oubli de configuration ne doit pas exposer la documentation.
@@ -28,11 +31,40 @@ class Settings(BaseSettings):
     database_url_migrations: str | None = None
     test_database_url: str | None = None
 
-    # Sert à protéger les codes SMS stockés en base. À garder hors du dépôt.
+    # Sert à protéger les codes de connexion stockés en base. À garder hors du dépôt.
     secret_key: SecretStr = Field(min_length=32)
+    # Chiffre les documents des réparateurs. 32 octets en base64. Perdue, ils le sont aussi :
+    # à garder ailleurs que les fichiers et leurs sauvegardes.
+    cle_chiffrement: SecretStr
 
     # Sites web autorisés à appeler l'API depuis un navigateur, séparés par des virgules.
     cors_origines: str = ""
+
+    # Noms de domaine sous lesquels l'API répond, séparés par des virgules. Vide : tous.
+    hotes_autorises: str = ""
+    # Requêtes par minute et par adresse. Larges : en réseau mobile, beaucoup d'abonnés
+    # partagent la même adresse. La seconde limite ne vise que les routes de connexion.
+    limite_requetes_par_minute: int = Field(default=600, ge=1)
+    limite_connexion_par_minute: int = Field(default=60, ge=1)
+
+    # Connexions à la base par processus : un socle, plus un débordement en cas de pointe.
+    # Total = processus × (taille + débordement), à garder sous max_connections de PostgreSQL
+    # (100 par défaut), tâches planifiées comprises.
+    db_pool_taille: int = Field(default=8, ge=1)
+    db_pool_debordement: int = Field(default=8, ge=0)
+    # Au-delà, PostgreSQL interrompt la requête : aucune ne monopolise le serveur.
+    db_delai_requete_ms: int = Field(default=30_000, ge=100)
+
+    # Envoi des codes de connexion par e-mail (SMTP). Sans serveur, les codes s'affichent dans
+    # les journaux en développement, et sont refusés en production.
+    smtp_hote: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_utilisateur: str = ""
+    smtp_mot_de_passe: SecretStr = SecretStr("")
+    # starttls (port 587), ssl (port 465) ou aucune (serveur local de test seulement).
+    smtp_securite: Literal["starttls", "ssl", "aucune"] = "starttls"
+    smtp_delai_secondes: int = Field(default=10, ge=1)
+    courriel_expediteur: str = "BARA'CHAP <ne-pas-repondre@barachap.ci>"
 
     otp_duree_minutes: int = 5
     otp_max_essais: int = 5
@@ -52,8 +84,33 @@ class Settings(BaseSettings):
     max_fichiers_par_demande: int = 10
 
     @property
+    def octets_de_chiffrement(self) -> bytes:
+        return base64.urlsafe_b64decode(self.cle_chiffrement.get_secret_value())
+
+    @model_validator(mode="after")
+    def _verifier_la_cle_de_chiffrement(self) -> Self:
+        try:
+            longueur = len(self.octets_de_chiffrement)
+        except ValueError:
+            longueur = 0
+        if longueur != 32:
+            # Sans la valeur : le message finit dans les journaux.
+            raise ValueError("CLE_CHIFFREMENT : 32 octets en base64 attendus (voir .env.example)")
+        return self
+
+    @model_validator(mode="after")
+    def _verifier_le_chiffrement_du_courriel(self) -> Self:
+        if self.environment == "prod" and self.smtp_hote and self.smtp_securite == "aucune":
+            raise ValueError("SMTP_SECURITE : « aucune » est refusé en production (codes en clair)")
+        return self
+
+    @property
     def origines_autorisees(self) -> list[str]:
         return [o.strip() for o in self.cors_origines.split(",") if o.strip()]
+
+    @property
+    def hotes(self) -> list[str]:
+        return [h.strip() for h in self.hotes_autorises.split(",") if h.strip()]
 
     @model_validator(mode="after")
     def _verifier_les_origines(self) -> Self:

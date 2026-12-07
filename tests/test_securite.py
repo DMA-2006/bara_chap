@@ -1,4 +1,4 @@
-"""Limites d'envoi des SMS, ménage des données périmées, en-têtes et sites autorisés."""
+"""Limites d'envoi des codes, ménage des données périmées, en-têtes et sites autorisés."""
 
 from datetime import timedelta
 
@@ -28,8 +28,8 @@ def limites(monkeypatch):
     return changer
 
 
-def numero(rang: int) -> str:
-    return f"+22501{rang:08d}"
+def email(rang: int) -> str:
+    return f"personne{rang}@exemple.ci"
 
 
 def vieillir(db, duree: timedelta) -> None:
@@ -37,9 +37,9 @@ def vieillir(db, duree: timedelta) -> None:
     db.commit()
 
 
-def refus(db, sms, telephone: str, adresse: str | None) -> ErreurMetier | None:
+def refus(db, courriel, adresse_mail: str, adresse: str | None) -> ErreurMetier | None:
     try:
-        service.demander_code(db, sms, telephone, adresse)
+        service.demander_code(db, courriel, adresse_mail, adresse)
     except ErreurMetier as erreur:
         db.rollback()
         return erreur
@@ -49,24 +49,24 @@ def refus(db, sms, telephone: str, adresse: str | None) -> ErreurMetier | None:
 # Limite par adresse
 
 
-def test_limite_par_adresse_quel_que_soit_le_numero(db_session, sms, limites) -> None:
+def test_limite_par_adresse_quel_que_soit_le_email(db_session, courriel, limites) -> None:
     limites(otp_max_par_ip_par_heure=3)
     for rang in range(3):
-        assert refus(db_session, sms, numero(rang), "41.207.1.1") is None
+        assert refus(db_session, courriel, email(rang), "41.207.1.1") is None
 
-    erreur = refus(db_session, sms, numero(3), "41.207.1.1")
+    erreur = refus(db_session, courriel, email(3), "41.207.1.1")
 
     assert (erreur.statut, erreur.code) == (429, "trop_de_demandes")
     assert 3500 < int(erreur.headers["Retry-After"]) <= 3600
-    assert len(sms.messages) == 3
+    assert len(courriel.messages) == 3
     # Une autre adresse n'est pas concernée, et l'attente finit.
-    assert refus(db_session, sms, numero(4), "41.207.1.2") is None
+    assert refus(db_session, courriel, email(4), "41.207.1.2") is None
     vieillir(db_session, timedelta(hours=1))
-    assert refus(db_session, sms, numero(3), "41.207.1.1") is None
+    assert refus(db_session, courriel, email(3), "41.207.1.1") is None
 
 
-def test_ladresse_est_transmise_et_jamais_gardee_en_clair(client, sms, db_session) -> None:
-    reponse = client.post("/api/v1/auth/code", json={"telephone": numero(1)})
+def test_ladresse_est_transmise_et_jamais_gardee_en_clair(client, courriel, db_session) -> None:
+    reponse = client.post("/api/v1/auth/code", json={"email": email(1)})
 
     assert reponse.status_code == 202
     origine = db_session.scalar(select(CodeOtp.origine))
@@ -92,33 +92,33 @@ def test_adresses_comptees_ensemble(premiere, seconde, identiques) -> None:
 # Limite par jour
 
 
-def test_limite_par_jour_et_par_numero(db_session, sms) -> None:
+def test_limite_par_jour_et_par_email(db_session, courriel) -> None:
     maximum = get_settings().otp_max_par_jour
     for _ in range(maximum):
-        assert refus(db_session, sms, numero(1), None) is None
+        assert refus(db_session, courriel, email(1), None) is None
         vieillir(db_session, timedelta(hours=2))
 
-    erreur = refus(db_session, sms, numero(1), None)
+    erreur = refus(db_session, courriel, email(1), None)
 
     # Le premier envoi remonte à 20 heures : il reste 4 heures à attendre.
     assert erreur.code == "trop_de_demandes"
     assert 4 * 3600 - 100 < int(erreur.headers["Retry-After"]) <= 4 * 3600
-    assert refus(db_session, sms, numero(2), None) is None
+    assert refus(db_session, courriel, email(2), None) is None
     vieillir(db_session, timedelta(hours=4))
-    assert refus(db_session, sms, numero(1), None) is None
+    assert refus(db_session, courriel, email(1), None) is None
 
 
 # Ménage
 
 
-def test_purge_des_codes_perimes(db_session, sms) -> None:
-    refus(db_session, sms, numero(1), None)
+def test_purge_des_codes_perimes(db_session, courriel) -> None:
+    refus(db_session, courriel, email(1), None)
     vieillir(db_session, timedelta(days=3))
-    refus(db_session, sms, numero(2), None)
+    refus(db_session, courriel, email(2), None)
 
     assert service.purger(db_session).traites == 1
 
-    assert db_session.scalars(select(CodeOtp.telephone)).all() == [numero(2)]
+    assert db_session.scalars(select(CodeOtp.email)).all() == [email(2)]
 
 
 def test_purge_des_connexions_perimees(client, db_session, creer_compte) -> None:
@@ -203,7 +203,7 @@ def test_les_sites_declares_peuvent_appeler(application) -> None:
         reponse = preflight(client, origine)
         assert reponse.status_code == 200
         assert reponse.headers["Access-Control-Allow-Origin"] == origine
-    # Le site lit l'attente imposée par la limite des codes SMS.
+    # Le site lit l'attente imposée par la limite des codes de connexion.
     reponse = client.get("/api/v1/moi", headers={"Origin": SITE})
     assert reponse.headers["Access-Control-Expose-Headers"] == "Retry-After"
     assert "Access-Control-Allow-Credentials" not in reponse.headers
@@ -229,7 +229,11 @@ def test_les_autres_sites_sont_ecartes(application, origines) -> None:
 
 
 def reglages(**valeurs) -> Settings:
-    base = {"database_url": "postgresql+psycopg://x@localhost/x", "secret_key": "s" * 32}
+    base = {
+        "database_url": "postgresql+psycopg://x@localhost/x",
+        "secret_key": "s" * 32,
+        "cle_chiffrement": "A" * 43 + "=",
+    }
     return Settings(_env_file=None, **base, **valeurs)
 
 

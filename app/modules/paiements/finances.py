@@ -12,6 +12,7 @@ from app.modules.comptes.models import Utilisateur
 from app.modules.comptes.service import trouver_entreprise
 from app.modules.demandes.models import Demande, Statut
 from app.modules.devis.models import Devis, StatutDevis, TypeDevis
+from app.modules.diagnostics.models import Diagnostic, StatutDiagnostic
 from app.modules.factures import effets as factures
 from app.modules.interventions.models import Intervention
 from app.modules.offres.models import Offre
@@ -43,8 +44,11 @@ def du_dossier(db: Session, demande_id: uuid.UUID) -> Finances:
     demande = _demande(db, demande_id)
     client = soldes.solde_client(db, demande)
     reparateurs = []
-    interventions = soldes.interventions_de(db, demande_id)
-    for reparateur_id in dict.fromkeys(i.reparateur_id for i in interventions):
+    concernes = [i.reparateur_id for i in soldes.interventions_de(db, demande_id)]
+    visite = soldes.visite_faite(db, demande_id)
+    if visite:
+        concernes.append(visite.reparateur_id)
+    for reparateur_id in dict.fromkeys(concernes):
         solde = soldes.solde_reparateur(db, demande, reparateur_id)
         fiche = db.get_one(Reparateur, reparateur_id)
         champs = {
@@ -78,7 +82,7 @@ def _dossiers_non_soldes(
 ) -> list[tuple[uuid.UUID, uuid.UUID]]:
     """Les couples (demande, réparateur) sur lesquels quelque chose peut rester dû.
 
-    Quatre requêtes groupées, pour ne détailler ensuite que les dossiers ouverts.
+    Cinq requêtes groupées, pour ne détailler ensuite que les dossiers ouverts.
     """
 
     def filtrer(requete, colonne):
@@ -128,6 +132,24 @@ def _dossiers_non_soldes(
         .where(Imputation.annulee_le.is_(None))
         .group_by(Imputation.demande_id, Imputation.reparateur_id)
     )
+    # Une visite compte à part, sauf si son auteur a les travaux.
+    a_les_travaux = (
+        select(Intervention.id)
+        .where(
+            Intervention.demande_id == Diagnostic.demande_id,
+            Intervention.reparateur_id == Diagnostic.reparateur_id,
+            Intervention.annulee_le.is_(None),
+        )
+        .exists()
+    )
+    visites = groupes(
+        filtrer(
+            select(Diagnostic.demande_id, Diagnostic.reparateur_id, Diagnostic.part_reparateur),
+            Diagnostic.reparateur_id,
+        ).where(Diagnostic.statut == StatutDiagnostic.REALISE, ~a_les_travaux)
+    )
+    for cle, montant in visites.items():
+        prevu[cle] = prevu.get(cle, 0) + montant
     return [
         cle
         for cle, montant in prevu.items()
@@ -149,13 +171,16 @@ def a_payer(db: Session) -> list[APayer]:
             montant = min(montant + solde.materiaux_exigibles, solde.reste)
         if montant == 0:
             continue
-        depuis = max(
+        instants = [
             instant
             for i in soldes.interventions_de(db, demande_id)
             if i.reparateur_id == reparateur_id
             for instant in (i.validee_le, i.annulee_le)
-            if instant is not None
-        )
+        ]
+        if solde.visite:
+            visite = soldes.visite_faite(db, demande_id)
+            instants.append(soldes.visite_exigible_depuis(db, demande, visite))
+        depuis = max(instant for instant in instants if instant is not None)
         fiche = db.get_one(Reparateur, reparateur_id)
         lignes.append(
             APayer(

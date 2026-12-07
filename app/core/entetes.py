@@ -1,6 +1,7 @@
 """En-têtes de sécurité ajoutés à toutes les réponses.
 
-Le HTTPS et son en-tête HSTS relèvent du serveur frontal.
+Le HTTPS relève du serveur frontal. Quand il nous dit que la requête est arrivée en HTTPS
+(uvicorn --forwarded-allow-ips), on demande au navigateur de ne plus jamais revenir en HTTP.
 """
 
 from starlette.datastructures import MutableHeaders
@@ -10,7 +11,12 @@ _TOUJOURS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
+# Une réponse de l'API n'est pas une page : elle ne charge et n'exécute rien.
+_POLITIQUE = "default-src 'none'; frame-ancestors 'none'"
+# La documentation interactive, absente en production, charge ses scripts.
+_PAGES = frozenset({"/docs", "/docs/oauth2-redirect"})
 
 
 class EnTetesDeSecurite:
@@ -27,6 +33,10 @@ class EnTetesDeSecurite:
                 entetes = MutableHeaders(scope=message)
                 for nom, valeur in _TOUJOURS.items():
                     entetes[nom] = valeur
+                if scope["path"] not in _PAGES:
+                    entetes["Content-Security-Policy"] = _POLITIQUE
+                if scope.get("scheme") == "https":
+                    entetes["Strict-Transport-Security"] = "max-age=31536000"
                 # Les réponses contiennent des données personnelles et des jetons : rien ne
                 # doit rester en cache, sauf si la route en décide autrement.
                 entetes.setdefault("Cache-Control", "no-store")

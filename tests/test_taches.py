@@ -20,7 +20,13 @@ from app.modules.taches.models import ExecutionTache
 from app.modules.taches.service import TACHES, Tache
 from tests.test_concurrence_prix import Scene
 
-NOMS = ["expirer-devis", "valider-interventions", "relancer-impayes", "purger"]
+NOMS = [
+    "expirer-devis",
+    "valider-interventions",
+    "relancer-impayes",
+    "purger",
+    "effacer-candidatures",
+]
 
 
 def suivi(engine: Engine, nom: str) -> ExecutionTache:
@@ -66,7 +72,7 @@ def test_un_element_en_erreur_ne_bloque_pas_les_autres(db_session) -> None:
 # Exécution
 
 
-def test_les_quatre_taches_existent() -> None:
+def test_les_cinq_taches_existent() -> None:
     assert list(TACHES) == NOMS
 
 
@@ -90,7 +96,10 @@ def test_une_passe_execute_tout(base_reelle: Engine) -> None:
 @pytest.mark.parametrize(
     ("exception", "message"),
     [
-        (ErreurMetier(503, "sms_indisponible", "Envoi de SMS indisponible"), "indisponible"),
+        (
+            ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible"),
+            "indisponible",
+        ),
         # Le détail d'une erreur imprévue peut contenir des données : il reste hors de la base.
         (RuntimeError("+2250700000000"), "Erreur RuntimeError"),
     ],

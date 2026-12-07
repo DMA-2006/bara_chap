@@ -17,7 +17,7 @@ class RelanceLue(BaseModel):
     numero: str
     client_nom: str
     rang: int
-    telephone: str
+    email: str
     message: str
     montant: int
     cree_le: datetime
