@@ -127,8 +127,10 @@ def test_hsts_quand_la_requete_arrive_en_https(application) -> None:
     assert reponse.headers["Strict-Transport-Security"] == "max-age=31536000"
 
 
-def test_les_refus_sont_notes_sans_secret(application, caplog) -> None:
+def test_les_refus_sont_notes_sans_secret(application, caplog, db_session) -> None:
     client = application()
+    # La base de test, pas celle du développement (qui peut ne pas être migrée).
+    client.app.dependency_overrides[get_db] = lambda: db_session
 
     with caplog.at_level(logging.WARNING, logger="barachap.securite"):
         client.get("/api/v1/moi?secret=abc", headers={"Authorization": "Bearer jeton-secret"})

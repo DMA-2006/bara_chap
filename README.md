@@ -32,29 +32,33 @@ uv run python -m app.cli planifier
 Le premier administrateur se crée en ligne de commande :
 
 ```powershell
-uv run python -m app.cli creer-admin --telephone 0700000000 --nom "Prénom Nom"
+uv run python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000 --nom "Prénom Nom"
 ```
 
 ## Connexion
 
-Tout le monde se connecte avec son numéro et un code reçu par SMS. En développement,
-le code s'affiche dans le terminal du serveur.
+Tout le monde se connecte avec son **adresse e-mail** et un code reçu par e-mail (SMTP). Sans
+serveur SMTP configuré, le code s'affiche dans le terminal du serveur en développement, et
+l'envoi est refusé en production. Le téléphone n'identifie plus personne : c'est un contact
+demandé à l'inscription, non vérifié. Le réglage du serveur SMTP est dans
+[docs/mise-en-production.md](docs/mise-en-production.md).
 
-1. `POST /api/v1/auth/code` avec `{"telephone": "0700000000"}`.
-2. `POST /api/v1/auth/verifier` avec le numéro et le code.
+1. `POST /api/v1/auth/code` avec `{"email": "awa@exemple.ci"}`.
+2. `POST /api/v1/auth/verifier` avec l'adresse et le code.
    - Compte existant : la réponse contient le `jeton`.
-   - Nouveau numéro : la réponse contient un `jeton_inscription`, à envoyer à
-     `POST /api/v1/auth/inscription` avec le nom et l'entreprise du client.
+   - Nouvelle adresse : la réponse contient un `jeton_inscription`, à envoyer à
+     `POST /api/v1/auth/inscription` avec le nom, le **téléphone** et l'entreprise du client.
 3. Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utiliser le
    bouton « Authorize ».
 
 | Règle | Valeur |
 |---|---|
 | Validité d'un code | 5 minutes, 5 essais |
-| Envois par numéro | 1 par minute, 5 par heure, 10 par jour |
+| Envois par adresse e-mail | 1 par minute, 5 par heure, 10 par jour |
 | Envois par adresse IP | 30 par heure (les adresses ne sont pas enregistrées en clair) |
 | Durée d'une connexion | 30 jours, révocable (déconnexion, désactivation du compte) |
-| Numéros acceptés | Mobiles ivoiriens (01, 05, 07) |
+| Téléphones acceptés (contact) | Mobiles ivoiriens (01, 05, 07) ; un même numéro peut servir à plusieurs comptes |
+| Adresses e-mail | Passées en minuscules ; une seule par compte |
 
 Les erreurs métier ont la forme `{"detail": "message", "code": "identifiant_stable"}`.
 Les frontends doivent se fier au `code`.
@@ -113,9 +117,9 @@ Le réparateur s'inscrit lui-même ; l'administrateur peut aussi créer sa fiche
 (`POST /admin/reparateurs`). Ce parcours en ligne remplace la règle du cahier des charges
 « compte créé et validé par l'administrateur ».
 
-1. Le candidat vérifie son numéro (`/auth/code`, `/auth/verifier`), puis
-   `POST /auth/inscription-reparateur` : nom, métiers, communes, numéro de paiement et une
-   **référence** (une autre personne, avec son numéro).
+1. Le candidat vérifie son adresse e-mail (`/auth/code`, `/auth/verifier`), puis
+   `POST /auth/inscription-reparateur` : nom, téléphone, métiers, communes, numéro de paiement
+   et une **référence** (une autre personne, avec son numéro).
 2. Il envoie sa photo (`PUT /moi/inscription/photo`), sa pièce d'identité
    (`PUT /moi/inscription/piece-identite`) et au moins une **preuve du métier**
    (`POST /moi/inscription/preuves` : `diplome`, `attestation` ou `realisation`).
@@ -137,7 +141,7 @@ Le réparateur s'inscrit lui-même ; l'administrateur peut aussi créer sa fiche
 - Remplacer la pièce d'identité efface la date de vérification.
 - Tant qu'il n'est pas validé, un candidat ne reçoit ni consultation ni mission.
 - 8 preuves au maximum, en photo (JPEG, PNG, WebP) : un diplôme se photographie.
-- Aucun SMS ne prévient le candidat de la décision : il la lit dans son dossier.
+- Aucun message ne prévient le candidat de la décision : il la lit dans son dossier.
 
 ### Protection de ses données
 
@@ -445,8 +449,8 @@ Un retour non honoré peut donner lieu à une retenue.
 |---|---|
 | `expirer-devis` | Clôt les devis restés sans réponse (RG4) |
 | `valider-interventions` | Valide les travaux restés sans réponse du client (RG9) |
-| `relancer-impayes` | Envoie les relances de paiement par SMS (RG11) |
-| `purger` | Efface les codes SMS de plus de 2 jours et les connexions finies depuis 7 jours |
+| `relancer-impayes` | Envoie les relances de paiement par e-mail (RG11) |
+| `purger` | Efface les codes de connexion de plus de 2 jours et les connexions finies depuis 7 jours |
 | `effacer-candidatures` | Efface les documents des inscriptions refusées ou abandonnées |
 
 - Chacune se lance aussi seule (`python -m app.cli purger`) ; `taches` les passe toutes une
@@ -458,15 +462,16 @@ Un retour non honoré peut donner lieu à une retenue.
 
 ### Relances de paiement
 
-- Un SMS à **J+3** puis à **J+7** de la facture, au client qui a déclaré la panne (ou un
-  autre compte actif de son entreprise), avec le montant restant et la date du blocage.
+- Un **e-mail** à **J+3** puis à **J+7** de la facture, au client qui a déclaré la panne (ou un
+  autre compte actif de son entreprise), avec le montant restant et la date du blocage. Il part
+  par le même serveur SMTP que les codes de connexion.
 - Seulement du lundi au samedi de 8 h à 18 h.
 - Chaque relance part une fois. Après une interruption, seule la plus avancée est envoyée. Un
   envoi raté est retenté au passage suivant.
 - `GET /admin/relances` (filtre `demande_id`) les liste.
 - Les frais d'annulation, qui n'ont pas de facture, ne sont pas relancés.
 
-En développement, le SMS s'affiche dans le terminal du planificateur. Pour en voir un sans
+En développement, sans serveur SMTP, l'e-mail s'affiche dans le terminal du planificateur. Pour en voir un sans
 attendre : mettre `relance_1_jours` à 0, et élargir `heure_ouverture`, `heure_fermeture` et
 `jours_ouvres_par_semaine` si besoin.
 
@@ -506,7 +511,7 @@ Modifiables par l'administrateur (`PUT /admin/parametres/{cle}`). Les taux sont 
 | `jours_ouvres_par_semaine` (à partir du lundi) | 6 |
 | `cible_…` (dix cibles des indicateurs) | Celles du cahier |
 
-Les limites d'envoi des codes SMS ne sont pas des règles de gestion : elles se règlent dans
+Les limites d'envoi des codes de connexion ne sont pas des règles de gestion : elles se règlent dans
 `.env` (`OTP_MAX_PAR_JOUR`, `OTP_MAX_PAR_IP_PAR_HEURE`).
 
 ## Sites web autorisés
@@ -539,14 +544,14 @@ Détail de chaque protection : [docs/securite.md](docs/securite.md).
 | [docs/docker.md](docs/docker.md) | La démonstration complète dans Docker, avec des données inventées |
 | [docs/tests-de-charge.md](docs/tests-de-charge.md) | Mesurer la tenue du serveur, et les résultats obtenus |
 | [docs/ci-cd.md](docs/ci-cd.md) | Les contrôles à chaque envoi et la publication de l'image |
-| [docs/mise-en-production.md](docs/mise-en-production.md) | Mettre en ligne : SMS, base, HTTPS, tâches, sauvegardes |
+| [docs/mise-en-production.md](docs/mise-en-production.md) | Mettre en ligne : e-mail (SMTP), base, HTTPS, tâches, sauvegardes |
 | [docs/transitions-statut.md](docs/transitions-statut.md) | Les statuts d'une demande et leurs passages |
 | [docs/indicateurs.md](docs/indicateurs.md) | Les dix indicateurs de réussite |
 
 ## Mise en production
 
-Voir [docs/mise-en-production.md](docs/mise-en-production.md) : fournisseur de SMS (encore à
-intégrer), rôle PostgreSQL limité, HTTPS, tâches, sauvegardes.
+Voir [docs/mise-en-production.md](docs/mise-en-production.md) : serveur SMTP, rôle PostgreSQL
+limité, HTTPS, tâches, sauvegardes.
 
 ## Docker
 
@@ -594,7 +599,7 @@ app/
   api/           routeur principal et route de santé
   core/          configuration, base, sécurité (débit, en-têtes, journal), types partagés
   modules/
-    auth/          codes SMS, sessions, contrôle des droits
+    auth/          codes de connexion par e-mail, sessions, contrôle des droits
     comptes/       utilisateurs et entreprises
     reparateurs/   inscription, fiches, documents et validation des réparateurs
     parametres/    valeurs des règles de gestion
@@ -636,7 +641,7 @@ Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Socle : structure, configuration, base, migrations, tests | Fait |
-| 1 | Comptes : code SMS, rôles, entreprises, réparateurs | Fait |
+| 1 | Comptes : code par e-mail, rôles, entreprises, réparateurs | Fait |
 | 2 | Demandes : statuts, journal, photos, vocaux, messages | Fait |
 | 3 | Prix : offres, devis, marge, expiration | Fait |
 | 4 | Terrain : acompte, affectation, preuves, devis complémentaire, validation | Fait |
@@ -649,6 +654,6 @@ Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`
 Les transitions de statut sont décrites dans
 [docs/transitions-statut.md](docs/transitions-statut.md).
 
-Restent hors de ces lots : le fournisseur de SMS et, prévus en version 2 par le cahier, le
+Restent hors de ces lots : le serveur SMTP (à choisir) et, prévus en version 2 par le cahier, le
 paiement Mobile Money intégré, les factures PDF, les notifications et la notation des
 réparateurs.

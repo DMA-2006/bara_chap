@@ -96,7 +96,10 @@ def test_une_passe_execute_tout(base_reelle: Engine) -> None:
 @pytest.mark.parametrize(
     ("exception", "message"),
     [
-        (ErreurMetier(503, "sms_indisponible", "Envoi de SMS indisponible"), "indisponible"),
+        (
+            ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible"),
+            "indisponible",
+        ),
         # Le détail d'une erreur imprévue peut contenir des données : il reste hors de la base.
         (RuntimeError("+2250700000000"), "Erreur RuntimeError"),
     ],

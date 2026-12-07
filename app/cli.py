@@ -1,6 +1,7 @@
 """Commandes d'administration lancées sur le serveur.
 
-uv run python -m app.cli creer-admin --telephone 0700000000 --nom "Prénom Nom"
+uv run python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000
+    --nom "Prénom Nom"        (à écrire sur une seule ligne)
 uv run python -m app.cli planifier              # exécute les tâches toutes les 5 minutes
 uv run python -m app.cli taches                 # une seule passe, pour cron
 uv run python -m app.cli expirer-devis          # une seule tâche
@@ -36,9 +37,11 @@ from app.modules.taches import service as taches
 VARIABLE_MOT_DE_PASSE = "MOT_DE_PASSE_ROLE"
 
 
-def creer_admin(db: Session, telephone: str, nom: str) -> Utilisateur:
-    donnees = PersonnelCreation(telephone=telephone, nom=nom, role=Role.ADMIN)
-    utilisateur = service.ajouter_utilisateur(db, donnees.telephone, donnees.nom, donnees.role)
+def creer_admin(db: Session, email: str, telephone: str, nom: str) -> Utilisateur:
+    donnees = PersonnelCreation(email=email, telephone=telephone, nom=nom, role=Role.ADMIN)
+    utilisateur = service.ajouter_utilisateur(
+        db, donnees.email, donnees.telephone, donnees.nom, donnees.role
+    )
     db.commit()
     return utilisateur
 
@@ -79,6 +82,7 @@ def _lire_les_options(arguments: list[str] | None) -> argparse.Namespace:
     parseur = argparse.ArgumentParser(prog="python -m app.cli")
     commandes = parseur.add_subparsers(dest="commande", required=True)
     admin = commandes.add_parser("creer-admin", help="créer un compte administrateur")
+    admin.add_argument("--email", required=True)
     admin.add_argument("--telephone", required=True)
     admin.add_argument("--nom", required=True)
     boucle = commandes.add_parser("planifier", help="exécuter les tâches en continu")
@@ -117,8 +121,8 @@ def main(arguments: list[str] | None = None) -> int:
             _preparer_role(options.nom)
         else:
             with Session(get_engine(), expire_on_commit=False) as db:
-                utilisateur = creer_admin(db, options.telephone, options.nom)
-                print(f"Administrateur créé : {utilisateur.nom} ({utilisateur.telephone})")
+                utilisateur = creer_admin(db, options.email, options.telephone, options.nom)
+                print(f"Administrateur créé : {utilisateur.nom} ({utilisateur.email})")
     except KeyboardInterrupt:
         print("Arrêt.")
     except ValidationError as erreur:

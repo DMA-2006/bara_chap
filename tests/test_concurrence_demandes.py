@@ -18,13 +18,17 @@ from tests.parallele import SIMULTANEES, en_parallele
 
 def preparer(engine: Engine) -> tuple[uuid.UUID, list[uuid.UUID]]:
     with Session(engine) as db:
-        client = comptes.ajouter_utilisateur(db, "+2250766666666", "Cliente", Role.CLIENT)
+        client = comptes.ajouter_utilisateur(
+            db, "cliente@exemple.ci", "+2250766666666", "Cliente", Role.CLIENT
+        )
         entreprise = EntrepriseCreation(
             nom="Maquis", commune="cocody", adresse="Zone 4", contact_facturation="x"
         )
         comptes.ajouter_entreprise(db, client, entreprise)
         operateurs = [
-            comptes.ajouter_utilisateur(db, f"+22507555555{i:02d}", f"Op {i}", Role.OPERATEUR)
+            comptes.ajouter_utilisateur(
+                db, f"op{i}@exemple.ci", f"+22507555555{i:02d}", f"Op {i}", Role.OPERATEUR
+            )
             for i in range(SIMULTANEES)
         ]
         db.commit()

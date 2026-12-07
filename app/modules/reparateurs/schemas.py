@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.core.horloge import maintenant
-from app.core.types import Telephone, texte
+from app.core.types import Courriel, Telephone, texte
 from app.modules.referentiel import Commune, Metier
 from app.modules.reparateurs.models import ObjetConsulte, StatutReparateur, TypePreuve
 
@@ -28,6 +28,7 @@ Communes = Annotated[list[Commune], Field(min_length=1), AfterValidator(_sans_do
 class ReparateurCreation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    email: Courriel
     telephone: Telephone
     nom: texte(120)
     metiers: Metiers
@@ -56,6 +57,7 @@ class InscriptionReparateur(BaseModel):
 
     jeton_inscription: texte(100)
     nom: texte(120)
+    telephone: Telephone
     metiers: Metiers
     communes: Communes
     numero_paiement: Telephone

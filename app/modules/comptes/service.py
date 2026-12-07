@@ -11,26 +11,28 @@ from app.modules.comptes.schemas import EntrepriseCreation
 from app.modules.parametres import service as parametres
 
 
-def _telephone_deja_pris() -> ErreurMetier:
-    return ErreurMetier(409, "telephone_deja_utilise", "Ce numéro a déjà un compte")
+def _email_deja_pris() -> ErreurMetier:
+    return ErreurMetier(409, "email_deja_utilise", "Cette adresse e-mail a déjà un compte")
 
 
-def trouver_par_telephone(db: Session, telephone: str) -> Utilisateur | None:
-    return db.scalar(select(Utilisateur).where(Utilisateur.telephone == telephone))
+def trouver_par_email(db: Session, email: str) -> Utilisateur | None:
+    return db.scalar(select(Utilisateur).where(Utilisateur.email == email))
 
 
-def ajouter_utilisateur(db: Session, telephone: str, nom: str, role: Role) -> Utilisateur:
+def ajouter_utilisateur(
+    db: Session, email: str, telephone: str, nom: str, role: Role
+) -> Utilisateur:
     """Ajoute sans valider : l'appelant fait commit()."""
-    if trouver_par_telephone(db, telephone):
-        raise _telephone_deja_pris()
-    utilisateur = Utilisateur(telephone=telephone, nom=nom, role=role)
+    if trouver_par_email(db, email):
+        raise _email_deja_pris()
+    utilisateur = Utilisateur(email=email, telephone=telephone, nom=nom, role=role)
     db.add(utilisateur)
     try:
         db.flush()
     except IntegrityError as erreur:
         # Deux créations simultanées : la contrainte d'unicité tranche.
         db.rollback()
-        raise _telephone_deja_pris() from erreur
+        raise _email_deja_pris() from erreur
     return utilisateur
 
 

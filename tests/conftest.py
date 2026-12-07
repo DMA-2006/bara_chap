@@ -23,8 +23,8 @@ from app.core.config import BASE_DIR, get_settings
 from app.core.database import get_db
 from app.core.stockage import StockageChiffre, StockageLocal, get_stockage
 from app.main import app
+from app.modules.auth.courriel import get_envoi_courriel
 from app.modules.auth.sessions import ouvrir_session
-from app.modules.auth.sms import get_envoi_sms
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import EntrepriseCreation
 from app.modules.comptes.service import ajouter_entreprise
@@ -111,23 +111,24 @@ def client(db_session: Session, stockage: StockageChiffre) -> Iterator[TestClien
     app.dependency_overrides.clear()
 
 
-class SmsMemoire:
-    """Remplace l'envoi de SMS : les messages restent en mémoire."""
+class CourrielMemoire:
+    """Remplace l'envoi d'e-mails : les messages restent en mémoire."""
 
     def __init__(self) -> None:
+        # (destinataire, texte)
         self.messages: list[tuple[str, str]] = []
 
-    def envoyer(self, telephone: str, message: str) -> None:
-        self.messages.append((telephone, message))
+    def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
+        self.messages.append((destinataire, texte))
 
     def dernier_code(self) -> str:
         return re.search(r"\b\d{6}\b", self.messages[-1][1]).group()
 
 
 @pytest.fixture
-def sms(client: TestClient) -> SmsMemoire:
-    boite = SmsMemoire()
-    app.dependency_overrides[get_envoi_sms] = lambda: boite
+def courriel(client: TestClient) -> CourrielMemoire:
+    boite = CourrielMemoire()
+    app.dependency_overrides[get_envoi_courriel] = lambda: boite
     return boite
 
 
@@ -139,7 +140,10 @@ def creer_compte(db_session: Session) -> Callable[..., Compte]:
     def creer(role: Role, nom: str | None = None) -> Compte:
         numero = next(compteur)
         utilisateur = Utilisateur(
-            telephone=f"+22507{numero:08d}", nom=nom or f"{role.value} {numero}", role=role
+            email=f"{role.value}{numero}@exemple.ci",
+            telephone=f"+22507{numero:08d}",
+            nom=nom or f"{role.value} {numero}",
+            role=role,
         )
         db_session.add(utilisateur)
         db_session.flush()

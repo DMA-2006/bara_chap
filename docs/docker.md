@@ -31,7 +31,7 @@ docker compose -f compose.demo.yaml --env-file .env.demo --profile outils run --
    examiner), 56 demandes réparties sur **14 stades** (de « nouvelle » à « garantie »), avec
    photos, messages, devis et paiements.
 
-Elle affiche les numéros pour se connecter. Ouvre <http://127.0.0.1:8002/docs>, demande un code
+Elle affiche les adresses e-mail pour se connecter. Ouvre <http://127.0.0.1:8002/docs>, demande un code
 pour l'un d'eux, puis lis-le dans les journaux de l'API :
 
 ```powershell
@@ -50,7 +50,7 @@ demo logs -f api
 
 | Quoi | Détail |
 |---|---|
-| Comptes | `+2250710000001` admin, `+2250720000001` opérateur, `+22507300000NN` clients, `+22507400000NN` réparateurs |
+| Comptes | `admin01@simulation.invalid`, `operateur01@simulation.invalid`, `clientNN@simulation.invalid`, `reparateurNN@simulation.invalid` (NN : 01, 02, …) |
 | Réparateurs 1 à 9 | Validés, avec photo : on peut leur confier des travaux |
 | Réparateurs 10 à 12 | Candidats : leur dossier est à examiner (`GET /api/v1/reparateurs?statut=a_examiner`) |
 | Dossiers | 14 stades, répartis à tour de rôle : nouvelle, qualification, visite, devis envoyé, devis refusé, acceptée, affectée, en cours, preuves envoyées, validée, clôturée, annulée, litige, garantie |
@@ -94,13 +94,13 @@ la pile et tu retrouves tout au redémarrage.
 
 | Démonstration | Production |
 |---|---|
-| `ENVIRONMENT=dev` : `/docs` ouvert, codes SMS affichés dans les journaux | `prod` : documentation masquée, SMS refusés tant qu'aucun fournisseur n'est branché |
+| `ENVIRONMENT=dev` : `/docs` ouvert, codes de connexion affichés dans les journaux (aucun e-mail ne part) | `prod` : documentation masquée, envoi refusé tant qu'aucun serveur SMTP n'est configuré |
 | Limite générale de requêtes à 1 000 000 par minute (la simulation et la charge viennent d'une seule adresse) | 600 par minute et par visiteur |
 | Pas de HTTPS | Un serveur frontal pose le HTTPS |
 | Secrets dans `.env.demo` | Secrets dans un gestionnaire, un fichier par serveur |
 
 La limite de **60 requêtes par minute sur la connexion** reste en place : elle ne gêne pas la
-simulation, qui n'utilise pas les codes SMS.
+simulation, qui n'utilise pas les codes de connexion.
 
 ## L'image de production
 

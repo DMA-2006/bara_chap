@@ -1,4 +1,4 @@
-"""Relances des factures impayées (RG11), par SMS, aux heures ouvrées.
+"""Relances des factures impayées (RG11), par e-mail, aux heures ouvrées.
 
 Chaque relance est enregistrée avant l'envoi : deux exécutions simultanées n'envoient
 pas deux fois le même message. Un envoi raté est effacé, pour être retenté.
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.horloge import maintenant
 from app.core.lots import Bilan, traiter_un_par_un
-from app.modules.auth.sms import EnvoiSms
+from app.modules.auth.courriel import EnvoiCourriel
 from app.modules.comptes.models import MembreEntreprise, Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes.models import Demande
@@ -42,7 +42,7 @@ def _destinataire(db: Session, demande: Demande) -> Utilisateur | None:
 
 
 def rediger(facture: Facture, reste: int, blocage_le: datetime, instant: datetime) -> str:
-    """Un seul SMS : 160 caractères de l'alphabet GSM (é et à compris, pas ê ni ç)."""
+    """Le texte de l'e-mail : court, il tient aussi dans la colonne `message` (320 caractères)."""
     montant = f"{reste:,}".replace(",", " ")
     debut = (
         f"BARA'CHAP : il reste {montant} F à régler sur la facture {facture.numero} "
@@ -56,7 +56,7 @@ def rediger(facture: Facture, reste: int, blocage_le: datetime, instant: datetim
 def _relancer(
     db: Session,
     demande_id: uuid.UUID,
-    sms: Callable[[], EnvoiSms],
+    courriel: Callable[[], EnvoiCourriel],
     delais: dict[int, int],
     instant: datetime,
 ) -> bool:
@@ -87,18 +87,20 @@ def _relancer(
 
     blocage = _jours(parametres.lire(db, parametres.Cle.BLOCAGE_IMPAYE_JOURS))
     message = rediger(facture, reste, facture.emise_le + blocage, instant)
-    envoi = sms()
+    envoi = courriel()
     if relance is None:
         relance = RelanceFacture(facture_id=facture.id, rang=rang)
         db.add(relance)
-    relance.telephone = destinataire.telephone
+    relance.email = destinataire.email
     relance.message = message
     relance.montant = reste
     relance.cree_le = instant
     db.commit()  # la relance est réservée, et la demande déverrouillée avant l'envoi
 
     try:
-        envoi.envoyer(relance.telephone, relance.message)
+        envoi.envoyer(
+            relance.email, f"BARA'CHAP : facture {facture.numero} à régler", relance.message
+        )
     except Exception:
         db.delete(relance)
         db.commit()
@@ -112,11 +114,11 @@ def _jours(nombre: int) -> timedelta:
 
 
 def envoyer_les_relances(
-    db: Session, sms: Callable[[], EnvoiSms], instant: datetime | None = None
+    db: Session, courriel: Callable[[], EnvoiCourriel], instant: datetime | None = None
 ) -> Bilan:
-    """Pour la tâche planifiée : `traites` compte les SMS envoyés.
+    """Pour la tâche planifiée : `traites` compte les e-mails envoyés.
 
-    `sms` n'est appelé que s'il y a quelque chose à envoyer.
+    `courriel` n'est appelé que s'il y a quelque chose à envoyer.
     """
     instant = instant or maintenant()
     if not parametres.horaires(db).ouvert(instant):
@@ -132,7 +134,7 @@ def envoyer_les_relances(
         .order_by(Facture.emise_le)
     ).all()
     return traiter_un_par_un(
-        db, impayees, lambda demande_id: _relancer(db, demande_id, sms, delais, instant)
+        db, impayees, lambda demande_id: _relancer(db, demande_id, courriel, delais, instant)
     )
 
 

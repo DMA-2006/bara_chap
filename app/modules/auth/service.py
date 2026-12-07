@@ -15,13 +15,13 @@ from app.core.securite import (
     empreinte_adresse,
     empreinte_code,
     empreinte_jeton,
-    nouveau_code_sms,
+    nouveau_code,
     nouveau_jeton,
 )
+from app.modules.auth.courriel import EnvoiCourriel
 from app.modules.auth.models import CodeOtp, SessionUtilisateur
 from app.modules.auth.schemas import Inscription
 from app.modules.auth.sessions import ouvrir_session
-from app.modules.auth.sms import EnvoiSms
 from app.modules.comptes import service as comptes
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.reparateurs.models import Reparateur
@@ -54,12 +54,12 @@ def _envois_depuis(db: Session, depuis: datetime, condition) -> list[datetime]:
     return list(db.scalars(requete.order_by(CodeOtp.cree_le.desc())))
 
 
-def _verifier_les_limites(db: Session, telephone: str, origine: str | None) -> None:
-    """Par numéro (délai, heure, jour) et par adresse : le budget des SMS est protégé."""
+def _verifier_les_limites(db: Session, email: str, origine: str | None) -> None:
+    """Par e-mail (délai, heure, jour) et par origine : la boîte d'autrui n'est pas inondée."""
     reglages = get_settings()
     instant = maintenant()
     un_jour, une_heure = timedelta(days=1), timedelta(hours=1)
-    sur_un_jour = _envois_depuis(db, instant - un_jour, CodeOtp.telephone == telephone)
+    sur_un_jour = _envois_depuis(db, instant - un_jour, CodeOtp.email == email)
     sur_une_heure = [envoi for envoi in sur_un_jour if envoi > instant - une_heure]
 
     delai = timedelta(seconds=reglages.otp_delai_renvoi_secondes)
@@ -76,7 +76,7 @@ def _verifier_les_limites(db: Session, telephone: str, origine: str | None) -> N
 
     if origine is None:
         return
-    # Toujours pris après celui du numéro : deux demandes ne s'attendent jamais en rond.
+    # Toujours pris après celui de l'adresse e-mail : deux demandes ne s'attendent jamais en rond.
     verrouiller(db, f"origine:{origine}")
     depuis_ladresse = _envois_depuis(db, instant - une_heure, CodeOtp.origine == origine)
     if len(depuis_ladresse) >= reglages.otp_max_par_ip_par_heure:
@@ -84,19 +84,21 @@ def _verifier_les_limites(db: Session, telephone: str, origine: str | None) -> N
         raise _trop_de_demandes((liberation - instant).total_seconds())
 
 
-def demander_code(db: Session, sms: EnvoiSms, telephone: str, adresse: str | None = None) -> None:
+def demander_code(
+    db: Session, courriel: EnvoiCourriel, email: str, adresse: str | None = None
+) -> None:
     reglages = get_settings()
-    # Verrou par numéro : des demandes simultanées ne contournent pas les limites.
-    verrouiller(db, telephone)
+    # Verrou par adresse : des demandes simultanées ne contournent pas les limites.
+    verrouiller(db, email)
     origine = empreinte_adresse(adresse) if adresse else None
-    _verifier_les_limites(db, telephone, origine)
+    _verifier_les_limites(db, email, origine)
 
     instant = maintenant()
-    code = nouveau_code_sms()
+    code = nouveau_code()
     ligne = CodeOtp(
-        telephone=telephone,
+        email=email,
         origine=origine,
-        empreinte=empreinte_code(telephone, code),
+        empreinte=empreinte_code(email, code),
         cree_le=instant,
         expire_le=instant + timedelta(minutes=reglages.otp_duree_minutes),
     )
@@ -104,26 +106,28 @@ def demander_code(db: Session, sms: EnvoiSms, telephone: str, adresse: str | Non
     db.commit()
 
     try:
-        sms.envoyer(
-            telephone,
-            f"BARA'CHAP : votre code est {code}. "
-            f"Il expire dans {reglages.otp_duree_minutes} minutes.",
+        courriel.envoyer(
+            email,
+            "BARA'CHAP : votre code de connexion",
+            f"Votre code BARA'CHAP est {code}.\n"
+            f"Il expire dans {reglages.otp_duree_minutes} minutes.\n\n"
+            "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
         )
     except Exception as erreur:
-        logger.exception("Échec de l'envoi d'un SMS")
-        # Un SMS non parti ne doit pas bloquer la tentative suivante.
+        logger.exception("Échec de l'envoi d'un e-mail")
+        # Un e-mail non parti ne doit pas bloquer la tentative suivante.
         db.delete(ligne)
         db.commit()
-        raise ErreurMetier(503, "sms_indisponible", "Envoi de SMS indisponible") from erreur
+        raise ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible") from erreur
 
 
-def verifier_code(db: Session, telephone: str, code: str) -> tuple[Utilisateur | None, str]:
+def verifier_code(db: Session, email: str, code: str) -> tuple[Utilisateur | None, str]:
     """Renvoie (utilisateur, jeton de session) ou (None, jeton d'inscription)."""
     reglages = get_settings()
     # FOR UPDATE : des essais simultanés sont comptés un par un.
     ligne = db.scalar(
         select(CodeOtp)
-        .where(CodeOtp.telephone == telephone)
+        .where(CodeOtp.email == email)
         .order_by(CodeOtp.cree_le.desc())
         .limit(1)
         .with_for_update()
@@ -135,12 +139,12 @@ def verifier_code(db: Session, telephone: str, code: str) -> tuple[Utilisateur |
         raise ErreurMetier(429, "trop_d_essais", "Trop d'essais, demandez un nouveau code")
 
     ligne.essais += 1
-    if not hmac.compare_digest(ligne.empreinte, empreinte_code(telephone, code)):
+    if not hmac.compare_digest(ligne.empreinte, empreinte_code(email, code)):
         db.commit()  # l'essai raté doit être conservé
         raise _code_invalide()
 
     ligne.utilise_le = instant
-    utilisateur = comptes.trouver_par_telephone(db, telephone)
+    utilisateur = comptes.trouver_par_email(db, email)
     if utilisateur is None:
         jeton = nouveau_jeton()
         ligne.empreinte_inscription = empreinte_jeton(jeton)
@@ -173,7 +177,7 @@ def purger(db: Session) -> Bilan:
     return Bilan(traites=codes.rowcount + sessions.rowcount)
 
 
-def _numero_verifie(db: Session, jeton_inscription: str) -> CodeOtp:
+def _adresse_verifiee(db: Session, jeton_inscription: str) -> CodeOtp:
     ligne = db.scalar(
         select(CodeOtp)
         .where(
@@ -191,16 +195,19 @@ def _numero_verifie(db: Session, jeton_inscription: str) -> CodeOtp:
 
 def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Utilisateur, str]:
     """Ouvre un dossier de candidat : aucune mission avant la validation."""
-    ligne = _numero_verifie(db, donnees.jeton_inscription)
-    if donnees.reference_telephone == ligne.telephone:
+    ligne = _adresse_verifiee(db, donnees.jeton_inscription)
+    if donnees.reference_telephone == donnees.telephone:
         raise ErreurMetier(409, "reference_invalide", "La référence doit être une autre personne")
-    utilisateur = comptes.ajouter_utilisateur(db, ligne.telephone, donnees.nom, Role.REPARATEUR)
+    # L'adresse vient du code vérifié, jamais du corps de la requête.
+    utilisateur = comptes.ajouter_utilisateur(
+        db, ligne.email, donnees.telephone, donnees.nom, Role.REPARATEUR
+    )
     db.add(
         Reparateur(
             utilisateur=utilisateur,
             inscrit_le=maintenant(),
             derniere_action_le=maintenant(),
-            **donnees.model_dump(exclude={"jeton_inscription", "nom"}),
+            **donnees.model_dump(exclude={"jeton_inscription", "nom", "telephone"}),
         )
     )
     ligne.empreinte_inscription = None
@@ -210,9 +217,11 @@ def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Ut
 
 
 def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str]:
-    ligne = _numero_verifie(db, donnees.jeton_inscription)
-    # Le numéro vient du code vérifié, jamais du corps de la requête.
-    utilisateur = comptes.ajouter_utilisateur(db, ligne.telephone, donnees.nom, Role.CLIENT)
+    ligne = _adresse_verifiee(db, donnees.jeton_inscription)
+    # L'adresse vient du code vérifié, jamais du corps de la requête.
+    utilisateur = comptes.ajouter_utilisateur(
+        db, ligne.email, donnees.telephone, donnees.nom, Role.CLIENT
+    )
     comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)
     ligne.empreinte_inscription = None
     jeton = ouvrir_session(db, utilisateur.id)

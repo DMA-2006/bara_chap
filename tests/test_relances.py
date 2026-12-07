@@ -1,4 +1,4 @@
-"""Relances des factures impayées (RG11) : J+3 et J+7, par SMS, aux heures ouvrées."""
+"""Relances des factures impayées (RG11) : J+3 et J+7, par e-mail, aux heures ouvrées."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -12,24 +12,21 @@ from app.modules.factures import relances
 from app.modules.factures.models import Facture, RelanceFacture
 from tests.terrain import DossierTerrain
 
-# Alphabet GSM : un autre caractère ferait payer le SMS comme deux ou trois.
-GSM = set(
-    "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡"
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
-)
-
 
 class Boite:
     def __init__(self, pannes: int = 0) -> None:
+        # (destinataire, texte)
         self.messages: list[tuple[str, str]] = []
+        self.sujets: list[str] = []
         self.pannes = pannes
         self.demandes = 0
 
-    def envoyer(self, telephone: str, message: str) -> None:
+    def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
         if self.pannes:
             self.pannes -= 1
-            raise ConnectionError("fournisseur injoignable")
-        self.messages.append((telephone, message))
+            raise ConnectionError("serveur SMTP injoignable")
+        self.sujets.append(sujet)
+        self.messages.append((destinataire, texte))
 
     def __call__(self) -> "Boite":
         """Sert aussi de fournisseur : on compte les fois où il est demandé."""
@@ -75,9 +72,10 @@ def test_une_relance_a_j3_puis_une_a_j7(d: DossierTerrain) -> None:
     assert envoyer(d, boite, 12).traites == 0
 
     assert len(boite.messages) == 2
-    telephone, message = boite.messages[0]
-    assert telephone == d.cliente.utilisateur.telephone
+    destinataire, message = boite.messages[0]
+    assert destinataire == d.cliente.utilisateur.email
     assert la_facture(d).numero in message
+    assert la_facture(d).numero in boite.sujets[0]
     assert "36 000 F" in message
 
 
@@ -144,7 +142,7 @@ def test_seulement_aux_heures_ouvrees(terrain: DossierTerrain, moment, envoyees)
     assert boite.demandes == envoyees
 
 
-def test_un_sms_rate_est_retente(d: DossierTerrain) -> None:
+def test_un_courriel_rate_est_retente(d: DossierTerrain) -> None:
     boite = Boite(pannes=1)
 
     bilan = envoyer(d, boite, 3)
@@ -156,7 +154,7 @@ def test_un_sms_rate_est_retente(d: DossierTerrain) -> None:
 
 def test_sans_fournisseur_rien_nest_marque_envoye(d: DossierTerrain) -> None:
     def indisponible():
-        raise ErreurMetier(503, "sms_indisponible", "Envoi de SMS indisponible")
+        raise ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible")
 
     bilan = relances.envoyer_les_relances(d.db, indisponible, apres(d, 3))
 
@@ -207,15 +205,15 @@ def test_le_message_annonce_le_blocage(d: DossierTerrain, jours, attendu) -> Non
 
 
 @pytest.mark.parametrize("blocage_passe", [False, True])
-def test_le_message_tient_en_un_sms(blocage_passe) -> None:
+def test_le_message_tient_dans_la_base(blocage_passe) -> None:
     instant = datetime(2026, 12, 20, 10, tzinfo=UTC)
     facture = Facture(numero="F-2026-999999", echeance_le=instant)
     blocage = instant + timedelta(days=-1 if blocage_passe else 12)
 
     message = relances.rediger(facture, 2_000_000_000, blocage, instant)
 
-    assert len(message) <= 160
-    assert set(message) <= GSM, set(message) - GSM
+    # La colonne `message` garde 320 caractères.
+    assert len(message) <= 320
 
 
 def test_ladministrateur_voit_les_relances(d: DossierTerrain, creer_compte) -> None:
@@ -227,6 +225,7 @@ def test_ladministrateur_voit_les_relances(d: DossierTerrain, creer_compte) -> N
     [ligne] = lire(d.admin).json()
     assert (ligne["rang"], ligne["montant"], ligne["demande_id"]) == (1, 36_000, d.id)
     assert ligne["numero"] == la_facture(d).numero
+    assert ligne["email"] == d.cliente.utilisateur.email
     assert ligne["envoyee_le"] is not None
     assert lire(d.admin, demande_id=str(uuid.uuid4())).json() == []
     assert lire(creer_compte(Role.CLIENT)).status_code == 403

@@ -25,9 +25,11 @@ def trouver(db: Session, reparateur_id: uuid.UUID) -> Reparateur:
 
 
 def creer(db: Session, donnees: ReparateurCreation) -> Reparateur:
-    utilisateur = comptes.ajouter_utilisateur(db, donnees.telephone, donnees.nom, Role.REPARATEUR)
+    utilisateur = comptes.ajouter_utilisateur(
+        db, donnees.email, donnees.telephone, donnees.nom, Role.REPARATEUR
+    )
     reparateur = Reparateur(
-        utilisateur=utilisateur, **donnees.model_dump(exclude={"telephone", "nom"})
+        utilisateur=utilisateur, **donnees.model_dump(exclude={"email", "telephone", "nom"})
     )
     db.add(reparateur)
     db.commit()

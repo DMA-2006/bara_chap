@@ -56,7 +56,7 @@ class Facture(Base):
 
 
 class RelanceFacture(Base):
-    """Rappel envoyé par SMS pour une facture impayée (RG11). Chaque rang, une seule fois."""
+    """Rappel envoyé par e-mail pour une facture impayée (RG11). Chaque rang, une seule fois."""
 
     __tablename__ = "relance_facture"
     __table_args__ = (UniqueConstraint("facture_id", "rang"),)
@@ -65,7 +65,7 @@ class RelanceFacture(Base):
     facture_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("facture.id"))
     # 1 : première relance, 2 : seconde.
     rang: Mapped[int]
-    telephone: Mapped[str] = mapped_column(String(14))
+    email: Mapped[str] = mapped_column(String(254))
     message: Mapped[str] = mapped_column(String(320))
     # Ce qui restait à payer au moment de la relance.
     montant: Mapped[int]

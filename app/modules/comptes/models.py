@@ -21,7 +21,11 @@ class Utilisateur(Base):
     __tablename__ = "utilisateur"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    telephone: Mapped[str] = mapped_column(String(14), unique=True)
+    # L'adresse e-mail identifie le compte : le code de connexion y est envoyé.
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    # Contact (appels, rappels). Déclaré par la personne, pas vérifié : plusieurs comptes
+    # peuvent le partager.
+    telephone: Mapped[str] = mapped_column(String(14))
     nom: Mapped[str] = mapped_column(String(120))
     role: Mapped[Role] = mapped_column(colonne_enum(Role, "role"))
     actif: Mapped[bool] = mapped_column(default=True, server_default=true())

@@ -9,9 +9,11 @@ from app.modules.comptes.models import Role
 from app.modules.reparateurs.models import PreuveMetier, Reparateur
 from tests.prix import photo
 
+EMAIL = "ibrahim.traore@exemple.ci"
 NUMERO = "0505050505"
 FICHE = {
     "nom": "Ibrahim Traoré",
+    "telephone": NUMERO,
     "metiers": ["plomberie", "electricite"],
     "communes": ["cocody"],
     "numero_paiement": NUMERO,
@@ -62,9 +64,9 @@ class Candidat:
         assert self.preuve().status_code == 201
 
 
-def jeton_dinscription(client, sms, numero: str = NUMERO) -> str:
-    client.post("/api/v1/auth/code", json={"telephone": numero})
-    corps = {"telephone": numero, "code": sms.dernier_code()}
+def jeton_dinscription(client, courriel, email: str = EMAIL) -> str:
+    client.post("/api/v1/auth/code", json={"email": email})
+    corps = {"email": email, "code": courriel.dernier_code()}
     return client.post("/api/v1/auth/verifier", json=corps).json()["jeton_inscription"]
 
 
@@ -74,8 +76,8 @@ def inscrire(client, jeton: str, **champs):
 
 
 @pytest.fixture
-def candidat(client, sms) -> Candidat:
-    reponse = inscrire(client, jeton_dinscription(client, sms))
+def candidat(client, courriel) -> Candidat:
+    reponse = inscrire(client, jeton_dinscription(client, courriel))
     assert reponse.status_code == 201, reponse.text
     headers = {"Authorization": f"Bearer {reponse.json()['jeton']}"}
     return Candidat(client, headers, reponse.json()["utilisateur"]["id"])
@@ -123,12 +125,13 @@ def test_le_candidat_sinscrit_et_voit_ce_qui_manque(candidat: Candidat) -> None:
     assert dossier["manques"] == ["photo du visage", "pièce d'identité", "preuve du métier"]
 
 
-def test_le_numero_vient_du_code_verifie(client, sms) -> None:
-    jeton = jeton_dinscription(client, sms)
+def test_ladresse_vient_du_code_verifie(client, courriel) -> None:
+    jeton = jeton_dinscription(client, courriel)
 
-    assert inscrire(client, jeton, telephone="0101010101").status_code == 422
+    assert inscrire(client, jeton, email="autre@exemple.ci").status_code == 422
     assert inscrire(client, "faux").json()["code"] == "inscription_expiree"
-    assert inscrire(client, jeton).json()["utilisateur"]["telephone"] == "+2250505050505"
+    utilisateur = inscrire(client, jeton).json()["utilisateur"]
+    assert (utilisateur["email"], utilisateur["telephone"]) == (EMAIL, "+2250505050505")
     # Le jeton d'inscription ne sert qu'une fois.
     assert inscrire(client, jeton).status_code == 401
 
@@ -145,20 +148,27 @@ def test_le_numero_vient_du_code_verifie(client, sms) -> None:
         {"metiers": ["maconnerie"]},
     ],
 )
-def test_le_candidat_ne_remplit_pas_les_champs_reserves(client, sms, ajout: dict) -> None:
-    assert inscrire(client, jeton_dinscription(client, sms), **ajout).status_code == 422
+def test_le_candidat_ne_remplit_pas_les_champs_reserves(client, courriel, ajout: dict) -> None:
+    assert inscrire(client, jeton_dinscription(client, courriel), **ajout).status_code == 422
 
 
-def test_la_reference_est_une_autre_personne(client, sms, candidat: Candidat) -> None:
+def test_la_reference_est_une_autre_personne(client, courriel, candidat: Candidat) -> None:
     assert candidat.modifier(reference_telephone=NUMERO).json()["code"] == "reference_invalide"
 
-    jeton = jeton_dinscription(client, sms, "0101010101")
-    reponse = inscrire(client, jeton, reference_telephone="0101010101")
+    jeton = jeton_dinscription(client, courriel, "autre.candidat@exemple.ci")
+    reponse = inscrire(client, jeton, telephone="0101010101", reference_telephone="0101010101")
     assert reponse.json()["code"] == "reference_invalide"
 
 
-def test_la_reference_est_obligatoire(client, sms) -> None:
-    corps = {**FICHE, "jeton_inscription": jeton_dinscription(client, sms)}
+def test_le_telephone_est_obligatoire(client, courriel) -> None:
+    corps = {**FICHE, "jeton_inscription": jeton_dinscription(client, courriel)}
+    del corps["telephone"]
+
+    assert client.post("/api/v1/auth/inscription-reparateur", json=corps).status_code == 422
+
+
+def test_la_reference_est_obligatoire(client, courriel) -> None:
+    corps = {**FICHE, "jeton_inscription": jeton_dinscription(client, courriel)}
     del corps["reference_nom"]
 
     assert client.post("/api/v1/auth/inscription-reparateur", json=corps).status_code == 422

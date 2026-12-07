@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     database_url_migrations: str | None = None
     test_database_url: str | None = None
 
-    # Sert à protéger les codes SMS stockés en base. À garder hors du dépôt.
+    # Sert à protéger les codes de connexion stockés en base. À garder hors du dépôt.
     secret_key: SecretStr = Field(min_length=32)
     # Chiffre les documents des réparateurs. 32 octets en base64. Perdue, ils le sont aussi :
     # à garder ailleurs que les fichiers et leurs sauvegardes.
@@ -54,6 +54,17 @@ class Settings(BaseSettings):
     db_pool_debordement: int = Field(default=8, ge=0)
     # Au-delà, PostgreSQL interrompt la requête : aucune ne monopolise le serveur.
     db_delai_requete_ms: int = Field(default=30_000, ge=100)
+
+    # Envoi des codes de connexion par e-mail (SMTP). Sans serveur, les codes s'affichent dans
+    # les journaux en développement, et sont refusés en production.
+    smtp_hote: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_utilisateur: str = ""
+    smtp_mot_de_passe: SecretStr = SecretStr("")
+    # starttls (port 587), ssl (port 465) ou aucune (serveur local de test seulement).
+    smtp_securite: Literal["starttls", "ssl", "aucune"] = "starttls"
+    smtp_delai_secondes: int = Field(default=10, ge=1)
+    courriel_expediteur: str = "BARA'CHAP <ne-pas-repondre@barachap.ci>"
 
     otp_duree_minutes: int = 5
     otp_max_essais: int = 5
@@ -85,6 +96,12 @@ class Settings(BaseSettings):
         if longueur != 32:
             # Sans la valeur : le message finit dans les journaux.
             raise ValueError("CLE_CHIFFREMENT : 32 octets en base64 attendus (voir .env.example)")
+        return self
+
+    @model_validator(mode="after")
+    def _verifier_le_chiffrement_du_courriel(self) -> Self:
+        if self.environment == "prod" and self.smtp_hote and self.smtp_securite == "aucune":
+            raise ValueError("SMTP_SECURITE : « aucune » est refusé en production (codes en clair)")
         return self
 
     @property

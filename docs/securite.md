@@ -13,7 +13,7 @@ comment le vérifier. La dernière partie liste ce qui n'est **pas** couvert.
 | Débit | Martèlement, essais de codes en série | `app/core/debit.py` | `LIMITE_REQUETES_PAR_MINUTE`, `LIMITE_CONNEXION_PAR_MINUTE` | `tests/test_barrieres.py` |
 | Journal des refus | Attaque ou accès sans droit passant inaperçu | `app/core/journal.py` | | `tests/test_barrieres.py` |
 | Taille des requêtes | Envoi énorme qui remplit la mémoire | `app/core/limites.py` | `TAILLE_MAX_REQUETE` | `tests/test_fichiers.py` |
-| Connexion | Codes SMS devinés, envois en masse | `app/modules/auth/service.py` | `OTP_*` | `tests/test_securite.py` |
+| Connexion | Codes devinés, boîtes e-mail inondées de codes | `app/modules/auth/service.py` | `OTP_*` | `tests/test_securite.py` |
 | Droits par rôle | Un compte qui sort de son rôle | `app/modules/auth/dependencies.py` | | `tests/test_droits.py` |
 | Séparation des prix | Le client voit le prix du réparateur, et inversement (RG7) | schémas par rôle | | `tests/test_fuites_prix.py` |
 | Fichiers | Faux fichiers, métadonnées, GPS caché des photos | `app/core/fichiers.py` | | `tests/test_fichiers.py` |
@@ -33,7 +33,7 @@ Chaque visiteur (adresse IPv4, ou réseau /64 en IPv6) dispose d'une réserve de
 - `/api/v1/health` n'est jamais limité : la surveillance doit pouvoir poser sa question.
 
 Au-delà : réponse **429** `trop_de_requetes`, avec `Retry-After` en secondes. Chaque processus de
-l'API a ses propres compteurs, remis à zéro au redémarrage. Les limites des codes SMS, elles,
+l'API a ses propres compteurs, remis à zéro au redémarrage. Les limites des codes de connexion, elles,
 sont en base et valent pour tous les processus.
 
 **Derrière un serveur frontal**, il faut qu'uvicorn lise la vraie adresse du visiteur
@@ -50,7 +50,7 @@ Refus 403 GET '/api/v1/admin/consultations' visiteur 3f9a1c07be52
 ```
 
 Le visiteur est une **empreinte** de son adresse, la même d'une ligne à l'autre. Il n'y a ni jeton,
-ni numéro de téléphone, ni adresse IP, ni paramètres de la requête.
+ni adresse e-mail, ni numéro de téléphone, ni adresse IP, ni paramètres de la requête.
 
 À surveiller : un même visiteur avec beaucoup de 401 (essais de jetons), de 403 (exploration
 des routes) ou de 429 (martèlement).
@@ -110,11 +110,13 @@ Le pipeline (`docs/ci-cd.md`) refuse un envoi qui introduit :
 
 | Sujet | Situation |
 |---|---|
-| Fournisseur de SMS | Aucun n'est branché : en production, personne ne peut se connecter. Voir `docs/mise-en-production.md` |
+| Serveur SMTP | Il faut en configurer un : sans lui, en production, personne ne peut se connecter. Voir `docs/mise-en-production.md` |
+| Boîte e-mail = clé du compte | Qui lit la boîte d'une personne peut ouvrir son compte. Les administrateurs doivent protéger leur messagerie par une double authentification |
+| Téléphone non vérifié | Il est déclaré à l'inscription, pas confirmé : ne pas s'en servir comme preuve d'identité (c'est un contact, et la cible des relances) |
 | Attaque massive (DDoS) | Les limites en mémoire ralentissent un abus isolé. Contre une attaque de grande ampleur, il faut une protection devant le serveur (hébergeur, CDN) |
 | HTTPS | À poser devant l'API (serveur frontal). L'application ne fait pas le chiffrement du transport |
 | Rotation de `CLE_CHIFFREMENT` | Impossible pour l'instant : aucune commande ne rechiffre les fichiers |
-| Authentification forte des administrateurs | Un code SMS, comme tout le monde. Une seconde preuve serait un ajout utile |
+| Authentification forte des administrateurs | Un code par e-mail, comme tout le monde. Une seconde preuve serait un ajout utile |
 | Test d'intrusion | Aucun n'a été fait par un tiers. À prévoir avant le lancement |
 | Sauvegardes | À planifier et à chiffrer. Voir `docs/mise-en-production.md` |
 | Données personnelles | Le cadre légal (ARTCI) reste à vérifier avec un juriste |

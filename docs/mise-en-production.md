@@ -7,7 +7,7 @@ adapter et à vérifier sur la machine réelle.
 
 | Sujet | Pourquoi |
 |---|---|
-| **Fournisseur de SMS** | Aucun n'est intégré. En mode `prod`, l'envoi est refusé : personne ne peut se connecter et aucune relance ne part. Écrire une classe dans `app/modules/auth/sms.py` et la renvoyer depuis `get_envoi_sms()` |
+| **Serveur SMTP** | Les codes de connexion **et les relances de paiement** partent par e-mail. Sans `SMTP_HOTE`, l'envoi est refusé en mode `prod` : personne ne peut se connecter et aucune relance ne part. Voir « E-mail des codes de connexion » plus bas |
 | Factures | Ni TVA, ni avoir, ni PDF : modèle et fiscalité à valider avec un comptable |
 | Données personnelles | Loi ivoirienne et démarches ARTCI à vérifier ; décider qui accède aux pièces d'identité et combien de temps les garder |
 | Frais de paiement | Les demander au fournisseur et régler `frais_encaissement_taux`, `frais_reversement_taux` |
@@ -16,7 +16,9 @@ adapter et à vérifier sur la machine réelle.
 
 | Variable | Valeur |
 |---|---|
-| `ENVIRONMENT` | `prod` (documentation masquée, SMS de développement interdit) |
+| `ENVIRONMENT` | `prod` (documentation masquée, codes jamais écrits dans les journaux) |
+| `SMTP_HOTE`, `SMTP_PORT`, `SMTP_SECURITE`, `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` | Le serveur qui envoie les codes de connexion (voir plus bas). `SMTP_SECURITE=aucune` est refusé en production |
+| `COURRIEL_EXPEDITEUR` | L'adresse d'expédition, sur un domaine dont on contrôle le DNS (voir plus bas) |
 | `SECRET_KEY` | Au moins 32 caractères aléatoires, propres à ce serveur |
 | `CLE_CHIFFREMENT` | 32 octets en base64, propres à ce serveur (commande dans `.env.example`). Voir Sauvegardes |
 | `DATABASE_URL` | Le rôle limité de l'application (voir plus bas) |
@@ -42,8 +44,41 @@ PostgreSQL 16, joignable seulement par le serveur de l'application.
 uv sync --no-dev
 uv run --no-dev alembic upgrade head
 uv run --no-dev python -m app.cli preparer-role --nom barachap_app
-uv run --no-dev python -m app.cli creer-admin --telephone 0700000000 --nom "Prénom Nom"
+uv run --no-dev python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000 --nom "Prénom Nom"
 ```
+
+L'administrateur se connecte ensuite avec cette adresse : le code part par e-mail.
+
+## E-mail des codes de connexion
+
+Les codes de connexion et les relances de paiement sont envoyés par SMTP
+(`app/modules/auth/courriel.py`). Un e-mail coûte rien ou presque, contrairement au SMS que le
+fournisseur facture à chaque message. Il n'y a plus aucun envoi de SMS dans l'application. Les offres changent :
+**vérifier les tarifs et les quotas à jour** avant de choisir.
+
+| Option | À savoir |
+|---|---|
+| Service d'envoi (Brevo, Mailjet, Amazon SES, etc.) | Palier gratuit ou très peu cher, bonne remise en boîte de réception. À privilégier |
+| Messagerie d'un hébergeur ou d'une entreprise | Marche, mais avec des plafonds d'envoi bas et une réputation moins bonne |
+| Compte Gmail personnel | À éviter en production : plafond quotidien, mot de passe d'application, blocages possibles |
+
+Pour que les codes n'atterrissent pas dans les indésirables :
+
+1. Envoyer depuis une adresse de **son propre domaine** (`COURRIEL_EXPEDITEUR`), pas depuis
+   une adresse gratuite.
+2. Déclarer au service d'envoi les enregistrements **SPF et DKIM** de ce domaine (il les
+   fournit), puis **DMARC**.
+3. Tester l'arrivée chez les principaux fournisseurs (Gmail, Outlook, Yahoo) avant l'ouverture.
+
+Un utilisateur qui ne reçoit rien doit pouvoir réessayer : une demande par minute, cinq par
+heure. Prévoir de le dire dans l'application (« regardez aussi vos indésirables »).
+
+Si le serveur SMTP est en panne, la demande de code répond `503 courriel_indisponible` et rien
+n'est enregistré : l'utilisateur peut réessayer tout de suite.
+
+Les comptes déjà créés avec un numéro de téléphone (base de développement) reçoivent par la
+migration une adresse factice `a-renseigner-…@barachap.invalid`. Ils ne peuvent plus se
+connecter : les recréer avec une vraie adresse.
 
 `preparer-role` demande un mot de passe (16 caractères au moins), ou le lit dans la variable
 `MOT_DE_PASSE_ROLE`. Le compte du propriétaire doit pouvoir créer des rôles.
@@ -177,5 +212,5 @@ Essayer une restauration avant le lancement.
   un réparateur. Vérifier aussi les photos partagées (enseigne, numéro visible).
 - Les fichiers sont sur le disque du serveur ; un stockage externe de type S3 peut le
   remplacer (`app/core/stockage.py`).
-- La limite par adresse ralentit les abus sans les empêcher tous : suivre la dépense SMS chez
-  le fournisseur et y poser un plafond.
+- La limite par adresse ralentit les abus sans les empêcher tous : suivre le volume d'e-mails
+  envoyés chez le fournisseur SMTP et y poser un plafond.

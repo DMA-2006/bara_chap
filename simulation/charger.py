@@ -1,6 +1,6 @@
 """Remplit une base VIDE avec des dossiers inventés, à tous les stades.
 
-Les comptes sont écrits dans la base (pas de SMS à saisir cent fois) ; tout le reste passe
+Les comptes sont écrits dans la base (pas de code à saisir cent fois) ; tout le reste passe
 par les routes de l'API, qui appliquent donc leurs règles comme en vrai.
 
     python -m simulation.charger --demandes 60
@@ -80,6 +80,7 @@ class Compte:
     def __init__(self, utilisateur: Utilisateur, jeton: str, metier: str | None = None) -> None:
         self.id = str(utilisateur.id)
         self.nom = utilisateur.nom
+        self.email = utilisateur.email
         self.telephone = utilisateur.telephone
         self.jeton = jeton
         self.metier = metier
@@ -98,7 +99,11 @@ class Simulation:
         def utilisateur(role: Role, rang: int, nom: str | None = None) -> Utilisateur:
             prefixe = {Role.ADMIN: 1, Role.OPERATEUR: 2, Role.CLIENT: 3, Role.REPARATEUR: 4}[role]
             nouveau = Utilisateur(
-                telephone=f"+22507{prefixe}{rang:07d}", nom=nom or nom_au_hasard(), role=role
+                # « .invalid » n'existe jamais : aucun e-mail ne part vers une vraie boîte.
+                email=f"{role.value}{rang:02d}@simulation.invalid",
+                telephone=f"+22507{prefixe}{rang:07d}",
+                nom=nom or nom_au_hasard(),
+                role=role,
             )
             db.add(nouveau)
             db.flush()
@@ -363,6 +368,7 @@ class Simulation:
     def enregistrer_les_comptes(self, fichier: Path) -> None:
         def decrire(compte: Compte) -> dict:
             return {
+                "email": compte.email,
                 "telephone": compte.telephone,
                 "jeton": compte.jeton,
                 "demandes": compte.demandes,
@@ -419,9 +425,9 @@ def main() -> int:
         f"{len(simulation.candidats)} dossiers à examiner."
     )
     print(
-        f"Se connecter : admin {simulation.admin.telephone}, "
-        f"client {simulation.clients[0].telephone}, "
-        f"réparateur {simulation.reparateurs[0].telephone}"
+        f"Se connecter : admin {simulation.admin.email}, "
+        f"client {simulation.clients[0].email}, "
+        f"réparateur {simulation.reparateurs[0].email}"
     )
     return 0
 

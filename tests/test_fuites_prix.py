@@ -290,9 +290,10 @@ class EnqueteTerrain(Enquete):
         self.premier.attendus = self.premier.attendus | set(COMPLEMENT)
         for partie in (self.premier, self.second, self.renonce):
             partie.secrets = TEXTES_DU_LIEU | {REFERENCE}
-        # La cliente connaît son lieu, pas le téléphone des réparateurs.
-        self.cliente.secrets = {
-            p.compte.utilisateur.telephone for p in (self.premier, self.second, self.renonce)
+        # La cliente connaît son lieu, pas le téléphone ni l'adresse e-mail des réparateurs.
+        reparateurs = (self.premier, self.second, self.renonce)
+        self.cliente.secrets = {p.compte.utilisateur.telephone for p in reparateurs} | {
+            p.compte.utilisateur.email for p in reparateurs
         }
 
     def ouvrir_le_lieu(self) -> None:

@@ -60,6 +60,7 @@ def test_le_client_voit_qui_vient(d: DossierTerrain) -> None:
     assert vue["a_une_photo"] and photo.status_code == 200
     assert photo.headers["content-type"] == "image/jpeg"
     assert d.premier.utilisateur.telephone not in str(vue)
+    assert d.premier.utilisateur.email not in str(vue)
     assert "cout_total" not in vue and "reparateur_id" not in vue
 
 

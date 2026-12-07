@@ -47,16 +47,13 @@ def lister(
 def lister_les_relances(
     admin: Admin, db: DbSession, page: Pagination, demande_id: uuid.UUID | None = None
 ):
-    """Les rappels envoyés par SMS pour les factures impayées, le plus récent d'abord."""
+    """Les rappels envoyés par e-mail pour les factures impayées, le plus récent d'abord."""
     return [
         RelanceLue(
             demande_id=facture.demande_id,
             numero=facture.numero,
             client_nom=facture.client_nom,
-            **{
-                nom: getattr(relance, nom)
-                for nom in ("id", "rang", "telephone", "message", "montant")
-            },
+            **{nom: getattr(relance, nom) for nom in ("id", "rang", "email", "message", "montant")},
             cree_le=relance.cree_le,
             envoyee_le=relance.envoyee_le,
         )

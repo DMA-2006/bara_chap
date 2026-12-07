@@ -10,7 +10,7 @@ x-securite: &securite
   tmpfs: ["/tmp"]
 
 x-reglages: &reglages
-  # « dev » : les codes SMS s'affichent dans les journaux et /docs est ouvert.
+  # « dev » : les codes de connexion s'affichent dans les journaux et /docs est ouvert.
   ENVIRONMENT: dev
   SECRET_KEY: ${SECRET_KEY:?lancer scripts/preparer_demo.py}
   CLE_CHIFFREMENT: ${CLE_CHIFFREMENT:?lancer scripts/preparer_demo.py}

@@ -17,7 +17,7 @@ from app.core.horloge import maintenant
 from app.core.lots import Bilan
 from app.core.stockage import get_stockage
 from app.modules.auth import service as auth
-from app.modules.auth.sms import get_envoi_sms
+from app.modules.auth.courriel import get_envoi_courriel
 from app.modules.devis import service as devis
 from app.modules.factures import relances
 from app.modules.interventions import service as interventions
@@ -54,10 +54,10 @@ TACHES = {
         ),
         Tache(
             "relancer-impayes",
-            "Envoyer les relances de paiement par SMS (RG11)",
-            lambda db: relances.envoyer_les_relances(db, get_envoi_sms),
+            "Envoyer les relances de paiement par e-mail (RG11)",
+            lambda db: relances.envoyer_les_relances(db, get_envoi_courriel),
         ),
-        Tache("purger", "Effacer les codes SMS et les connexions périmés", auth.purger),
+        Tache("purger", "Effacer les codes de connexion et les connexions périmés", auth.purger),
         Tache(
             "effacer-candidatures",
             "Effacer les documents des inscriptions refusées ou abandonnées",

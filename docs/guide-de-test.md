@@ -8,18 +8,28 @@ Tout se fait sur <http://127.0.0.1:8001/docs>, l'API démarrée (voir le README)
 
 Ouvre trois onglets sur `/docs`. Chacun garde sa propre connexion.
 
-| Onglet | Rôle | Numéro |
-|---|---|---|
-| **ADMIN** | l'équipe BARA'CHAP | ton numéro d'administrateur |
-| **CLIENT** | Awa Koné | `0700000003` |
-| **RÉPARATEUR** | Yao Kouassi, plomberie, Cocody | `0500000002` |
+| Onglet | Rôle | Adresse e-mail | Téléphone (contact) |
+|---|---|---|---|
+| **ADMIN** | l'équipe BARA'CHAP | l'adresse de ton administrateur | le tien |
+| **CLIENT** | Awa Koné | `awa.kone@exemple.ci` | `0700000003` |
+| **RÉPARATEUR** | Yao Kouassi, plomberie, Cocody | `yao.kouassi@exemple.ci` | `0500000002` |
+
+L'adresse identifie le compte et reçoit le code. Le téléphone n'est qu'un contact, demandé à
+l'inscription (il n'est pas vérifié). Sans serveur SMTP configuré, le code ne part pas par
+e-mail : il s'affiche dans le terminal du serveur.
 
 Dans chaque onglet :
 
-1. `POST /api/v1/auth/code` avec `{"telephone": "LE_NUMERO"}`.
-2. Lis le code à 6 chiffres dans le terminal du serveur.
-3. `POST /api/v1/auth/verifier` avec `{"telephone": "LE_NUMERO", "code": "123456"}`.
+1. `POST /api/v1/auth/code` avec `{"email": "L_ADRESSE"}`.
+2. Lis le code à 6 chiffres dans le terminal du serveur (ou dans ta boîte, si SMTP est réglé).
+3. `POST /api/v1/auth/verifier` avec `{"email": "L_ADRESSE", "code": "123456"}`.
 4. Copie la valeur de `jeton`, clique **Authorize** en haut, colle, valide.
+
+Un compte qui n'existe pas encore (le client Awa, par exemple) reçoit un `jeton_inscription`
+au lieu d'un `jeton` : envoie-le à `POST /api/v1/auth/inscription` avec
+`{"jeton_inscription": "COLLE_ICI", "nom": "Awa Koné", "telephone": "0700000003",
+"entreprise": {…}}`. Yao, lui, est créé par l'administrateur
+(`POST /api/v1/admin/reparateurs`), qui indique `email` et `telephone`.
 
 Si tu recharges un onglet (F5), il faut recoller le jeton : garde les trois dans un bloc-notes.
 
@@ -328,18 +338,20 @@ Et à vérifier à l'œil :
 
 ## Scénario G : un réparateur s'inscrit
 
-Ouvre un quatrième onglet, **CANDIDAT**, avec un numéro neuf : `0500000008`.
+Ouvre un quatrième onglet, **CANDIDAT**, avec une adresse neuve : `ibrahim.traore@exemple.ci`.
 
 ### G1. L'inscription
 
-- [ ] **CANDIDAT** `POST /api/v1/auth/code`, puis `/auth/verifier` avec le code. Attendu :
-  un `jeton_inscription` (et pas de `jeton`).
+- [ ] **CANDIDAT** `POST /api/v1/auth/code` avec `{"email": "ibrahim.traore@exemple.ci"}`, puis
+  `/auth/verifier` avec l'adresse et le code. Attendu : un `jeton_inscription` (et pas de
+  `jeton`).
 - [ ] **CANDIDAT** `POST /api/v1/auth/inscription-reparateur`
 
   ```json
   {
     "jeton_inscription": "COLLE_ICI",
     "nom": "Ibrahim Traoré",
+    "telephone": "0500000008",
     "metiers": ["plomberie"],
     "communes": ["cocody"],
     "numero_paiement": "0500000008",

@@ -49,13 +49,13 @@ def db_session(limite: Engine) -> Iterator[Session]:
         yield session
 
 
-class SmsEnPanne:
-    def envoyer(self, telephone: str, message: str) -> None:
+class CourrielEnPanne:
+    def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
         raise ConnectionError
 
 
 def test_tout_le_parcours_avec_le_role_limite(
-    terrain: DossierTerrain, db_session: Session, limite: Engine, sms
+    terrain: DossierTerrain, db_session: Session, limite: Engine, courriel
 ) -> None:
     d = terrain
     # Une consultation modifiée retire un fichier partagé.
@@ -88,8 +88,8 @@ def test_tout_le_parcours_avec_le_role_limite(
     d.regler("heure_fermeture", 24)
     d.regler("jours_ouvres_par_semaine", 7)
     instant = emise + timedelta(days=4)
-    assert relances.envoyer_les_relances(db_session, SmsEnPanne, instant).echecs == 1
-    assert relances.envoyer_les_relances(db_session, lambda: sms, instant).traites == 1
+    assert relances.envoyer_les_relances(db_session, CourrielEnPanne, instant).echecs == 1
+    assert relances.envoyer_les_relances(db_session, lambda: courriel, instant).traites == 1
     assert db_session.scalar(select(func.count()).select_from(RelanceFacture)) == 1
 
     # Paiement, correction, clôture.
@@ -102,10 +102,10 @@ def test_tout_le_parcours_avec_le_role_limite(
     assert d.cloturer_retour(retour, "realise").status_code == 200
     assert d.http.get("/api/v1/admin/indicateurs", headers=d.admin.headers).status_code == 200
 
-    # Connexion par SMS, envoi raté compris, et ménage.
+    # Connexion par e-mail, envoi raté compris, et ménage.
     with pytest.raises(ErreurMetier, match="indisponible"):
-        auth.demander_code(db_session, SmsEnPanne(), "+2250700999999")
-    reponse = d.http.post("/api/v1/auth/code", json={"telephone": "0700999999"})
+        auth.demander_code(db_session, CourrielEnPanne(), "essai@exemple.ci")
+    reponse = d.http.post("/api/v1/auth/code", json={"email": "essai@exemple.ci"})
     assert reponse.status_code == 202
     db_session.execute(text("UPDATE code_otp SET cree_le = cree_le - interval '3 days'"))
     db_session.commit()

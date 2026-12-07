@@ -2,14 +2,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.core.types import Telephone, texte
+from app.core.types import Courriel, Telephone, texte
 from app.modules.comptes.schemas import EntrepriseCreation, UtilisateurLu
 
-CodeSms = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
+CodeDeConnexion = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
 
 
 class DemandeCode(BaseModel):
-    telephone: Telephone
+    email: Courriel
 
 
 class Message(BaseModel):
@@ -17,8 +17,8 @@ class Message(BaseModel):
 
 
 class VerificationCode(BaseModel):
-    telephone: Telephone
-    code: CodeSms
+    email: Courriel
+    code: CodeDeConnexion
 
 
 class Connexion(BaseModel):
@@ -37,4 +37,5 @@ class Inscription(BaseModel):
 
     jeton_inscription: texte(100)
     nom: texte(120)
+    telephone: Telephone
     entreprise: EntrepriseCreation

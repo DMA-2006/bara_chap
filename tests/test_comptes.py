@@ -8,6 +8,7 @@ from app.modules.comptes.models import Role, Utilisateur
 from app.modules.reparateurs.models import Reparateur, StatutReparateur
 
 REPARATEUR = {
+    "email": "yao.kouassi@exemple.ci",
     "telephone": "0505050505",
     "nom": "Yao Kouassi",
     "metiers": ["climatisation", "electricite"],
@@ -73,11 +74,17 @@ def test_le_reparateur_ne_voit_pas_sa_notation(client, creer_compte) -> None:
     assert moi["entreprise"] is None
 
 
-def test_telephone_unique_entre_tous_les_roles(client, admin) -> None:
-    reponse = creer_reparateur(client, admin, telephone=admin.utilisateur.telephone)
+def test_adresse_unique_entre_tous_les_roles(client, admin) -> None:
+    reponse = creer_reparateur(client, admin, email=admin.utilisateur.email.upper())
 
     assert reponse.status_code == 409
-    assert reponse.json()["code"] == "telephone_deja_utilise"
+    assert reponse.json()["code"] == "email_deja_utilise"
+
+
+def test_un_telephone_peut_servir_a_deux_comptes(client, admin) -> None:
+    reponse = creer_reparateur(client, admin, telephone=admin.utilisateur.telephone)
+
+    assert reponse.status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -111,11 +118,16 @@ def test_recherche_par_metier_commune_et_statut(client, admin, creer_compte) -> 
 
 
 def test_ladmin_cree_un_operateur_mais_pas_un_client(client, admin) -> None:
-    corps = {"telephone": "0102030405", "nom": "Fatou", "role": "operateur"}
+    corps = {
+        "email": "fatou@exemple.ci",
+        "telephone": "0102030405",
+        "nom": "Fatou",
+        "role": "operateur",
+    }
     url = "/api/v1/admin/utilisateurs"
 
     assert client.post(url, json=corps, headers=admin.headers).status_code == 201
-    refuse = {**corps, "telephone": "0102030406", "role": "client"}
+    refuse = {**corps, "email": "autre@exemple.ci", "role": "client"}
     assert client.post(url, json=refuse, headers=admin.headers).status_code == 422
 
 
@@ -179,9 +191,13 @@ def test_parametre_invalide(client, admin, valeur) -> None:
 
 
 def test_commande_de_creation_du_premier_admin(db_session) -> None:
-    creer_admin(db_session, "07 09 09 09 09", "Premier Admin")
+    creer_admin(db_session, "Premier@Exemple.ci", "07 09 09 09 09", "Premier Admin")
 
     admin = db_session.scalar(select(Utilisateur))
-    assert (admin.telephone, admin.role) == ("+2250709090909", Role.ADMIN)
+    assert (admin.email, admin.telephone, admin.role) == (
+        "premier@exemple.ci",
+        "+2250709090909",
+        Role.ADMIN,
+    )
     with pytest.raises(ErreurMetier):
-        creer_admin(db_session, "0709090909", "Doublon")
+        creer_admin(db_session, "premier@exemple.ci", "0709090909", "Doublon")
