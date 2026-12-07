@@ -1,5 +1,6 @@
 """Envoi des codes par SMTP : le choix de l'expéditeur, le message, le chiffrement."""
 
+import re
 import smtplib
 
 import pytest
@@ -92,17 +93,19 @@ def test_le_message_part_en_texte_et_en_html(faux_smtp) -> None:
     message = faux_smtp.instances[0].message
     assert message.get_body(("plain",)).get_content().strip() == "Code :\n\n123456"
     html = message.get_body(("html",)).get_content()
-    assert "123456" in html
+    assert "123456" in re.sub(r"<[^>]+>", "", html)
     assert "Votre code de connexion" in html
 
 
 def test_le_code_a_son_encadre_et_les_phrases_non() -> None:
     html = en_html("BARA'CHAP : code", "Voici votre code :\n\n123456\n\nIl expire bientôt.")
 
-    assert ">123456</div>" in html
+    assert "Votre code</div>" in html
+    # Une tuile par chiffre, sans espace entre elles : copier le code le rend entier.
+    assert "123456" in re.sub(r"<[^>]+>", "", html)
     assert ">Voici votre code :</p>" in html
     # Un nombre noyé dans une phrase n'est pas un code.
-    assert "</div>" not in en_html("Sujet", "Il reste 15000 F à régler.").split("<h1")[1]
+    assert "Votre code</div>" not in en_html("Sujet", "Il reste 15000 F à régler.")
 
 
 def test_le_texte_est_echappe_dans_le_html() -> None:
@@ -145,8 +148,46 @@ def test_le_contact_daide_configure_se_retrouve_dans_le_message(faux_smtp) -> No
 def test_le_html_ne_charge_rien_et_ne_contient_aucun_lien() -> None:
     html = en_html("BARA'CHAP : facture à régler", "Texte\n\n123456")
 
-    for interdit in ("http", "<img", "src=", "href=", "<script", "url("):
+    for interdit in ("http", "href=", "<script", "url("):
         assert interdit not in html
+    # Chaque image est désignée dans le message lui-même.
+    sources = re.findall(r'src="([^"]*)"', html)
+    assert 'src="cid:logo@barachap"' in html
+    assert all(source.startswith("cid:") for source in sources)
+
+
+@pytest.mark.parametrize(
+    ("texte", "aide", "attendues"),
+    [
+        ("Texte", "", {"logo", "icone-cloche"}),
+        ("Code :\n\n123456", "Appelez-nous", {"logo", "icone-cadenas", "icone-aide"}),
+    ],
+)
+def test_les_images_affichees_voyagent_dans_le_message(
+    faux_smtp, texte: str, aide: str, attendues: set[str]
+) -> None:
+    envoi = CourrielSmtp(reglages(smtp_hote="smtp.exemple.ci", contact_aide=aide))
+
+    envoi.envoyer("awa@exemple.ci", "Sujet", texte)
+
+    message = faux_smtp.instances[0].message
+    images = [p for p in message.walk() if p.get_content_type() == "image/png"]
+    etapes = {"icone-devis", "icone-artisan", "icone-garantie"}
+    assert {p["Content-ID"] for p in images} == {f"<{n}@barachap>" for n in attendues | etapes}
+    assert all(p.get_content_disposition() == "inline" for p in images)
+    assert all(p.get_content().startswith(b"\x89PNG") for p in images)
+    # Aucune image désignée ne manque, aucune n'est jointe pour rien.
+    html = message.get_body(("html",)).get_content()
+    assert set(re.findall(r"cid:([\w@-]+)", html)) == {p["Content-ID"][1:-1] for p in images}
+    # Les versions texte et HTML restent celles que le client de messagerie choisit.
+    assert message.get_content_type() == "multipart/alternative"
+    assert message.get_body(("plain",)).get_content().strip() == texte
+
+
+def test_aucun_emoji_dans_le_message() -> None:
+    html = en_html("BARA'CHAP : code", "Code :\n\n123456", "Appelez-nous")
+
+    assert not [c for c in html if ord(c) >= 0x2190]
 
 
 def test_ssl_direct_sans_starttls(faux_smtp) -> None:
