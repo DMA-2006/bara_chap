@@ -21,6 +21,10 @@ class Evenement(StrEnum):
     MISSION_AFFECTEE = "mission_affectee"
     # Le client : valider le travail avant la validation automatique.
     PREUVES_ENVOYEES = "preuves_envoyees"
+    # Un réparateur consulté : donner son prix (une notification par réparateur).
+    CONSULTATION = "consultation"
+    # L'opérateur : un réparateur a trouvé un travail en plus, les travaux sont en pause.
+    COMPLEMENT_SIGNALE = "complement_signale"
 
 
 class Issue(StrEnum):
@@ -44,6 +48,10 @@ class Notification(Base):
     __table_args__ = (
         CheckConstraint("(traitee_le IS NULL) = (issue IS NULL)", name="issue_complete"),
         CheckConstraint("echecs >= 0 AND destinataires >= 0", name="compteurs_positifs"),
+        CheckConstraint(
+            "(offre_id IS NOT NULL) = (evenement IN ('consultation', 'complement_signale'))",
+            name="offre_si_besoin",
+        ),
         Index(
             "ix_notification_a_traiter",
             "cree_le",
@@ -54,6 +62,8 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     demande_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("demande.id"), index=True)
     evenement: Mapped[Evenement] = mapped_column(colonne_enum(Evenement, "evenement"))
+    # Consultation et travail en plus : l'offre concernée, une demande pouvant en avoir plusieurs.
+    offre_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("offre_reparateur.id"))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
     traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     issue: Mapped[Issue | None] = mapped_column(colonne_enum(Issue, "issue"))

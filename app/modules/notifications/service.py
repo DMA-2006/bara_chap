@@ -27,6 +27,7 @@ from app.modules.demandes.models import Demande, Statut, Urgence
 from app.modules.devis.models import Devis, StatutDevis, TypeDevis
 from app.modules.interventions.models import Intervention
 from app.modules.notifications.models import Evenement, Issue, Notification
+from app.modules.offres.models import Offre, StatutOffre
 from app.modules.parametres import service as parametres
 
 logger = logging.getLogger(__name__)
@@ -47,9 +48,14 @@ _NOMS = {
 }
 
 
-def prevoir(db: Session, demande_id: uuid.UUID, evenement: Evenement) -> None:
+def prevoir(
+    db: Session,
+    demande_id: uuid.UUID,
+    evenement: Evenement,
+    offre_id: uuid.UUID | None = None,
+) -> None:
     """À appeler dans la transaction de l'action ; l'appelant fait commit()."""
-    notification = Notification(demande_id=demande_id, evenement=evenement)
+    notification = Notification(demande_id=demande_id, evenement=evenement, offre_id=offre_id)
     db.add(notification)
     db.info.setdefault(A_ENVOYER, []).append(notification)
 
@@ -79,11 +85,8 @@ def _client(db: Session, demande: Demande) -> list[Utilisateur]:
     return [contact] if contact else []
 
 
-def _nouvelle_demande(db: Session, demande: Demande) -> Message | None:
-    if demande.statut != Statut.NOUVELLE:
-        return None
-    # Les opérateurs, sinon les administrateurs : quelqu'un doit toujours être prévenu.
-    personnel = []
+def _personnel(db: Session) -> list[Utilisateur]:
+    """Les opérateurs, sinon les administrateurs : quelqu'un doit toujours être prévenu."""
     for role in (Role.OPERATEUR, Role.ADMIN):
         personnel = list(
             db.scalars(
@@ -93,7 +96,14 @@ def _nouvelle_demande(db: Session, demande: Demande) -> Message | None:
             )
         )
         if personnel:
-            break
+            return personnel
+    return []
+
+
+def _nouvelle_demande(db: Session, demande: Demande, _: Offre | None) -> Message | None:
+    if demande.statut != Statut.NOUVELLE:
+        return None
+    personnel = _personnel(db)
     urgence = "" if demande.urgence == Urgence.NORMALE else f" ({demande.urgence.value.upper()})"
     return Message(
         personnel,
@@ -109,7 +119,7 @@ def _nouvelle_demande(db: Session, demande: Demande) -> Message | None:
     )
 
 
-def _devis_envoye(db: Session, demande: Demande) -> Message | None:
+def _devis_envoye(db: Session, demande: Demande, _: Offre | None) -> Message | None:
     devis = db.scalar(
         select(Devis).where(Devis.demande_id == demande.id, Devis.statut == StatutDevis.ENVOYE)
     )
@@ -148,7 +158,7 @@ def _mission(db: Session, demande: Demande) -> Intervention | None:
     )
 
 
-def _mission_affectee(db: Session, demande: Demande) -> Message | None:
+def _mission_affectee(db: Session, demande: Demande, _: Offre | None) -> Message | None:
     mission = _mission(db, demande)
     if demande.statut != Statut.AFFECTEE or mission is None:
         return None
@@ -166,7 +176,7 @@ def _mission_affectee(db: Session, demande: Demande) -> Message | None:
     )
 
 
-def _preuves_envoyees(db: Session, demande: Demande) -> Message | None:
+def _preuves_envoyees(db: Session, demande: Demande, _: Offre | None) -> Message | None:
     mission = _mission(db, demande)
     if demande.statut != Statut.PREUVES_ENVOYEES or mission is None or mission.fin_le is None:
         return None
@@ -185,11 +195,53 @@ def _preuves_envoyees(db: Session, demande: Demande) -> Message | None:
     )
 
 
-REDACTION: dict[Evenement, Callable[[Session, Demande], Message | None]] = {
+def _consultation(db: Session, demande: Demande, offre: Offre | None) -> Message | None:
+    # Toujours sans prix répondu, et la consultation toujours ouverte.
+    ouverte = demande.statut in (Statut.EN_QUALIFICATION, Statut.ACCEPTEE)
+    if offre is None or offre.statut != StatutOffre.SOLLICITEE or not ouverte:
+        return None
+    # Ni le client, ni l'adresse, ni la description : tout est dans l'application.
+    return Message(
+        [offre.reparateur.utilisateur],
+        f"BARA'CHAP : votre prix est demandé ({demande.reference})",
+        "Bonjour,\n\n"
+        "BARA'CHAP vous consulte pour un travail.\n\n"
+        f"Référence : {demande.reference}\n"
+        f"Métier : {_nom(demande.categorie)}\n"
+        f"Commune : {_nom(demande.commune)}\n"
+        f"Urgence : {demande.urgence.value}\n\n"
+        "Ouvrez l'application BARA'CHAP pour voir la panne et donner votre prix, ou "
+        "renoncer. Plus vous répondez vite, plus vous avez de chances d'être retenu.",
+    )
+
+
+def _complement_signale(db: Session, demande: Demande, offre: Offre | None) -> Message | None:
+    en_attente = offre is not None and offre.statut == StatutOffre.PROPOSEE
+    if not en_attente or demande.statut != Statut.EN_COURS:
+        return None  # déjà chiffré pour le client, refusé, ou travaux arrêtés
+    # L'opérateur du dossier, sinon tout le personnel.
+    responsable = db.get(Utilisateur, demande.operateur_id) if demande.operateur_id else None
+    destinataires = [responsable] if responsable and responsable.actif else _personnel(db)
+    return Message(
+        destinataires,
+        f"BARA'CHAP : travail en plus à chiffrer ({demande.reference})",
+        "Bonjour,\n\n"
+        f"Sur la demande {demande.reference}, le réparateur {offre.reparateur_nom} a trouvé "
+        "un travail en plus. Les travaux sont en pause.\n\n"
+        f"Constat : {offre.description}\n"
+        f"Main-d'œuvre : {_montant(offre.prix_main_oeuvre)}\n"
+        f"Matériaux : {_montant(offre.prix_materiaux)}\n\n"
+        "Envoyez le devis complémentaire au client, ou refusez le travail en plus.",
+    )
+
+
+REDACTION: dict[Evenement, Callable[[Session, Demande, Offre | None], Message | None]] = {
     Evenement.NOUVELLE_DEMANDE: _nouvelle_demande,
     Evenement.DEVIS_ENVOYE: _devis_envoye,
     Evenement.MISSION_AFFECTEE: _mission_affectee,
     Evenement.PREUVES_ENVOYEES: _preuves_envoyees,
+    Evenement.CONSULTATION: _consultation,
+    Evenement.COMPLEMENT_SIGNALE: _complement_signale,
 }
 
 
@@ -223,7 +275,8 @@ def traiter(
     if notification is None:  # déjà traitée, ou en cours d'envoi ailleurs
         return 0
     demande = db.get_one(Demande, notification.demande_id)
-    message = REDACTION[notification.evenement](db, demande)
+    offre = db.get(Offre, notification.offre_id) if notification.offre_id else None
+    message = REDACTION[notification.evenement](db, demande, offre)
     if message is None:
         _clore(notification, Issue.SANS_OBJET, instant)
         return 0

@@ -321,6 +321,7 @@ def terminer(intervention_id: uuid.UUID, reparateur: ReparateurConnecte, db: DbS
     status_code=status.HTTP_201_CREATED,
     responses={200: {"description": "Complément déjà reçu"}},
     tags=MOI,
+    dependencies=[Depends(notifier_apres_la_reponse)],
 )
 def demander_complement(
     intervention_id: uuid.UUID,

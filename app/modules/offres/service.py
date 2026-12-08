@@ -12,6 +12,8 @@ from app.modules.demandes.etats import verrouiller_demande
 from app.modules.demandes.models import Demande, Statut
 from app.modules.diagnostics import effets as diagnostics
 from app.modules.echanges.models import Canal, Phase, PieceJointe
+from app.modules.notifications import service as notifications
+from app.modules.notifications.models import Evenement
 from app.modules.offres.models import STATUTS_ACTIFS, Offre, StatutOffre, TypeOffre
 from app.modules.offres.schemas import Consultation, PrixPropose
 from app.modules.parametres import service as parametres
@@ -138,7 +140,9 @@ def consulter(
         .execution_options(populate_existing=True)
     )
     creee = offre is None
-    if creee or offre.statut not in STATUTS_ACTIFS:
+    # Le réparateur est prévenu d'une consultation, pas d'une mise à jour de ce qu'il voit.
+    sollicitee = creee or offre.statut not in STATUTS_ACTIFS
+    if sollicitee:
         _verifier_nombre(db, demande_id)
     if creee:
         offre = Offre(demande=demande, reparateur=reparateur, sollicitee_par=auteur.id)
@@ -152,6 +156,9 @@ def consulter(
         offre.repondu_le = None
     offre.description = donnees.description
     offre.pieces = pieces
+    if sollicitee:
+        db.flush()
+        notifications.prevoir(db, demande_id, Evenement.CONSULTATION, offre_id=offre.id)
     db.commit()
     return offre, creee
 

@@ -458,6 +458,10 @@ def demander_complement(
         **champs,
     )
     db.add(offre)
+    db.flush()
+    notifications.prevoir(
+        db, intervention.demande_id, Evenement.COMPLEMENT_SIGNALE, offre_id=offre.id
+    )
     db.commit()
     return offre, True
 
