@@ -101,8 +101,9 @@ def test_le_devis_previent_le_client_sans_le_prix_du_reparateur(
     assert "sous réserve du diagnostic" in texte
     # RG7 : ni la main-d'œuvre (30 000), ni les matériaux (12 000) du réparateur.
     assert "30 000" not in texte and "12 000" not in texte
-    # Le réparateur consulté n'est pas prévenu du devis.
-    assert recus(courriel, terrain.premier) == []
+    # Le réparateur consulté n'a reçu que la consultation : rien sur le devis.
+    (consultation,) = recus(courriel, terrain.premier)
+    assert "60 000" not in consultation
 
 
 def test_l_affectation_previent_le_reparateur_sans_adresse_ni_prix(
@@ -110,7 +111,8 @@ def test_l_affectation_previent_le_reparateur_sans_adresse_ni_prix(
 ) -> None:
     terrain.affectee()
 
-    (texte,) = recus(courriel, terrain.premier)
+    consultation, texte = recus(courriel, terrain.premier)
+    assert "votre prix" in consultation
     assert terrain.demande()["reference"] in texte
     assert "Créneau : du " in texte
     # L'adresse et le contact restent dans l'application ; le prix client n'apparaît jamais.
@@ -140,13 +142,72 @@ def test_un_travail_en_plus_previent_le_client(terrain: DossierTerrain, courriel
     assert "15 000 F" in texte and "en pause" in texte
 
 
+def test_une_consultation_previent_le_reparateur_sans_details(
+    terrain: DossierTerrain, courriel
+) -> None:
+    terrain.prendre_en_charge()
+    offre = terrain.consulter(terrain.premier).json()["id"]
+
+    (texte,) = recus(courriel, terrain.premier)
+    assert terrain.demande()["reference"] in texte
+    assert "Climatisation" in texte and "Cocody" in texte
+    # Ni la description de la panne, ni le client : il les lit dans l'application.
+    assert "12 000 BTU" not in texte and "Jardins" not in texte and "Boutique" not in texte
+    assert recus(courriel, terrain.second) == []
+
+    # Une mise à jour de ce qui lui est montré ne le prévient pas une seconde fois.
+    assert terrain.consulter(terrain.premier, description="Autre détail").status_code == 200
+    assert len(recus(courriel, terrain.premier)) == 1
+    # Il renonce, puis est consulté de nouveau : il est prévenu.
+    url = f"/api/v1/moi/offres/{offre}/decliner"
+    assert terrain.http.post(url, headers=terrain.premier.headers).status_code == 200
+    assert terrain.consulter(terrain.premier).status_code == 200
+    assert len(recus(courriel, terrain.premier)) == 2
+
+
+def test_une_consultation_deja_chiffree_n_envoie_rien(
+    terrain: DossierTerrain, courriel, panne
+) -> None:
+    terrain.prendre_en_charge()
+    with panne:
+        offre = terrain.consulter(terrain.premier).json()["id"]
+    assert terrain.proposer(terrain.premier, offre).status_code == 200
+
+    service.envoyer_les_notifications(terrain.db, lambda: courriel)
+
+    assert recus(courriel, terrain.premier) == []
+    (notification,) = notifications(terrain.db, Evenement.CONSULTATION)
+    assert notification.issue == Issue.SANS_OBJET
+
+
+def test_un_travail_en_plus_signale_previent_l_operateur_du_dossier(
+    terrain: DossierTerrain, courriel, creer_compte
+) -> None:
+    autre = creer_compte(Role.OPERATEUR)
+    mission = terrain.en_cours()
+    avant = len(recus(courriel, terrain.cliente))
+
+    assert terrain.complement(mission).status_code == 201
+
+    texte = recus(courriel, terrain.operateur)[-1]
+    assert "Compresseur à remplacer" in texte and "en pause" in texte
+    assert "5 000 F" in texte and "3 000 F" in texte
+    # Seul l'opérateur qui suit le dossier ; le client attend le devis complémentaire.
+    assert recus(courriel, autre) == []
+    assert len(recus(courriel, terrain.cliente)) == avant
+    # Un renvoi identique (après une coupure) ne prévient pas une seconde fois.
+    assert terrain.complement(mission).status_code == 200
+    assert len(notifications(terrain.db, Evenement.COMPLEMENT_SIGNALE)) == 1
+
+
 def test_une_action_refusee_ne_previent_personne(terrain: DossierTerrain, courriel) -> None:
     terrain.acceptee()
     terrain.donner_photo(terrain.premier)
     # Le lieu manque : l'affectation est refusée.
     assert terrain.affecter().status_code == 409
 
-    assert recus(courriel, terrain.premier) == []
+    # Il a reçu la consultation, pas de mission.
+    assert not [t for t in recus(courriel, terrain.premier) if "mission" in t]
     assert notifications(terrain.db, Evenement.MISSION_AFFECTEE) == []
 
 

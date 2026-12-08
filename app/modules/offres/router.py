@@ -1,12 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.core.database import DbSession
 from app.core.pagination import Pagination
 from app.modules.auth.dependencies import Interne, ReparateurConnecte
 from app.modules.devis import marge
 from app.modules.echanges.schemas import PieceResume
+from app.modules.notifications.dependencies import notifier_apres_la_reponse
 from app.modules.offres import service
 from app.modules.offres.acces import dossier_visible
 from app.modules.offres.models import Offre, TypeOffre
@@ -62,6 +63,7 @@ def _vue_reparateur(offre: Offre) -> OffreReparateur:
     status_code=status.HTTP_201_CREATED,
     responses={200: {"description": "Réparateur déjà consulté : consultation mise à jour"}},
     tags=["offres"],
+    dependencies=[Depends(notifier_apres_la_reponse)],
 )
 def consulter(
     demande_id: uuid.UUID,

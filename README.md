@@ -483,6 +483,8 @@ Chacun est prévenu quand une action l'attend, sans avoir à ouvrir l'applicatio
 | Quand | Qui | Ce que dit l'e-mail |
 |---|---|---|
 | Nouvelle demande | Les opérateurs actifs (à défaut, les administrateurs) | Référence, entreprise, métier, commune, urgence |
+| Réparateur consulté (ou consulté de nouveau) | Ce réparateur | Référence, métier, commune, urgence. Ni le client ni la description |
+| Travail en plus signalé par le réparateur | L'opérateur du dossier (à défaut, le personnel) | Le constat et le prix du réparateur |
 | Devis envoyé (initial ou travail en plus) | Le client | Prix, acompte, échéance |
 | Mission affectée | Le réparateur | Référence, métier, commune, créneau |
 | Travaux terminés | Le client | Date de la validation automatique |
