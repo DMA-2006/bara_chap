@@ -2,7 +2,7 @@ import uuid
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ from app.modules.interventions.schemas import (
     Lieu,
     RetourReparateur,
 )
+from app.modules.notifications.dependencies import notifier_apres_la_reponse
 from app.modules.offres.acces import dossier_visible
 from app.modules.parametres import service as parametres
 from app.modules.reparateurs import service as reparateurs
@@ -180,6 +181,7 @@ def vue_mission(db: Session, intervention: Intervention) -> InterventionReparate
     response_model=InterventionInterne,
     status_code=status.HTTP_201_CREATED,
     tags=PERSONNEL,
+    dependencies=[Depends(notifier_apres_la_reponse)],
 )
 def affecter(demande_id: uuid.UUID, donnees: Affectation, interne: Interne, db: DbSession):
     """Confirme le réparateur : il reçoit l'adresse, le contact et le créneau."""
@@ -306,6 +308,7 @@ def demarrer(intervention_id: uuid.UUID, reparateur: ReparateurConnecte, db: DbS
     "/moi/interventions/{intervention_id}/terminer",
     response_model=InterventionReparateur,
     tags=MOI,
+    dependencies=[Depends(notifier_apres_la_reponse)],
 )
 def terminer(intervention_id: uuid.UUID, reparateur: ReparateurConnecte, db: DbSession):
     """Envoie les preuves au client, après les photos « après »."""

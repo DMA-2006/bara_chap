@@ -74,6 +74,17 @@ class CourrielSmtp:
             serveur.send_message(message)
 
 
+class CourrielIndisponible:
+    """Production sans serveur SMTP : chaque envoi échoue, rien ne finit dans les journaux.
+
+    L'échec se produit à l'envoi et non à la préparation de la requête : une action qui
+    prévient quelqu'un (nouvelle demande, devis…) reste possible, le message partira plus tard.
+    """
+
+    def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
+        raise ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible")
+
+
 def get_envoi_courriel() -> EnvoiCourriel:
     reglages = get_settings()
     if reglages.smtp_hote:
@@ -81,7 +92,7 @@ def get_envoi_courriel() -> EnvoiCourriel:
     # Sans serveur SMTP, en production, les codes ne doivent surtout pas finir dans les
     # journaux : mieux vaut refuser l'envoi.
     if reglages.environment == "prod":
-        raise ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible")
+        return CourrielIndisponible()
     return CourrielConsole()
 
 

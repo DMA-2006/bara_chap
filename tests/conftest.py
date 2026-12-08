@@ -11,6 +11,9 @@ from pathlib import Path
 # envoient des centaines par minute. Les limites elles-mêmes sont dans test_barrieres.py.
 os.environ["LIMITE_REQUETES_PAR_MINUTE"] = "1000000"
 os.environ["LIMITE_CONNEXION_PAR_MINUTE"] = "1000000"
+# Aucun vrai serveur d'e-mail, même si .env en désigne un : une tâche planifiée lancée par un
+# test écrit dans le journal au lieu d'envoyer.
+os.environ["SMTP_HOTE"] = ""
 
 import pytest
 from alembic import command
@@ -101,35 +104,44 @@ def stockage(tmp_path: Path) -> StockageChiffre:
     return StockageChiffre(dossier, get_settings().octets_de_chiffrement)
 
 
-@pytest.fixture
-def client(db_session: Session, stockage: StockageChiffre) -> Iterator[TestClient]:
-    app.dependency_overrides[get_db] = lambda: db_session
-    # Les fichiers des tests vont dans un dossier temporaire.
-    app.dependency_overrides[get_stockage] = lambda: stockage
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
-
 class CourrielMemoire:
     """Remplace l'envoi d'e-mails : les messages restent en mémoire."""
 
     def __init__(self) -> None:
         # (destinataire, texte)
         self.messages: list[tuple[str, str]] = []
+        self.sujets: list[str] = []
 
     def envoyer(self, destinataire: str, sujet: str, texte: str) -> None:
         self.messages.append((destinataire, texte))
+        self.sujets.append(sujet)
 
     def dernier_code(self) -> str:
         return re.search(r"\b\d{6}\b", self.messages[-1][1]).group()
 
 
 @pytest.fixture
-def courriel(client: TestClient) -> CourrielMemoire:
-    boite = CourrielMemoire()
-    app.dependency_overrides[get_envoi_courriel] = lambda: boite
-    return boite
+def boite_aux_lettres() -> CourrielMemoire:
+    return CourrielMemoire()
+
+
+@pytest.fixture
+def client(
+    db_session: Session, stockage: StockageChiffre, boite_aux_lettres: CourrielMemoire
+) -> Iterator[TestClient]:
+    app.dependency_overrides[get_db] = lambda: db_session
+    # Les fichiers des tests vont dans un dossier temporaire.
+    app.dependency_overrides[get_stockage] = lambda: stockage
+    # Jamais de vrai e-mail depuis les tests, même si .env désigne un vrai serveur.
+    app.dependency_overrides[get_envoi_courriel] = lambda: boite_aux_lettres
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def courriel(client: TestClient, boite_aux_lettres: CourrielMemoire) -> CourrielMemoire:
+    return boite_aux_lettres
 
 
 @pytest.fixture

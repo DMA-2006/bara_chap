@@ -112,7 +112,7 @@ def test_tout_le_parcours_avec_le_role_limite(
     assert auth.purger(db_session).traites == 1
     assert d.http.post("/api/v1/auth/deconnexion", headers=d.operateur.headers).status_code == 204
     bilans = taches.executer_tout(limite)
-    assert len(bilans) == 5 and not any(bilan.echecs for bilan in bilans.values())
+    assert len(bilans) == len(taches.TACHES) and not any(bilan.echecs for bilan in bilans.values())
 
 
 def test_annulation_et_litige_avec_le_role_limite(terrain: DossierTerrain) -> None:
