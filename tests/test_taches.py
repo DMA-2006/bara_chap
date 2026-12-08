@@ -23,6 +23,7 @@ from tests.test_concurrence_prix import Scene
 NOMS = [
     "expirer-devis",
     "valider-interventions",
+    "envoyer-notifications",
     "relancer-impayes",
     "purger",
     "effacer-candidatures",

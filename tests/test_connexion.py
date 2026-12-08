@@ -248,6 +248,8 @@ def test_echec_denvoi_ne_bloque_pas_la_tentative_suivante(client, courriel, db_s
 def test_aucun_code_dans_les_journaux_en_production(monkeypatch, client, db_session) -> None:
     monkeypatch.setenv("ENVIRONMENT", "prod")
     monkeypatch.setenv("SMTP_HOTE", "")
+    # Le vrai choix de l'expéditeur, pas la boîte en mémoire des tests.
+    app.dependency_overrides.pop(get_envoi_courriel)
     get_settings.cache_clear()
     try:
         reponse = demander(client)

@@ -15,9 +15,8 @@ from sqlalchemy.orm import Session
 from app.core.horloge import maintenant
 from app.core.lots import Bilan, traiter_un_par_un
 from app.modules.auth.courriel import EnvoiCourriel
-from app.modules.comptes.models import MembreEntreprise, Utilisateur
+from app.modules.comptes import service as comptes
 from app.modules.demandes import etats
-from app.modules.demandes.models import Demande
 from app.modules.factures import effets
 from app.modules.factures.models import Facture, RelanceFacture
 from app.modules.paiements import soldes
@@ -27,18 +26,6 @@ logger = logging.getLogger(__name__)
 
 # Au-delà, une relance jamais confirmée vient d'une exécution interrompue : on la reprend.
 REPRISE = timedelta(minutes=10)
-
-
-def _destinataire(db: Session, demande: Demande) -> Utilisateur | None:
-    """La personne qui a déclaré la panne, sinon un autre compte actif de l'entreprise."""
-    membres = db.scalars(
-        select(Utilisateur)
-        .join(MembreEntreprise, MembreEntreprise.utilisateur_id == Utilisateur.id)
-        .where(MembreEntreprise.entreprise_id == demande.entreprise_id, Utilisateur.actif)
-        .order_by(Utilisateur.cree_le, Utilisateur.id)
-    ).all()
-    auteur = next((membre for membre in membres if membre.id == demande.cree_par), None)
-    return auteur or next(iter(membres), None)
 
 
 def rediger(facture: Facture, reste: int, blocage_le: datetime, instant: datetime) -> str:
@@ -79,7 +66,7 @@ def _relancer(
     if relance and (relance.envoyee_le or relance.cree_le > instant - REPRISE):
         return False
     reste = soldes.solde_client(db, demande).reste
-    destinataire = _destinataire(db, demande)
+    destinataire = comptes.contact_client(db, demande.entreprise_id, demande.cree_par)
     if reste == 0 or destinataire is None:
         if reste:
             logger.warning("Facture %s : aucun compte actif à relancer", facture.numero)

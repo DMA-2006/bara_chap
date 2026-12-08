@@ -63,6 +63,21 @@ def entreprise_de(db: Session, utilisateur_id: uuid.UUID) -> Entreprise:
     return entreprise
 
 
+def contact_client(
+    db: Session, entreprise_id: uuid.UUID, auteur_id: uuid.UUID
+) -> Utilisateur | None:
+    """À qui écrire pour un dossier : la personne qui l'a ouvert, sinon un autre compte actif
+    de l'entreprise."""
+    membres = db.scalars(
+        select(Utilisateur)
+        .join(MembreEntreprise, MembreEntreprise.utilisateur_id == Utilisateur.id)
+        .where(MembreEntreprise.entreprise_id == entreprise_id, Utilisateur.actif)
+        .order_by(Utilisateur.cree_le, Utilisateur.id)
+    ).all()
+    auteur = next((membre for membre in membres if membre.id == auteur_id), None)
+    return auteur or next(iter(membres), None)
+
+
 def trouver_entreprise(db: Session, entreprise_id: uuid.UUID) -> Entreprise:
     entreprise = db.get(Entreprise, entreprise_id)
     if entreprise is None:

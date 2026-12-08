@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.core.database import DbSession
 from app.modules.auth.dependencies import Client, ClientOuInterne, Interne
@@ -17,6 +17,7 @@ from app.modules.devis.schemas import (
     Retrait,
     Simulation,
 )
+from app.modules.notifications.dependencies import notifier_apres_la_reponse
 
 router = APIRouter(prefix="/demandes/{demande_id}", tags=["devis"])
 
@@ -33,7 +34,12 @@ def simuler(
     return service.simuler(db, demande_id, offre_id, prix_client)
 
 
-@router.post("/devis", response_model=DevisInterne, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/devis",
+    response_model=DevisInterne,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(notifier_apres_la_reponse)],
+)
 def envoyer(demande_id: uuid.UUID, donnees: DevisCreation, interne: Interne, db: DbSession):
     return service.envoyer(db, demande_id, donnees, interne)
 

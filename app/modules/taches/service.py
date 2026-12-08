@@ -21,6 +21,7 @@ from app.modules.auth.courriel import get_envoi_courriel
 from app.modules.devis import service as devis
 from app.modules.factures import relances
 from app.modules.interventions import service as interventions
+from app.modules.notifications import service as notifications
 from app.modules.reparateurs import donnees as donnees_reparateurs
 from app.modules.taches.models import ExecutionTache
 from app.modules.taches.schemas import TacheLue
@@ -51,6 +52,11 @@ TACHES = {
             "valider-interventions",
             "Valider les travaux restés sans réponse du client (RG9)",
             interventions.valider_les_interventions_echues,
+        ),
+        Tache(
+            "envoyer-notifications",
+            "Envoyer les notifications par e-mail qui n'ont pas pu partir tout de suite",
+            lambda db: notifications.envoyer_les_notifications(db, get_envoi_courriel),
         ),
         Tache(
             "relancer-impayes",

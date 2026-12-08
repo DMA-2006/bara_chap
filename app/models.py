@@ -14,6 +14,7 @@ from app.modules.echanges import models as echanges
 from app.modules.factures import models as factures
 from app.modules.garantie import models as garantie
 from app.modules.interventions import models as interventions
+from app.modules.notifications import models as notifications
 from app.modules.offres import models as offres
 from app.modules.paiements import models as paiements
 from app.modules.parametres import models as parametres
@@ -31,6 +32,7 @@ __all__ = [
     "factures",
     "garantie",
     "interventions",
+    "notifications",
     "offres",
     "paiements",
     "parametres",

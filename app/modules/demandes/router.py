@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import DbSession
@@ -22,6 +22,7 @@ from app.modules.demandes.schemas import (
     LocalisationLue,
 )
 from app.modules.devis import effets as devis
+from app.modules.notifications.dependencies import notifier_apres_la_reponse
 
 router = APIRouter(prefix="/demandes", tags=["demandes"])
 
@@ -45,6 +46,7 @@ def vues(db: Session, demandes: list[Demande], utilisateur: Utilisateur) -> list
     response_model=DemandeClient,
     status_code=status.HTTP_201_CREATED,
     responses={200: {"description": "Demande déjà reçue avec cette clé"}},
+    dependencies=[Depends(notifier_apres_la_reponse)],
 )
 def creer(donnees: DemandeCreation, client: Client, db: DbSession, response: Response):
     demande, creee = service.creer(db, client, donnees)

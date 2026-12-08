@@ -231,8 +231,9 @@ def test_sans_serveur_aucun_envoi_en_production(monkeypatch) -> None:
         "app.modules.auth.courriel.get_settings", lambda: reglages(environment="prod")
     )
 
+    envoi = get_envoi_courriel()
     with pytest.raises(ErreurMetier) as erreur:
-        get_envoi_courriel()
+        envoi.envoyer("awa@exemple.ci", "Sujet", "Votre code est 123456")
 
     assert (erreur.value.statut, erreur.value.code) == (503, "courriel_indisponible")
 

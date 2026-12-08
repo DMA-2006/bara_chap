@@ -442,13 +442,14 @@ Un retour non honoré peut donner lieu à une retenue.
 
 ## Tâches automatiques
 
-`uv run python -m app.cli planifier` exécute les cinq tâches toutes les 5 minutes
+`uv run python -m app.cli planifier` exécute les six tâches toutes les 5 minutes
 (`--minutes` pour changer), jusqu'à Ctrl+C.
 
 | Tâche | Effet |
 |---|---|
 | `expirer-devis` | Clôt les devis restés sans réponse (RG4) |
 | `valider-interventions` | Valide les travaux restés sans réponse du client (RG9) |
+| `envoyer-notifications` | Renvoie les notifications par e-mail qui n'ont pas pu partir tout de suite |
 | `relancer-impayes` | Envoie les relances de paiement par e-mail (RG11) |
 | `purger` | Efface les codes de connexion de plus de 2 jours et les connexions finies depuis 7 jours |
 | `effacer-candidatures` | Efface les documents des inscriptions refusées ou abandonnées |
@@ -474,6 +475,26 @@ Un retour non honoré peut donner lieu à une retenue.
 En développement, sans serveur SMTP, l'e-mail s'affiche dans le terminal du planificateur. Pour en voir un sans
 attendre : mettre `relance_1_jours` à 0, et élargir `heure_ouverture`, `heure_fermeture` et
 `jours_ouvres_par_semaine` si besoin.
+
+### Notifications par e-mail
+
+Chacun est prévenu quand une action l'attend, sans avoir à ouvrir l'application :
+
+| Quand | Qui | Ce que dit l'e-mail |
+|---|---|---|
+| Nouvelle demande | Les opérateurs actifs (à défaut, les administrateurs) | Référence, entreprise, métier, commune, urgence |
+| Devis envoyé (initial ou travail en plus) | Le client | Prix, acompte, échéance |
+| Mission affectée | Le réparateur | Référence, métier, commune, créneau |
+| Travaux terminés | Le client | Date de la validation automatique |
+
+- L'e-mail part juste après la réponse de l'API. En cas d'échec, la tâche
+  `envoyer-notifications` réessaie, puis abandonne après 5 échecs.
+- Le message est rédigé au moment de l'envoi. Si le dossier a déjà avancé (devis accepté,
+  demande prise en charge…), rien ne part.
+- Aucun lien, et le cloisonnement des prix (RG7) s'applique : le client ne lit jamais le prix
+  du réparateur. Le réparateur ne lit ni le prix client ni l'adresse, qu'il trouve dans
+  l'application.
+- Les comptes désactivés et les adresses factices `…@barachap.invalid` ne reçoivent rien.
 
 ## Indicateurs
 

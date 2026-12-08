@@ -77,6 +77,10 @@ heure. Prévoir de le dire dans l'application (« regardez aussi vos indésirabl
 Si le serveur SMTP est en panne, la demande de code répond `503 courriel_indisponible` et rien
 n'est enregistré : l'utilisateur peut réessayer tout de suite.
 
+Les notifications (nouvelle demande, devis, mission, travaux à valider) ne bloquent jamais
+l'action : si l'envoi échoue, la tâche `envoyer-notifications` réessaie à chaque passe, et
+abandonne après 5 échecs. Leur suivi est dans la table `notification` (`issue`, `echecs`).
+
 Les comptes déjà créés avec un numéro de téléphone (base de développement) reçoivent par la
 migration une adresse factice `a-renseigner-…@barachap.invalid`. Ils ne peuvent plus se
 connecter : les recréer avec une vraie adresse.

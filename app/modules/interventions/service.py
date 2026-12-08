@@ -34,6 +34,8 @@ from app.modules.interventions.schemas import (
     Creneau,
     ReponseComplement,
 )
+from app.modules.notifications import service as notifications
+from app.modules.notifications.models import Evenement
 from app.modules.offres import service as offres
 from app.modules.offres.models import Offre, StatutOffre, TypeOffre
 from app.modules.paiements import soldes
@@ -136,6 +138,7 @@ def affecter(
     )
     db.add(intervention)
     etats.changer_statut(db, demande_id, Statut.AFFECTEE, etats.acteur_de(auteur.role), auteur.id)
+    notifications.prevoir(db, demande_id, Evenement.MISSION_AFFECTEE)
     db.commit()
     return intervention
 
@@ -421,6 +424,7 @@ def terminer(db: Session, reparateur: Utilisateur, intervention_id: uuid.UUID) -
     etats.changer_statut(
         db, intervention.demande_id, Statut.PREUVES_ENVOYEES, Acteur.REPARATEUR, reparateur.id
     )
+    notifications.prevoir(db, intervention.demande_id, Evenement.PREUVES_ENVOYEES)
     db.commit()
     return intervention
 

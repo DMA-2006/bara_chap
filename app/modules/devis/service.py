@@ -27,6 +27,8 @@ from app.modules.devis.models import Devis, StatutDevis, TypeDevis
 from app.modules.devis.schemas import DevisCreation, Simulation
 from app.modules.diagnostics import effets as diagnostics
 from app.modules.diagnostics.models import EN_ATTENTE as DIAGNOSTIC_EN_ATTENTE
+from app.modules.notifications import service as notifications
+from app.modules.notifications.models import Evenement
 from app.modules.offres import service as offres
 from app.modules.offres.models import Offre, StatutOffre, TypeOffre
 from app.modules.paiements import soldes
@@ -133,6 +135,7 @@ def envoyer(
     db.add(devis)
     if not complement:
         etats.changer_statut(db, demande_id, Statut.DEVIS_ENVOYE, acteur, auteur.id)
+    notifications.prevoir(db, demande_id, Evenement.DEVIS_ENVOYE)
     db.commit()
     return devis
 

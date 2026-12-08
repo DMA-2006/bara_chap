@@ -24,6 +24,8 @@ from app.modules.diagnostics.models import EN_ATTENTE as DIAGNOSTIC_EN_ATTENTE
 from app.modules.diagnostics.models import StatutDiagnostic
 from app.modules.factures import effets as factures
 from app.modules.interventions import effets as interventions
+from app.modules.notifications import service as notifications
+from app.modules.notifications.models import Evenement
 from app.modules.paiements import soldes
 from app.modules.parametres import service as parametres
 from app.modules.referentiel import dans_le_pays
@@ -90,6 +92,7 @@ def creer(db: Session, client: Utilisateur, donnees: DemandeCreation) -> tuple[D
     db.add(demande)
     db.flush()
     etats.enregistrer_creation(db, demande, client.id)
+    notifications.prevoir(db, demande.id, Evenement.NOUVELLE_DEMANDE)
     db.commit()
     return demande, True
 
