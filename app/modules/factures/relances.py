@@ -135,4 +135,8 @@ def lister(
     )
     if demande_id:
         requete = requete.where(Facture.demande_id == demande_id)
-    return list(db.execute(requete.limit(limite).offset(decalage)).tuples())
+    # Une Row se déballe comme un tuple ; Result.tuples() est déprécié depuis SQLAlchemy 2.1.
+    return [
+        (relance, facture)
+        for relance, facture in db.execute(requete.limit(limite).offset(decalage))
+    ]
