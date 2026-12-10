@@ -1,0 +1,12 @@
+{
+  "name": "barachap-outil-openapi",
+  "private": true,
+  "description": "Génère src/api/schema.d.ts depuis openapi/openapi.json. Paquet séparé : openapi-typescript exige TypeScript 5, le projet utilise TypeScript 7.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "generer": "openapi-typescript ../../openapi/openapi.json -o ../../src/api/schema.d.ts"
+  }
+}
