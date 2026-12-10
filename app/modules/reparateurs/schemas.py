@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.core.horloge import maintenant
-from app.core.types import Courriel, Telephone, texte
+from app.core.types import Courriel, MotDePasse, Telephone, texte
 from app.modules.referentiel import Commune, Metier
 from app.modules.reparateurs.models import ObjetConsulte, StatutReparateur, TypePreuve
 
@@ -58,6 +58,7 @@ class InscriptionReparateur(BaseModel):
     jeton_inscription: texte(100)
     nom: texte(120)
     telephone: Telephone
+    mot_de_passe: MotDePasse
     metiers: Metiers
     communes: Communes
     numero_paiement: Telephone

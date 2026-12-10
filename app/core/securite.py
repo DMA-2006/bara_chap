@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -40,6 +41,42 @@ def reseau_de(adresse: str) -> str:
 def empreinte_adresse(adresse: str) -> str:
     """Pour limiter les abus sans garder les adresses IP en base."""
     return _empreinte_secrete(f"adresse:{reseau_de(adresse)}")
+
+
+# scrypt (bibliothèque standard) : lent et gourmand en mémoire, donc coûteux à deviner hors ligne.
+_SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+_SCRYPT_MEMOIRE = 64 * 1024 * 1024
+
+
+def _scrypt(mot_de_passe: str, sel: bytes, n: int, r: int, p: int) -> bytes:
+    return hashlib.scrypt(
+        mot_de_passe.encode(), salt=sel, n=n, r=r, p=p, maxmem=_SCRYPT_MEMOIRE, dklen=32
+    )
+
+
+def hacher_mot_de_passe(mot_de_passe: str) -> str:
+    """Format : scrypt$n$r$p$sel$empreinte. Les paramètres sont gardés pour pouvoir évoluer."""
+    sel = secrets.token_bytes(16)
+    empreinte = _scrypt(mot_de_passe, sel, **_SCRYPT)
+    encoder = base64.b64encode
+    return "$".join(
+        [
+            "scrypt",
+            *(str(_SCRYPT[cle]) for cle in "nrp"),
+            encoder(sel).decode(),
+            encoder(empreinte).decode(),
+        ]
+    )
+
+
+def verifier_mot_de_passe(mot_de_passe: str, stocke: str | None) -> bool:
+    """Sans mot de passe enregistré, le calcul a lieu quand même : même durée de réponse."""
+    if not stocke:
+        _scrypt(mot_de_passe, b"sans-compte-0000", **_SCRYPT)
+        return False
+    _, n, r, p, sel, empreinte = stocke.split("$")
+    calcule = _scrypt(mot_de_passe, base64.b64decode(sel), int(n), int(r), int(p))
+    return hmac.compare_digest(calcule, base64.b64decode(empreinte))
 
 
 def nouveau_jeton() -> str:

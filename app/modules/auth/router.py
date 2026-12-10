@@ -8,9 +8,11 @@ from app.modules.auth.dependencies import SessionCourante
 from app.modules.auth.schemas import (
     Connexion,
     DemandeCode,
+    Identifiants,
     Inscription,
     InscriptionRequise,
     Message,
+    Reinitialisation,
     VerificationCode,
 )
 from app.modules.reparateurs.schemas import InscriptionReparateur
@@ -26,6 +28,20 @@ def demander_code(donnees: DemandeCode, requete: Request, db: DbSession, courrie
     adresse = requete.client.host if requete.client else None
     service.demander_code(db, courriel, donnees.email, adresse)
     return Message(detail="Code envoyé par e-mail")
+
+
+@router.post("/connexion", response_model=Connexion)
+def connecter(donnees: Identifiants, db: DbSession):
+    """Connexion par adresse e-mail et mot de passe."""
+    utilisateur, jeton = service.connecter(db, donnees.email, donnees.mot_de_passe)
+    return Connexion(jeton=jeton, utilisateur=utilisateur)
+
+
+@router.post("/mot-de-passe", response_model=Connexion)
+def reinitialiser_mot_de_passe(donnees: Reinitialisation, db: DbSession):
+    """Mot de passe oublié : code reçu par e-mail (POST /auth/code), puis nouveau mot de passe."""
+    utilisateur, jeton = service.reinitialiser_mot_de_passe(db, donnees)
+    return Connexion(jeton=jeton, utilisateur=utilisateur)
 
 
 @router.post("/verifier", response_model=Connexion | InscriptionRequise)

@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     # Large : en réseau mobile, beaucoup d'abonnés partagent la même adresse.
     otp_max_par_ip_par_heure: int = 30
     inscription_duree_minutes: int = 15
+    connexion_max_echecs: int = 5
+    connexion_blocage_minutes: int = 15
     session_duree_jours: int = 30
 
     # Photos, notes vocales et pièces d'identité. À sauvegarder avec la base.

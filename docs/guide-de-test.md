@@ -22,15 +22,19 @@ e-mail : il s'affiche dans le terminal du serveur. Avec la boîte Mailpit de `do
 
 Dans chaque onglet :
 
-1. `POST /api/v1/auth/code` avec `{"email": "L_ADRESSE"}`.
-2. Lis le code à 6 chiffres sur <http://127.0.0.1:8026>, dans le terminal du serveur, ou dans ta boîte si un vrai SMTP est réglé.
-3. `POST /api/v1/auth/verifier` avec `{"email": "L_ADRESSE", "code": "123456"}`.
-4. Copie la valeur de `jeton`, clique **Authorize** en haut, colle, valide.
+1. `POST /api/v1/auth/connexion` avec `{"email": "L_ADRESSE", "mot_de_passe": "LE_MOT_DE_PASSE"}`.
+2. Copie la valeur de `jeton`, clique **Authorize** en haut, colle, valide.
 
-Un compte qui n'existe pas encore (le client Awa, par exemple) reçoit un `jeton_inscription`
-au lieu d'un `jeton` : envoie-le à `POST /api/v1/auth/inscription` avec
+Un compte sans mot de passe (créé par un administrateur, par exemple) en choisit un avec
+« mot de passe oublié » : `POST /api/v1/auth/code` avec `{"email": "L_ADRESSE"}`, lis le code
+à 6 chiffres sur <http://127.0.0.1:8026> (ou dans le terminal du serveur), puis
+`POST /api/v1/auth/mot-de-passe` avec `{"email", "code", "mot_de_passe"}`.
+
+Un compte qui n'existe pas encore (le client Awa, par exemple) vérifie d'abord son adresse :
+`POST /api/v1/auth/code`, puis `POST /api/v1/auth/verifier` avec `{"email", "code"}`. La
+réponse contient un `jeton_inscription` : envoie-le à `POST /api/v1/auth/inscription` avec
 `{"jeton_inscription": "COLLE_ICI", "nom": "Awa Koné", "telephone": "0700000003",
-"entreprise": {…}}`. Yao, lui, est créé par l'administrateur
+"mot_de_passe": "Lagune2026", "entreprise": {…}}`. Yao, lui, est créé par l'administrateur
 (`POST /api/v1/admin/reparateurs`), qui indique `email` et `telephone`.
 
 Si tu recharges un onglet (F5), il faut recoller le jeton : garde les trois dans un bloc-notes.

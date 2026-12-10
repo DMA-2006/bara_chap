@@ -14,6 +14,7 @@ from app.modules.comptes.models import Role, Utilisateur
 
 EMAIL = "awa.kone@exemple.ci"
 TELEPHONE = "+2250700112233"
+MOT_DE_PASSE = "Lagune2026"
 ENTREPRISE = {
     "nom": "Restaurant du Lac",
     "commune": "marcory",
@@ -35,6 +36,7 @@ def inscription(jeton: str, **ajout) -> dict:
         "jeton_inscription": jeton,
         "nom": "Awa Koné",
         "telephone": "07 00 11 22 33",
+        "mot_de_passe": MOT_DE_PASSE,
         "entreprise": ENTREPRISE,
         **ajout,
     }

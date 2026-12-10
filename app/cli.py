@@ -1,7 +1,8 @@
 """Commandes d'administration lancées sur le serveur.
 
 uv run python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000
-    --nom "Prénom Nom"        (à écrire sur une seule ligne)
+    --nom "Prénom Nom"        (à écrire sur une seule ligne ; le mot de passe est demandé)
+uv run python -m app.cli definir-mot-de-passe --email prenom@exemple.ci
 uv run python -m app.cli planifier              # exécute les tâches toutes les 5 minutes
 uv run python -m app.cli taches                 # une seule passe, pour cron
 uv run python -m app.cli expirer-devis          # une seule tâche
@@ -18,8 +19,8 @@ import time
 from collections.abc import Callable
 
 import psycopg
-from pydantic import ValidationError
-from sqlalchemy import create_engine
+from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import create_engine, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -28,22 +29,53 @@ from app.core import role_application
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import ErreurMetier
+from app.core.securite import hacher_mot_de_passe
 from app.core.stockage import get_stockage
+from app.core.types import MotDePasse
 from app.modules.comptes import service
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import PersonnelCreation
 from app.modules.taches import service as taches
 
 VARIABLE_MOT_DE_PASSE = "MOT_DE_PASSE_ROLE"
+# Pour les scripts d'installation ; sinon le mot de passe est demandé au clavier.
+VARIABLE_MOT_DE_PASSE_COMPTE = "MOT_DE_PASSE_COMPTE"
+_REGLE_MOT_DE_PASSE = TypeAdapter(MotDePasse)
 
 
-def creer_admin(db: Session, email: str, telephone: str, nom: str) -> Utilisateur:
+def creer_admin(
+    db: Session, email: str, telephone: str, nom: str, mot_de_passe: str | None = None
+) -> Utilisateur:
     donnees = PersonnelCreation(email=email, telephone=telephone, nom=nom, role=Role.ADMIN)
     utilisateur = service.ajouter_utilisateur(
         db, donnees.email, donnees.telephone, donnees.nom, donnees.role
     )
+    if mot_de_passe is not None:
+        utilisateur.mot_de_passe = hacher_mot_de_passe(
+            _REGLE_MOT_DE_PASSE.validate_python(mot_de_passe)
+        )
     db.commit()
     return utilisateur
+
+
+def definir_mot_de_passe(db: Session, email: str, mot_de_passe: str) -> Utilisateur:
+    """Pour un compte créé sans mot de passe, ou bloqué. Débloque le compte."""
+    valide = _REGLE_MOT_DE_PASSE.validate_python(mot_de_passe)
+    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email.strip().lower()))
+    if utilisateur is None:
+        raise ErreurMetier(404, "compte_introuvable", f"Aucun compte avec l'adresse {email}")
+    utilisateur.mot_de_passe = hacher_mot_de_passe(valide)
+    utilisateur.echecs_connexion = 0
+    utilisateur.bloque_jusqu_au = None
+    db.commit()
+    return utilisateur
+
+
+def _lire_mot_de_passe_du_compte() -> str:
+    # Jamais en argument : il resterait dans l'historique du terminal.
+    return os.environ.get(VARIABLE_MOT_DE_PASSE_COMPTE) or getpass.getpass(
+        "Mot de passe du compte (8 caractères au moins, une lettre et un chiffre) : "
+    )
 
 
 def planifier(minutes: float, attendre: Callable[[float], object] = time.sleep) -> None:
@@ -85,6 +117,8 @@ def _lire_les_options(arguments: list[str] | None) -> argparse.Namespace:
     admin.add_argument("--email", required=True)
     admin.add_argument("--telephone", required=True)
     admin.add_argument("--nom", required=True)
+    mdp = commandes.add_parser("definir-mot-de-passe", help="définir le mot de passe d'un compte")
+    mdp.add_argument("--email", required=True)
     boucle = commandes.add_parser("planifier", help="exécuter les tâches en continu")
     boucle.add_argument("--minutes", type=float, default=5, help="intervalle entre deux passes")
     commandes.add_parser("taches", help="exécuter une fois toutes les tâches")
@@ -119,9 +153,17 @@ def main(arguments: list[str] | None = None) -> int:
             print(f"{get_stockage().chiffrer_les_fichiers_en_clair()} fichier(s) chiffré(s)")
         elif options.commande == "preparer-role":
             _preparer_role(options.nom)
-        else:
+        elif options.commande == "definir-mot-de-passe":
+            mot_de_passe = _lire_mot_de_passe_du_compte()
             with Session(get_engine(), expire_on_commit=False) as db:
-                utilisateur = creer_admin(db, options.email, options.telephone, options.nom)
+                utilisateur = definir_mot_de_passe(db, options.email, mot_de_passe)
+                print(f"Mot de passe enregistré pour {utilisateur.email}")
+        else:
+            mot_de_passe = _lire_mot_de_passe_du_compte()
+            with Session(get_engine(), expire_on_commit=False) as db:
+                utilisateur = creer_admin(
+                    db, options.email, options.telephone, options.nom, mot_de_passe
+                )
                 print(f"Administrateur créé : {utilisateur.nom} ({utilisateur.email})")
     except KeyboardInterrupt:
         print("Arrêt.")

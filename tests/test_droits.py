@@ -14,6 +14,8 @@ ROUTES_PUBLIQUES = {
     "/api/v1/auth/verifier",
     "/api/v1/auth/inscription",
     "/api/v1/auth/inscription-reparateur",
+    "/api/v1/auth/connexion",
+    "/api/v1/auth/mot-de-passe",
 }
 
 ID = uuid.uuid4()

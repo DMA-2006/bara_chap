@@ -14,6 +14,7 @@ comment le vérifier. La dernière partie liste ce qui n'est **pas** couvert.
 | Journal des refus | Attaque ou accès sans droit passant inaperçu | `app/core/journal.py` | | `tests/test_barrieres.py` |
 | Taille des requêtes | Envoi énorme qui remplit la mémoire | `app/core/limites.py` | `TAILLE_MAX_REQUETE` | `tests/test_fichiers.py` |
 | Connexion | Codes devinés, boîtes e-mail inondées de codes | `app/modules/auth/service.py` | `OTP_*` | `tests/test_securite.py` |
+| Mots de passe | Essais en série, empreintes volées, comptes devinés | `app/core/securite.py`, `app/modules/auth/service.py` | `CONNEXION_*` | `tests/test_mot_de_passe.py` |
 | Droits par rôle | Un compte qui sort de son rôle | `app/modules/auth/dependencies.py` | | `tests/test_droits.py` |
 | Séparation des prix | Le client voit le prix du réparateur, et inversement (RG7) | schémas par rôle | | `tests/test_fuites_prix.py` |
 | Fichiers | Faux fichiers, métadonnées, GPS caché des photos | `app/core/fichiers.py` | | `tests/test_fichiers.py` |

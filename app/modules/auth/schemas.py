@@ -2,7 +2,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.core.types import Courriel, Telephone, texte
+from app.core.types import Courriel, MotDePasse, Telephone, texte
 from app.modules.comptes.schemas import EntrepriseCreation, UtilisateurLu
 
 CodeDeConnexion = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
@@ -19,6 +19,20 @@ class Message(BaseModel):
 class VerificationCode(BaseModel):
     email: Courriel
     code: CodeDeConnexion
+
+
+class Identifiants(BaseModel):
+    email: Courriel
+    # Pas de règle de forme ici : un ancien mot de passe doit pouvoir encore servir.
+    mot_de_passe: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class Reinitialisation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Courriel
+    code: CodeDeConnexion
+    mot_de_passe: MotDePasse
 
 
 class Connexion(BaseModel):
@@ -38,4 +52,5 @@ class Inscription(BaseModel):
     jeton_inscription: texte(100)
     nom: texte(120)
     telephone: Telephone
+    mot_de_passe: MotDePasse
     entreprise: EntrepriseCreation

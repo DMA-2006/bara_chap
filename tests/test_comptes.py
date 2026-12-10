@@ -1,8 +1,9 @@
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.cli import creer_admin
+from app.cli import creer_admin, definir_mot_de_passe
 from app.core.errors import ErreurMetier
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.reparateurs.models import Reparateur, StatutReparateur
@@ -201,3 +202,24 @@ def test_commande_de_creation_du_premier_admin(db_session) -> None:
     )
     with pytest.raises(ErreurMetier):
         creer_admin(db_session, "premier@exemple.ci", "0709090909", "Doublon")
+
+
+def test_admin_cree_avec_mot_de_passe_peut_se_connecter(client, db_session) -> None:
+    creer_admin(db_session, "chef@exemple.ci", "0709090908", "Chef", "Plateau2026")
+    corps = {"email": "chef@exemple.ci", "mot_de_passe": "Plateau2026"}
+    assert client.post("/api/v1/auth/connexion", json=corps).status_code == 200
+
+
+def test_mot_de_passe_trop_faible_refuse_en_ligne_de_commande(db_session) -> None:
+    with pytest.raises(ValidationError):
+        creer_admin(db_session, "chef@exemple.ci", "0709090908", "Chef", "court")
+
+
+def test_definir_mot_de_passe_debloque_le_compte(client, db_session, creer_compte) -> None:
+    compte = creer_compte(Role.CLIENT)
+    email = compte.utilisateur.email
+    definir_mot_de_passe(db_session, email.upper(), "Lagune2026")
+    corps = {"email": email, "mot_de_passe": "Lagune2026"}
+    assert client.post("/api/v1/auth/connexion", json=corps).status_code == 200
+    with pytest.raises(ErreurMetier):
+        definir_mot_de_passe(db_session, "personne@exemple.ci", "Lagune2026")

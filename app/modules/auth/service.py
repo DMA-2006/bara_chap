@@ -3,7 +3,7 @@ import logging
 import math
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -15,12 +15,14 @@ from app.core.securite import (
     empreinte_adresse,
     empreinte_code,
     empreinte_jeton,
+    hacher_mot_de_passe,
     nouveau_code,
     nouveau_jeton,
+    verifier_mot_de_passe,
 )
 from app.modules.auth.courriel import EnvoiCourriel
 from app.modules.auth.models import CodeOtp, SessionUtilisateur
-from app.modules.auth.schemas import Inscription
+from app.modules.auth.schemas import Inscription, Reinitialisation
 from app.modules.auth.sessions import ouvrir_session
 from app.modules.comptes import service as comptes
 from app.modules.comptes.models import Role, Utilisateur
@@ -108,14 +110,14 @@ def demander_code(
     try:
         courriel.envoyer(
             email,
-            "BARA'CHAP : votre code de connexion",
+            "BARA'CHAP : votre code de vérification",
             "Bonjour,\n\n"
-            "Voici votre code de connexion BARA'CHAP :\n\n"
+            "Voici votre code de vérification BARA'CHAP :\n\n"
             f"{code}\n\n"
             f"Il est valable {reglages.otp_duree_minutes} minutes. Ne le communiquez à "
             "personne : BARA'CHAP ne vous le demandera jamais.\n\n"
             "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : "
-            "personne ne peut se connecter sans ce code.",
+            "personne ne peut utiliser votre adresse sans ce code.",
         )
     except Exception as erreur:
         logger.exception("Échec de l'envoi d'un e-mail")
@@ -125,8 +127,8 @@ def demander_code(
         raise ErreurMetier(503, "courriel_indisponible", "Envoi d'e-mails indisponible") from erreur
 
 
-def verifier_code(db: Session, email: str, code: str) -> tuple[Utilisateur | None, str]:
-    """Renvoie (utilisateur, jeton de session) ou (None, jeton d'inscription)."""
+def _consommer_code(db: Session, email: str, code: str) -> CodeOtp:
+    """Le dernier code envoyé à cette adresse, s'il est bon : il ne resservira pas."""
     reglages = get_settings()
     # FOR UPDATE : des essais simultanés sont comptés un par un.
     ligne = db.scalar(
@@ -148,6 +150,14 @@ def verifier_code(db: Session, email: str, code: str) -> tuple[Utilisateur | Non
         raise _code_invalide()
 
     ligne.utilise_le = instant
+    return ligne
+
+
+def verifier_code(db: Session, email: str, code: str) -> tuple[Utilisateur | None, str]:
+    """Renvoie (utilisateur, jeton de session) ou (None, jeton d'inscription)."""
+    reglages = get_settings()
+    ligne = _consommer_code(db, email, code)
+    instant = maintenant()
     utilisateur = comptes.trouver_par_email(db, email)
     if utilisateur is None:
         jeton = nouveau_jeton()
@@ -161,6 +171,81 @@ def verifier_code(db: Session, email: str, code: str) -> tuple[Utilisateur | Non
     if not utilisateur.actif:
         db.commit()
         raise ErreurMetier(403, "compte_desactive", "Ce compte est désactivé")
+    jeton = ouvrir_session(db, utilisateur.id)
+    db.commit()
+    return utilisateur, jeton
+
+
+def _identifiants_invalides() -> ErreurMetier:
+    # Même réponse que le compte existe ou non : l'adresse d'un client ne se devine pas ici.
+    return ErreurMetier(401, "identifiants_invalides", "Adresse e-mail ou mot de passe incorrect")
+
+
+def _compte_bloque(jusqu_au: datetime) -> ErreurMetier:
+    attente = max(1, math.ceil((jusqu_au - maintenant()).total_seconds()))
+    minutes = math.ceil(attente / 60)
+    return ErreurMetier(
+        429,
+        "compte_bloque",
+        f"Trop d'essais : réessayez dans {minutes} min, ou choisissez un nouveau mot de passe",
+        {"Retry-After": str(attente)},
+    )
+
+
+def connecter(db: Session, email: str, mot_de_passe: str) -> tuple[Utilisateur, str]:
+    """Connexion par mot de passe. Après plusieurs échecs, le compte est bloqué un moment."""
+    reglages = get_settings()
+    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email).with_for_update())
+    instant = maintenant()
+    if (
+        utilisateur is not None
+        and utilisateur.bloque_jusqu_au
+        and utilisateur.bloque_jusqu_au > instant
+    ):
+        raise _compte_bloque(utilisateur.bloque_jusqu_au)
+
+    valide = verifier_mot_de_passe(mot_de_passe, utilisateur.mot_de_passe if utilisateur else None)
+    if utilisateur is None or not valide:
+        if utilisateur is not None:
+            utilisateur.echecs_connexion += 1
+            if utilisateur.echecs_connexion >= reglages.connexion_max_echecs:
+                utilisateur.echecs_connexion = 0
+                utilisateur.bloque_jusqu_au = instant + timedelta(
+                    minutes=reglages.connexion_blocage_minutes
+                )
+            db.commit()  # l'échec doit être compté
+        raise _identifiants_invalides()
+
+    if not utilisateur.actif:
+        raise ErreurMetier(403, "compte_desactive", "Ce compte est désactivé")
+    utilisateur.echecs_connexion = 0
+    utilisateur.bloque_jusqu_au = None
+    jeton = ouvrir_session(db, utilisateur.id)
+    db.commit()
+    return utilisateur, jeton
+
+
+def reinitialiser_mot_de_passe(db: Session, donnees: Reinitialisation) -> tuple[Utilisateur, str]:
+    """Nouveau mot de passe, avec un code reçu par e-mail. Les autres sessions sont fermées."""
+    _consommer_code(db, donnees.email, donnees.code)
+    utilisateur = comptes.trouver_par_email(db, donnees.email)
+    if utilisateur is None:
+        db.commit()  # le code est consommé
+        raise ErreurMetier(404, "compte_introuvable", "Aucun compte avec cette adresse e-mail")
+    if not utilisateur.actif:
+        db.commit()
+        raise ErreurMetier(403, "compte_desactive", "Ce compte est désactivé")
+    utilisateur.mot_de_passe = hacher_mot_de_passe(donnees.mot_de_passe)
+    utilisateur.echecs_connexion = 0
+    utilisateur.bloque_jusqu_au = None
+    db.execute(
+        update(SessionUtilisateur)
+        .where(
+            SessionUtilisateur.utilisateur_id == utilisateur.id,
+            SessionUtilisateur.revoquee_le.is_(None),
+        )
+        .values(revoquee_le=maintenant())
+    )
     jeton = ouvrir_session(db, utilisateur.id)
     db.commit()
     return utilisateur, jeton
@@ -206,12 +291,13 @@ def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Ut
     utilisateur = comptes.ajouter_utilisateur(
         db, ligne.email, donnees.telephone, donnees.nom, Role.REPARATEUR
     )
+    utilisateur.mot_de_passe = hacher_mot_de_passe(donnees.mot_de_passe)
     db.add(
         Reparateur(
             utilisateur=utilisateur,
             inscrit_le=maintenant(),
             derniere_action_le=maintenant(),
-            **donnees.model_dump(exclude={"jeton_inscription", "nom", "telephone"}),
+            **donnees.model_dump(exclude={"jeton_inscription", "nom", "telephone", "mot_de_passe"}),
         )
     )
     ligne.empreinte_inscription = None
@@ -226,6 +312,7 @@ def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str
     utilisateur = comptes.ajouter_utilisateur(
         db, ligne.email, donnees.telephone, donnees.nom, Role.CLIENT
     )
+    utilisateur.mot_de_passe = hacher_mot_de_passe(donnees.mot_de_passe)
     comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)
     ligne.empreinte_inscription = None
     jeton = ouvrir_session(db, utilisateur.id)

@@ -66,3 +66,15 @@ def colonne_enum(enumeration: type[StrEnum], nom: str) -> Enum:
         length=30,
         values_callable=lambda membres: [membre.value for membre in membres],
     )
+
+
+def _mot_de_passe_solide(valeur: str) -> str:
+    if not any(c.isalpha() for c in valeur) or not any(c.isdigit() for c in valeur):
+        raise ValueError("Le mot de passe doit contenir au moins une lettre et un chiffre")
+    return valeur
+
+
+# Ni espaces retirés ni mise en forme : le mot de passe est pris tel que saisi.
+MotDePasse = Annotated[
+    str, StringConstraints(min_length=8, max_length=128), AfterValidator(_mot_de_passe_solide)
+]

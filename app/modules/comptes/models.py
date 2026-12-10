@@ -21,7 +21,7 @@ class Utilisateur(Base):
     __tablename__ = "utilisateur"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    # L'adresse e-mail identifie le compte : le code de connexion y est envoyé.
+    # L'adresse e-mail identifie le compte : les codes de vérification y sont envoyés.
     email: Mapped[str] = mapped_column(String(254), unique=True)
     # Contact (appels, rappels). Déclaré par la personne, pas vérifié : plusieurs comptes
     # peuvent le partager.
@@ -30,6 +30,12 @@ class Utilisateur(Base):
     role: Mapped[Role] = mapped_column(colonne_enum(Role, "role"))
     actif: Mapped[bool] = mapped_column(default=True, server_default=true())
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    # Empreinte scrypt (jamais le mot de passe). Vide pour un compte qui n'en a pas encore
+    # choisi : il en définit un avec « mot de passe oublié ».
+    mot_de_passe: Mapped[str | None] = mapped_column(String(200))
+    # Mots de passe erronés à la suite ; au-delà du seuil, le compte est bloqué un moment.
+    echecs_connexion: Mapped[int] = mapped_column(default=0, server_default="0")
+    bloque_jusqu_au: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Entreprise(Base):

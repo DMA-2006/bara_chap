@@ -38,25 +38,40 @@ Le premier administrateur se crée en ligne de commande :
 uv run python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000 --nom "Prénom Nom"
 ```
 
+Le mot de passe est demandé au clavier (ou lu dans `MOT_DE_PASSE_COMPTE`). Pour un compte
+existant sans mot de passe, ou bloqué : `uv run python -m app.cli definir-mot-de-passe --email …`.
+
 ## Connexion
 
-Tout le monde se connecte avec son **adresse e-mail** et un code reçu par e-mail (SMTP). Sans
-serveur SMTP configuré, le code s'affiche dans le terminal du serveur en développement (ou
-dans la boîte Mailpit, <http://127.0.0.1:8026>, si `.env` la désigne), et l'envoi est refusé en
-production. Le téléphone n'identifie plus personne : c'est un contact
-demandé à l'inscription, non vérifié. Le réglage du serveur SMTP est dans
+Tout le monde se connecte avec son **adresse e-mail** et son **mot de passe**. Les codes à
+6 chiffres envoyés par e-mail (SMTP) servent à vérifier l'adresse à l'inscription et à choisir
+un nouveau mot de passe. Sans serveur SMTP configuré, le code s'affiche dans le terminal du
+serveur en développement (ou dans la boîte Mailpit, <http://127.0.0.1:8026>, si `.env` la
+désigne), et l'envoi est refusé en production. Le téléphone n'identifie personne : c'est un
+contact demandé à l'inscription, non vérifié. Le réglage du serveur SMTP est dans
 [docs/mise-en-production.md](docs/mise-en-production.md).
 
+**Inscription**
+
 1. `POST /api/v1/auth/code` avec `{"email": "awa@exemple.ci"}`.
-2. `POST /api/v1/auth/verifier` avec l'adresse et le code.
-   - Compte existant : la réponse contient le `jeton`.
-   - Nouvelle adresse : la réponse contient un `jeton_inscription`, à envoyer à
-     `POST /api/v1/auth/inscription` avec le nom, le **téléphone** et l'entreprise du client.
-3. Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utiliser le
-   bouton « Authorize ».
+2. `POST /api/v1/auth/verifier` avec l'adresse et le code : un `jeton_inscription` (ou
+   directement un `jeton` si l'adresse a déjà un compte).
+3. `POST /api/v1/auth/inscription` avec le `jeton_inscription`, le nom, le **téléphone**, le
+   **mot de passe** et l'entreprise du client (ou `/auth/inscription-reparateur`).
+
+**Connexion** : `POST /api/v1/auth/connexion` avec `{"email", "mot_de_passe"}`. Même réponse
+d'erreur (401 `identifiants_invalides`) que l'adresse existe ou non.
+
+**Mot de passe oublié** : `POST /api/v1/auth/code`, puis `POST /api/v1/auth/mot-de-passe` avec
+`{"email", "code", "mot_de_passe"}`. Le compte est débloqué, les autres sessions sont fermées.
+
+Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utiliser le bouton
+« Authorize ».
 
 | Règle | Valeur |
 |---|---|
+| Mot de passe | 8 à 128 caractères, au moins une lettre et un chiffre ; empreinte scrypt salée |
+| Mots de passe erronés | 5 à la suite : compte bloqué 15 minutes (`CONNEXION_MAX_ECHECS`, `CONNEXION_BLOCAGE_MINUTES`) |
 | Validité d'un code | 5 minutes, 5 essais |
 | Envois par adresse e-mail | 1 par minute, 5 par heure, 10 par jour |
 | Envois par adresse IP | 30 par heure (les adresses ne sont pas enregistrées en clair) |
@@ -122,7 +137,7 @@ Le réparateur s'inscrit lui-même ; l'administrateur peut aussi créer sa fiche
 « compte créé et validé par l'administrateur ».
 
 1. Le candidat vérifie son adresse e-mail (`/auth/code`, `/auth/verifier`), puis
-   `POST /auth/inscription-reparateur` : nom, téléphone, métiers, communes, numéro de paiement
+   `POST /auth/inscription-reparateur` : nom, téléphone, mot de passe, métiers, communes, numéro de paiement
    et une **référence** (une autre personne, avec son numéro).
 2. Il envoie sa photo (`PUT /moi/inscription/photo`), sa pièce d'identité
    (`PUT /moi/inscription/piece-identite`) et au moins une **preuve du métier**

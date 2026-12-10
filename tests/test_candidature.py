@@ -14,6 +14,7 @@ NUMERO = "0505050505"
 FICHE = {
     "nom": "Ibrahim Traoré",
     "telephone": NUMERO,
+    "mot_de_passe": "Chantier2026",
     "metiers": ["plomberie", "electricite"],
     "communes": ["cocody"],
     "numero_paiement": NUMERO,

@@ -48,7 +48,8 @@ uv run --no-dev python -m app.cli preparer-role --nom barachap_app
 uv run --no-dev python -m app.cli creer-admin --email prenom@exemple.ci --telephone 0700000000 --nom "Prénom Nom"
 ```
 
-L'administrateur se connecte ensuite avec cette adresse : le code part par e-mail.
+La commande demande le mot de passe de l'administrateur (ou le lit dans `MOT_DE_PASSE_COMPTE`).
+Il se connecte ensuite avec son adresse et ce mot de passe.
 
 ## E-mail des codes de connexion
 
