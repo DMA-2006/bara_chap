@@ -16,12 +16,14 @@ Ouvre trois onglets sur `/docs`. Chacun garde sa propre connexion.
 
 L'adresse identifie le compte et reçoit le code. Le téléphone n'est qu'un contact, demandé à
 l'inscription (il n'est pas vérifié). Sans serveur SMTP configuré, le code ne part pas par
-e-mail : il s'affiche dans le terminal du serveur.
+e-mail : il s'affiche dans le terminal du serveur. Avec la boîte Mailpit de `docker compose`
+(`SMTP_HOTE=127.0.0.1`, `SMTP_PORT=1026`, `SMTP_SECURITE=aucune` dans `.env`), il arrive sur
+<http://127.0.0.1:8026>.
 
 Dans chaque onglet :
 
 1. `POST /api/v1/auth/code` avec `{"email": "L_ADRESSE"}`.
-2. Lis le code à 6 chiffres dans le terminal du serveur (ou dans ta boîte, si SMTP est réglé).
+2. Lis le code à 6 chiffres sur <http://127.0.0.1:8026>, dans le terminal du serveur, ou dans ta boîte si un vrai SMTP est réglé.
 3. `POST /api/v1/auth/verifier` avec `{"email": "L_ADRESSE", "code": "123456"}`.
 4. Copie la valeur de `jeton`, clique **Authorize** en haut, colle, valide.
 

@@ -15,7 +15,7 @@ Toutes les commandes se lancent depuis la racine du projet.
 ```powershell
 Copy-Item .env.example .env        # la première fois, puis remplir SECRET_KEY et CLE_CHIFFREMENT
 uv sync                            # installe les dépendances
-docker compose up -d --wait        # démarre PostgreSQL (port 5434)
+docker compose up -d --wait        # démarre PostgreSQL (port 5434) et la boîte mail de dev (8026)
 uv run alembic upgrade head        # applique les migrations
 uv run uvicorn app.main:app --reload --port 8001
 ```
@@ -28,6 +28,9 @@ uv run python -m app.cli planifier
 
 - Documentation interactive : <http://127.0.0.1:8001/docs> (désactivée en production)
 - État de l'API et de la base : <http://127.0.0.1:8001/api/v1/health>
+- Boîte mail de développement (Mailpit) : <http://127.0.0.1:8026>. Elle reçoit les codes de
+  connexion et les notifications, si `.env` contient `SMTP_HOTE=127.0.0.1`, `SMTP_PORT=1026` et
+  `SMTP_SECURITE=aucune`. Rien ne part vers une vraie boîte.
 
 Le premier administrateur se crée en ligne de commande :
 
@@ -38,8 +41,9 @@ uv run python -m app.cli creer-admin --email prenom@exemple.ci --telephone 07000
 ## Connexion
 
 Tout le monde se connecte avec son **adresse e-mail** et un code reçu par e-mail (SMTP). Sans
-serveur SMTP configuré, le code s'affiche dans le terminal du serveur en développement, et
-l'envoi est refusé en production. Le téléphone n'identifie plus personne : c'est un contact
+serveur SMTP configuré, le code s'affiche dans le terminal du serveur en développement (ou
+dans la boîte Mailpit, <http://127.0.0.1:8026>, si `.env` la désigne), et l'envoi est refusé en
+production. Le téléphone n'identifie plus personne : c'est un contact
 demandé à l'inscription, non vérifié. Le réglage du serveur SMTP est dans
 [docs/mise-en-production.md](docs/mise-en-production.md).
 
