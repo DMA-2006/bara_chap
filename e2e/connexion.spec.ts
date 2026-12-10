@@ -7,9 +7,12 @@ test("un visiteur arrive sur l'accueil, installable en PWA", async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Une panne dans vos locaux')
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1)
 
-  await page.getByRole('link', { name: 'Se connecter' }).click()
+  await page.getByRole('link', { name: 'Se connecter' }).first().click()
   await expect(page).toHaveURL(/\/connexion$/)
   await expect(page.getByLabel('Adresse e-mail')).toBeVisible()
+  await page.getByRole('link', { name: 'Créer un compte' }).click()
+  await expect(page).toHaveURL(/\/inscription$/)
+  await expect(page.getByRole('heading', { name: 'Créer un compte' })).toBeVisible()
 })
 
 test("un jeton périmé n'empêche pas de voir l'accueil", async ({ page }) => {
@@ -33,14 +36,11 @@ test("un jeton périmé n'empêche pas de voir l'accueil", async ({ page }) => {
   await page.reload()
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: 'Se connecter' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Se connecter' }).first()).toBeVisible()
 })
 
 test('un client se connecte et arrive dans son espace', async ({ page }) => {
-  await page.route('**/api/v1/auth/code', (route) =>
-    route.fulfill({ status: 202, json: { detail: 'Code envoyé par e-mail' } }),
-  )
-  await page.route('**/api/v1/auth/verifier', (route) =>
+  await page.route('**/api/v1/auth/connexion', (route) =>
     route.fulfill({
       json: {
         inscription_requise: false,
@@ -84,8 +84,7 @@ test('un client se connecte et arrive dans son espace', async ({ page }) => {
 
   await page.goto('/connexion')
   await page.getByLabel('Adresse e-mail').fill('awa@exemple.ci')
-  await page.getByRole('button', { name: 'Recevoir un code' }).click()
-  await page.getByLabel('Code reçu').fill('123456')
+  await page.getByLabel('Mot de passe', { exact: true }).fill('Lagune2026')
   await page.getByRole('button', { name: 'Se connecter' }).click()
 
   await expect(page).toHaveURL(/\/client$/)

@@ -31,8 +31,9 @@ npm run dev          # http://localhost:5173
 En développement, Vite relaie `/api` vers `http://127.0.0.1:8001` : aucun réglage CORS. Autre
 adresse : `VITE_API_PROXY` dans `.env.local` (voir `.env.example`).
 
-Le code de connexion arrive dans la boîte mail de développement du back (Mailpit) :
-<http://127.0.0.1:8026>. Sans elle, il s'affiche dans le terminal du back.
+Les codes de vérification (inscription, mot de passe oublié) arrivent dans la boîte mail de
+développement du back (Mailpit) : <http://127.0.0.1:8026>. Sans elle, ils s'affichent dans le
+terminal du back.
 
 ## Commandes
 
@@ -71,7 +72,9 @@ src/
   routes/             une route par fichier (TanStack Router)
     __root.tsx          bandeau réseau, invite de mise à jour, session expirée
     index.tsx           aiguillage selon le rôle
-    connexion.tsx       code par e-mail, inscription d'un client
+    connexion.tsx       e-mail et mot de passe
+    inscription.tsx     création de compte : entreprise ou réparateur (?profil=reparateur)
+    mot-de-passe-oublie.tsx  code par e-mail, puis nouveau mot de passe
     _connecte.tsx       mise en page des comptes connectés (vérifie la session)
     _connecte/          un espace par public : client, reparateur, equipe
   api/                client typé, erreurs, schéma généré
@@ -86,6 +89,16 @@ deploy/nginx.conf     service en production avec CSP stricte
 ## Choix à connaître
 
 ### Connexion
+
+Trois pages publiques, dans le même cadre (`src/fonctionnalites/connexion/CadreAcces.tsx`) :
+
+- **Créer un compte** (`/inscription`) : on choisit Entreprise ou Réparateur, on vérifie son
+  adresse avec un code reçu par e-mail, puis on remplit sa fiche et son mot de passe.
+- **Se connecter** (`/connexion`) : adresse e-mail et mot de passe.
+- **Mot de passe oublié** (`/mot-de-passe-oublie`) : un code par e-mail, puis le nouveau mot de
+  passe ; on est connecté aussitôt.
+
+Le mot de passe suit la règle du back : 8 caractères au moins, une lettre et un chiffre.
 
 Le back donne un jeton Bearer valable 30 jours, sans cookie. Le front le garde dans IndexedDB
 (`src/lib/session.ts`). Une faille XSS permettrait de le lire : la protection est la **CSP
@@ -173,8 +186,8 @@ dernière touche) : frais, marge, acompte et minimum ne sont jamais recalculés 
 Sous la marge minimale, l'envoi est bloqué, sauf pour un admin avec un motif de dérogation.
 Ces écrans travaillent en ligne (pas de file d'envoi) : ils sont faits pour un poste de bureau.
 
-**Fait — espace réparateur** (`src/fonctionnalites/reparateur/`) : inscription depuis la
-connexion (« Un réparateur », ou lien « Rejoindre le réseau » de l'accueil, `/connexion?profil=reparateur`),
+**Fait — espace réparateur** (`src/fonctionnalites/reparateur/`) : inscription par
+« Créer un compte » (choix « Réparateur », ou lien « Devenir réparateur » de l'accueil, `/inscription?profil=reparateur`),
 dossier (photo, pièce d'identité, preuves, référence, envoi pour examen, refus motivé) ; tant
 que le compte n'est pas validé, toutes ses pages montrent ce dossier. Une fois validé : prix
 demandés (main-d'œuvre, matériaux, délai ; corriger ou renoncer), visites de diagnostic,
@@ -227,13 +240,12 @@ Le badge « Devis accepté » s'affiche aussi dans la liste des demandes du clie
 (`statutAffiche`) : le back garde la demande en « devis envoyé » jusqu'à l'acompte et ne donne
 la date d'accord qu'au personnel.
 
-**Page d'accueil** (`src/fonctionnalites/accueil/PageAccueil.tsx`), pensée d'abord pour le
-téléphone : en-tête aux couleurs de BARA'CHAP (zone desservie, barre « Quelle panne ? »,
-métiers en pastilles), bannières qui défilent au doigt, étapes en cartes, garanties, communes,
-et une barre de navigation en bas d'écran avec le bouton « Signaler une panne » au centre. Sur
-ordinateur, les blocs passent en grilles, un aperçu du suivi remplace la barre du bas. Un
-client connecté qui touche un métier arrive sur le formulaire, métier déjà choisi
-(`/client/demandes/nouvelle?categorie=plomberie`) ; sinon, sur la connexion.
+**Page d'accueil** (`src/fonctionnalites/accueil/PageAccueil.tsx`, textes dans `contenu.ts`) :
+en-tête (Se connecter, Créer un compte), bandeau principal, métiers, offres Entreprises et
+Réparateurs, étapes, garanties, communes, appel final et pied de page. Une colonne au
+téléphone, des grilles sur ordinateur. Un client connecté qui touche un métier arrive sur le
+formulaire, métier déjà choisi (`/client/demandes/nouvelle?categorie=plomberie`) ; un visiteur,
+sur « Créer un compte ».
 
 **Identité visuelle** : rouge et crème du logo (`src/index.css`), composant `Logo`
 (`src/composants/Logo.tsx`). Les images viennent du logo officiel, détouré sur fond
@@ -245,7 +257,7 @@ l'application installée, régénérées à chaque `npm run build`).
 (adresse « Network » affichée, par exemple `http://192.168.1.5:5173`), le téléphone sur le même
 Wi-Fi. Windows demande d'autoriser Node.js la première fois : accepter pour les réseaux privés.
 Hors https, le navigateur coupe la position GPS et le micro (adresse à saisir, pas de note
-vocale) ; le reste fonctionne. Les codes de connexion se lisent sur l'ordinateur, dans Mailpit.
+vocale) ; le reste fonctionne. Les codes de vérification se lisent sur l'ordinateur, dans Mailpit.
 
 Suite logique, dans l'ordre du parcours d'une demande :
 

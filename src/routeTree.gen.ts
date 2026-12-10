@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConnecteRouteImport } from './routes/_connecte'
 import { Route as ConnexionRouteImport } from './routes/connexion'
+import { Route as InscriptionRouteImport } from './routes/inscription'
+import { Route as MotDePasseOublieRouteImport } from './routes/mot-de-passe-oublie'
 import { Route as ConnecteClientRouteImport } from './routes/_connecte/client'
 import { Route as ConnecteEquipeRouteImport } from './routes/_connecte/equipe'
 import { Route as ConnecteReparateurRouteImport } from './routes/_connecte/reparateur'
@@ -42,6 +44,16 @@ const ConnecteRoute = ConnecteRouteImport.update({
 const ConnexionRoute = ConnexionRouteImport.update({
   id: '/connexion',
   path: '/connexion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InscriptionRoute = InscriptionRouteImport.update({
+  id: '/inscription',
+  path: '/inscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotDePasseOublieRoute = MotDePasseOublieRouteImport.update({
+  id: '/mot-de-passe-oublie',
+  path: '/mot-de-passe-oublie',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConnecteClientRoute = ConnecteClientRouteImport.update({
@@ -144,6 +156,8 @@ const ConnecteReparateurMissionsMissionIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/connexion': typeof ConnexionRoute
+  '/inscription': typeof InscriptionRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/client': typeof ConnecteClientRouteWithChildren
   '/equipe': typeof ConnecteEquipeRouteWithChildren
   '/reparateur': typeof ConnecteReparateurRouteWithChildren
@@ -165,6 +179,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/connexion': typeof ConnexionRoute
+  '/inscription': typeof InscriptionRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/reparateur/inscription': typeof ConnecteReparateurInscriptionRoute
   '/reparateur/paiements': typeof ConnecteReparateurPaiementsRoute
   '/client': typeof ConnecteClientIndexRoute
@@ -185,6 +201,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_connecte': typeof ConnecteRouteWithChildren
   '/connexion': typeof ConnexionRoute
+  '/inscription': typeof InscriptionRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/_connecte/client': typeof ConnecteClientRouteWithChildren
   '/_connecte/equipe': typeof ConnecteEquipeRouteWithChildren
   '/_connecte/reparateur': typeof ConnecteReparateurRouteWithChildren
@@ -208,6 +226,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/connexion'
+    | '/inscription'
+    | '/mot-de-passe-oublie'
     | '/client'
     | '/equipe'
     | '/reparateur'
@@ -229,6 +249,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/connexion'
+    | '/inscription'
+    | '/mot-de-passe-oublie'
     | '/reparateur/inscription'
     | '/reparateur/paiements'
     | '/client'
@@ -248,6 +270,8 @@ export interface FileRouteTypes {
     | '/'
     | '/_connecte'
     | '/connexion'
+    | '/inscription'
+    | '/mot-de-passe-oublie'
     | '/_connecte/client'
     | '/_connecte/equipe'
     | '/_connecte/reparateur'
@@ -271,6 +295,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConnecteRoute: typeof ConnecteRouteWithChildren
   ConnexionRoute: typeof ConnexionRoute
+  InscriptionRoute: typeof InscriptionRoute
+  MotDePasseOublieRoute: typeof MotDePasseOublieRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -294,6 +320,20 @@ declare module '@tanstack/react-router' {
       path: '/connexion'
       fullPath: '/connexion'
       preLoaderRoute: typeof ConnexionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inscription': {
+      id: '/inscription'
+      path: '/inscription'
+      fullPath: '/inscription'
+      preLoaderRoute: typeof InscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mot-de-passe-oublie': {
+      id: '/mot-de-passe-oublie'
+      path: '/mot-de-passe-oublie'
+      fullPath: '/mot-de-passe-oublie'
+      preLoaderRoute: typeof MotDePasseOublieRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_connecte/client': {
@@ -499,6 +539,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnecteRoute: ConnecteRouteWithChildren,
   ConnexionRoute: ConnexionRoute,
+  InscriptionRoute: InscriptionRoute,
+  MotDePasseOublieRoute: MotDePasseOublieRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

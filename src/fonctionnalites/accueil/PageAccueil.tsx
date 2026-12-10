@@ -1,25 +1,10 @@
 /**
- * Page d'accueil publique, pensée d'abord pour le téléphone : un en-tête aux couleurs de
- * BARA'CHAP (zone desservie, barre « quelle panne ? », métiers), des bannières qui défilent,
- * les étapes en cartes, puis une barre de navigation en bas d'écran avec le bouton principal.
- * Sur ordinateur, les mêmes blocs s'étalent en grilles et la barre du bas disparaît.
+ * Page d'accueil publique. Une seule colonne sur téléphone, des grilles sur ordinateur :
+ * en-tête, bandeau principal, métiers, offres, étapes, garanties, zones, appel final, pied de page.
  */
 import { useQuery } from '@tanstack/react-query'
 import { Link, type LinkProps } from '@tanstack/react-router'
-import {
-  Camera,
-  ChevronRight,
-  ClipboardCheck,
-  FileText,
-  House,
-  ListChecks,
-  MapPin,
-  Search,
-  ShieldCheck,
-  UserRound,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowRight, Building2, Check, MapPin, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { type Metier, METIERS } from '@/api/demandes'
@@ -30,143 +15,141 @@ import { jetonCourant } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { COMMUNES } from '@/lib/validation'
 
+import { DESCRIPTIONS_METIERS, ETAPES, GARANTIES } from './contenu'
+
 // Calculée au chargement : l'année ne change pas pendant une visite.
 const ANNEE = new Date().getFullYear()
 
-const ETAPES: readonly { titre: string; texte: string; icone: LucideIcon; fond: string; repere: string }[] = [
-  {
-    titre: 'Décrivez la panne',
-    texte: 'Quelques photos ou une note vocale suffisent, depuis votre téléphone.',
-    icone: Camera,
-    fond: 'bg-sky-100 text-sky-700',
-    repere: 'Photos, vocal',
-  },
-  {
-    titre: 'Recevez un devis',
-    texte: 'BARA’CHAP consulte ses réparateurs et vous envoie un prix ferme.',
-    icone: FileText,
-    fond: 'bg-amber-100 text-amber-700',
-    repere: 'Prix ferme',
-  },
-  {
-    titre: 'Un réparateur intervient',
-    texte: 'Après votre accord et l’acompte, un réparateur vérifié vient sur place.',
-    icone: Wrench,
-    fond: 'bg-orange-100 text-orange-700',
-    repere: 'Vérifié',
-  },
-  {
-    titre: 'Validez le travail',
-    texte: 'Photos avant et après à l’appui. Vous validez, puis vous recevez la facture.',
-    icone: ClipboardCheck,
-    fond: 'bg-emerald-100 text-emerald-700',
-    repere: 'Garanti 30 j',
-  },
-]
+const bouton =
+  'inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+const boutonPrincipal = cn(bouton, 'bg-primary text-primary-foreground hover:bg-primary/90')
 
-const GARANTIES: readonly { icone: LucideIcon; titre: string; texte: string }[] = [
-  {
-    icone: ShieldCheck,
-    titre: 'Réparateurs vérifiés',
-    texte: 'Identité contrôlée, références appelées, contrat signé.',
-  },
-  { icone: FileText, titre: 'Prix annoncé à l’avance', texte: 'Le devis est fixé avant le début des travaux.' },
-  { icone: Camera, titre: 'Preuves en photos', texte: 'Le réparateur photographie le travail avant et après.' },
-  { icone: ClipboardCheck, titre: 'Garantie 30 jours', texte: 'Une panne qui revient ? Le réparateur repasse.' },
-]
-
-/** Où mènent les boutons selon le visiteur : son espace s'il est connecté, sinon la connexion. */
+/** Où mènent les boutons : l'espace du visiteur s'il est connecté, sinon l'inscription. */
 function useCibles() {
   const connecte = jetonCourant() !== null
   const { data: moi } = useQuery({ ...requeteMoi, enabled: connecte })
   const role = connecte ? moi?.utilisateur.role : undefined
-  const compte: LinkProps = role ? { to: espaceDuRole(role) } : { to: '/connexion' }
+  const espace: LinkProps | undefined = role ? { to: espaceDuRole(role) } : undefined
   // Un client connecté arrive directement sur le formulaire, métier déjà choisi.
   const demande = (categorie?: Metier): LinkProps =>
     role === 'client'
       ? { to: '/client/demandes/nouvelle', search: categorie ? { categorie } : {} }
-      : role
-        ? { to: espaceDuRole(role) }
-        : { to: '/connexion' }
-  return { compte, demande, connecte: Boolean(role) }
+      : (espace ?? { to: '/inscription' })
+  return { espace, demande }
 }
 
-function Titre({ children, id }: { children: ReactNode; id?: string }) {
+export function PageAccueil() {
   return (
-    <h2 id={id} className="scroll-mt-6 text-lg font-semibold sm:text-xl">
-      {children}
-    </h2>
+    <div className="min-h-dvh bg-background text-foreground">
+      <EnTete />
+      <main>
+        <Bandeau />
+        <Metiers />
+        <Offres />
+        <Etapes />
+        <Garanties />
+        <Zones />
+        <AppelFinal />
+      </main>
+      <PiedDePage />
+    </div>
   )
 }
 
-/** La barre du haut : logo, liens, compte. Plate, sur le fond crème. */
-function BarreDuHaut() {
-  const { compte, connecte } = useCibles()
+function Section({ id, titre, intro, children }: { id?: string; titre: string; intro?: string; children: ReactNode }) {
   return (
-    <header className="sticky top-0 z-40 border-b bg-creme/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5">
-        <Link to="/" aria-label="BARA’CHAP, accueil">
+    <section id={id} aria-labelledby={id && `${id}-titre`} className="scroll-mt-20 py-14 sm:py-20">
+      <div className="mx-auto max-w-6xl px-5">
+        <div className="mb-8 max-w-2xl space-y-2 sm:mb-10">
+          <h2 id={id && `${id}-titre`} className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {titre}
+          </h2>
+          {intro && <p className="text-muted-foreground sm:text-lg">{intro}</p>}
+        </div>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function EnTete() {
+  const { espace } = useCibles()
+  const lien = 'text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
+  return (
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
+        <Link to="/" aria-label="BARA’CHAP, accueil" className="min-w-0">
           <Logo />
         </Link>
-        <nav className="ml-auto hidden items-center gap-6 text-sm font-medium md:flex">
-          <a href="#comment-ca-marche" className="text-muted-foreground hover:text-foreground">
+        <nav aria-label="Sections" className="ml-auto hidden items-center gap-6 md:flex">
+          <a href="#metiers" className={lien}>
+            Nos métiers
+          </a>
+          <a href="#etapes" className={lien}>
             Comment ça marche
           </a>
-          <Link
-            to="/connexion"
-            search={{ profil: 'reparateur' }}
-            className="text-muted-foreground hover:text-foreground"
-          >
+          <Link to="/inscription" search={{ profil: 'reparateur' }} className={lien}>
             Devenir réparateur
           </Link>
         </nav>
-        <Link
-          {...compte}
-          className="ml-auto inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 md:ml-0"
-        >
-          {connecte ? 'Mon espace' : 'Se connecter'}
-        </Link>
+        <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+          {espace ? (
+            <Link {...espace} className={cn(boutonPrincipal, 'h-10')}>
+              Mon espace
+            </Link>
+          ) : (
+            <>
+              <Link to="/connexion" className={cn(bouton, 'h-10 px-4 hover:bg-muted')}>
+                Se connecter
+              </Link>
+              <Link to="/inscription" className={cn(boutonPrincipal, 'hidden h-10 sm:inline-flex')}>
+                Créer un compte
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   )
 }
 
-/** L'accroche, dans une carte rouge qui reste dans les marges de la page. */
-function Accroche() {
-  const { demande } = useCibles()
+function Bandeau() {
+  const { espace, demande } = useCibles()
   return (
-    <section className="overflow-hidden rounded-3xl bg-primary text-primary-foreground">
-      <div className="grid gap-8 p-6 sm:p-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:items-center">
-        <div className="min-w-0 space-y-5">
-          <a href="#zones" className="inline-flex items-center gap-1.5 text-sm opacity-90 hover:opacity-100">
-            <MapPin className="size-4" aria-hidden />
-            Grand Abidjan · {Object.keys(COMMUNES).length} communes
-            <ChevronRight className="size-4" aria-hidden />
-          </a>
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+    <section className="px-3 pt-3 sm:px-5 sm:pt-6">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 overflow-hidden rounded-[2rem] bg-primary px-6 py-12 text-primary-foreground sm:px-12 sm:py-16 lg:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-7">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm">
+            <MapPin className="size-4" aria-hidden /> Grand Abidjan · 13 communes
+          </p>
+          <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">
             Une panne dans vos locaux&nbsp;? On s’en occupe.
           </h1>
-          <p className="max-w-xl text-base opacity-90 sm:text-lg">
-            Plomberie, électricité, climatisation : BARA’CHAP trouve le bon réparateur, vous annonce le prix et suit
-            l’intervention jusqu’au bout.
+          <p className="max-w-xl text-lg text-primary-foreground/85">
+            Plomberie, électricité, climatisation : BARA’CHAP trouve le bon réparateur, vous annonce le prix avant les
+            travaux et suit l’intervention jusqu’au bout.
           </p>
-          <Link
-            {...demande()}
-            aria-label="Décrire une panne"
-            className="flex h-12 max-w-xl items-center gap-3 rounded-full bg-background pl-4 pr-1.5 text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
-          >
-            <Search className="size-5 text-muted-foreground" aria-hidden />
-            <span className="flex-1 truncate text-sm text-muted-foreground">
-              Quelle panne&nbsp;? Fuite, clim, coupure de courant…
-            </span>
-            <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Camera className="size-4" aria-hidden />
-            </span>
-          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link {...demande()} className={cn(bouton, 'h-12 bg-white px-6 text-primary hover:bg-white/90')}>
+              Signaler une panne <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            {!espace && (
+              <Link to="/connexion" className={cn(bouton, 'h-12 border border-white/40 px-6 hover:bg-white/10')}>
+                J’ai déjà un compte
+              </Link>
+            )}
+          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-primary-foreground/85">
+            {['Prix ferme avant travaux', 'Réparateurs vérifiés', 'Garantie 30 jours'].map((point) => (
+              <li key={point} className="flex items-center gap-1.5">
+                <Check className="size-4" aria-hidden /> {point}
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="hidden justify-center md:flex">
-          <div className="flex aspect-square w-full max-w-xs items-center justify-center rounded-3xl bg-creme p-6 shadow-sm">
-            <LogoComplet className="size-full" />
+        <div className="hidden justify-center lg:flex">
+          <div className="rounded-[2rem] bg-creme p-8 shadow-xl shadow-black/10">
+            <LogoComplet className="h-80 w-auto" />
           </div>
         </div>
       </div>
@@ -174,193 +157,251 @@ function Accroche() {
   )
 }
 
-/** Les métiers, en pastilles : un toucher ouvre la demande, métier déjà choisi. */
 function Metiers() {
-  const { demande, compte } = useCibles()
-  const pastille =
-    'flex size-16 items-center justify-center rounded-full bg-background shadow-sm ring-1 ring-black/5 transition group-hover:ring-primary/40'
+  const { demande } = useCibles()
   return (
-    <section aria-labelledby="titre-metiers" className="space-y-4">
-      <Titre id="titre-metiers">Que faut-il réparer&nbsp;?</Titre>
-      <ul className="grid grid-cols-4 gap-2 sm:flex sm:gap-8">
+    <Section id="metiers" titre="Nos métiers" intro="Trois métiers, des réparateurs spécialisés pour chacun.">
+      <ul className="grid gap-4 md:grid-cols-3">
         {ICONES_METIERS.map(({ metier, icone: Icone, couleur }) => (
           <li key={metier}>
-            <Link {...demande(metier)} className="group flex flex-col items-center gap-2 text-center">
-              <span className={pastille}>
-                <Icone className={cn('size-7', couleur)} aria-hidden />
+            <Link
+              {...demande(metier)}
+              className="group flex h-full flex-col gap-4 rounded-3xl border bg-card p-6 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-muted">
+                <Icone className={cn('size-6', couleur)} aria-hidden />
               </span>
-              <span className="text-xs font-medium sm:text-sm">{METIERS[metier]}</span>
+              <span className="space-y-1.5">
+                <span className="block text-lg font-semibold">{METIERS[metier]}</span>
+                <span className="block text-muted-foreground">{DESCRIPTIONS_METIERS[metier].texte}</span>
+              </span>
+              <span className="text-sm text-muted-foreground">{DESCRIPTIONS_METIERS[metier].exemples}</span>
+              <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-primary">
+                Demander une intervention
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </span>
             </Link>
           </li>
         ))}
-        <li>
-          <Link {...compte} className="group flex flex-col items-center gap-2 text-center">
-            <span className={pastille}>
-              <ListChecks className="size-7 text-primary" aria-hidden />
-            </span>
-            <span className="text-xs font-medium sm:text-sm">Mes demandes</span>
-          </Link>
-        </li>
       </ul>
-    </section>
+    </Section>
   )
 }
 
-/** Trois raisons d'agir, en cartes pleines : empilées sur téléphone, côte à côte ensuite. */
-function Bannieres() {
-  const { demande } = useCibles()
-  const classesBouton =
-    'mt-auto inline-flex h-10 w-fit items-center rounded-full bg-background px-5 text-sm font-semibold text-foreground hover:bg-background/90'
-  const classesCarte = 'flex min-h-44 flex-col gap-2 rounded-3xl p-6 text-white'
+function Offres() {
+  const { espace } = useCibles()
   return (
-    <section aria-labelledby="titre-offre" className="space-y-4">
-      <Titre id="titre-offre">BARA’CHAP pour votre entreprise</Titre>
-      <ul className="grid gap-4 lg:grid-cols-3">
-        <li className={cn(classesCarte, 'bg-[#8f1214]')}>
-          <h3 className="text-xl font-bold">Une panne&nbsp;? Un prix ferme.</h3>
-          <p className="text-sm opacity-90">
-            Décrivez-la en photos, BARA’CHAP vous envoie un devis avant tout travail.
-          </p>
-          <Link {...demande()} className={classesBouton}>
-            Signaler une panne
-          </Link>
-        </li>
-        <li className={cn(classesCarte, 'bg-emerald-800')}>
-          <h3 className="text-xl font-bold">Garantie 30 jours</h3>
-          <p className="text-sm opacity-90">
-            La panne revient après les travaux&nbsp;? Le réparateur repasse, sans nouveau devis.
-          </p>
-          <a href="#comment-ca-marche" className={classesBouton}>
-            Comment ça marche
-          </a>
-        </li>
-        <li className={cn(classesCarte, 'bg-stone-800')}>
-          <h3 className="text-xl font-bold">Vous êtes réparateur&nbsp;?</h3>
-          <p className="text-sm opacity-90">Rejoignez le réseau et recevez des missions près de chez vous.</p>
-          <Link to="/connexion" search={{ profil: 'reparateur' }} className={classesBouton}>
-            Rejoindre le réseau
-          </Link>
-        </li>
-      </ul>
+    <section className="px-5">
+      <div className="mx-auto grid max-w-6xl gap-4 md:grid-cols-2">
+        <CarteOffre
+          sombre
+          icone={<Building2 className="size-5" aria-hidden />}
+          etiquette="Entreprises"
+          titre="Un seul interlocuteur pour tous vos locaux"
+          texte="Restaurants, boutiques, bureaux : signalez une panne en deux minutes et suivez tout depuis votre espace."
+          lien={espace ? { ...espace } : { to: '/inscription' }}
+          action={espace ? 'Ouvrir mon espace' : 'Créer un compte entreprise'}
+        />
+        <CarteOffre
+          icone={<Wrench className="size-5" aria-hidden />}
+          etiquette="Réparateurs"
+          titre="Des chantiers près de chez vous"
+          texte="Plombier, électricien, frigoriste ? Rejoignez le réseau : nous vous proposons des chantiers et vous payons par Mobile Money."
+          lien={{ to: '/inscription', search: { profil: 'reparateur' } }}
+          action="Devenir réparateur"
+        />
+      </div>
     </section>
   )
 }
 
-/** Les étapes, en cartes : deux colonnes sur téléphone, quatre sur ordinateur. */
+function CarteOffre({
+  sombre = false,
+  icone,
+  etiquette,
+  titre,
+  texte,
+  lien,
+  action,
+}: {
+  sombre?: boolean
+  icone: ReactNode
+  etiquette: string
+  titre: string
+  texte: string
+  lien: LinkProps
+  action: string
+}) {
+  return (
+    <article
+      className={cn(
+        'flex flex-col gap-5 rounded-[2rem] p-8 sm:p-10',
+        sombre ? 'bg-neutral-900 text-white' : 'bg-creme text-foreground',
+      )}
+    >
+      <p
+        className={cn(
+          'inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm font-medium',
+          sombre ? 'bg-white/10' : 'bg-primary/10 text-primary',
+        )}
+      >
+        {icone} {etiquette}
+      </p>
+      <h2 className="text-2xl font-bold tracking-tight">{titre}</h2>
+      <p className={sombre ? 'text-white/75' : 'text-muted-foreground'}>{texte}</p>
+      <Link
+        {...lien}
+        className={cn(
+          bouton,
+          'mt-auto w-fit',
+          sombre
+            ? 'bg-white text-neutral-900 hover:bg-white/90'
+            : 'bg-primary text-primary-foreground hover:bg-primary/90',
+        )}
+      >
+        {action} <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    </article>
+  )
+}
+
 function Etapes() {
   return (
-    <section aria-labelledby="comment-ca-marche" className="space-y-4">
-      <Titre id="comment-ca-marche">Comment ça marche</Titre>
-      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {ETAPES.map(({ titre, texte, icone: Icone, fond }, rang) => (
-          <li key={titre} className="overflow-hidden rounded-3xl border bg-background">
-            <div className={cn('flex aspect-[5/3] items-center justify-center', fond)}>
-              <Icone className="size-10 sm:size-12" aria-hidden />
+    <Section id="etapes" titre="Comment ça marche" intro="De la panne à la facture, quatre étapes, sans surprise.">
+      <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {ETAPES.map(({ titre, texte, icone: Icone }, i) => (
+          <li key={titre} className="space-y-4 rounded-3xl border bg-card p-6">
+            <div className="flex items-center justify-between">
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Icone className="size-5" aria-hidden />
+              </span>
+              <span className="text-3xl font-extrabold text-muted-foreground/30" aria-hidden>
+                0{i + 1}
+              </span>
             </div>
-            <div className="space-y-1 p-4">
-              <p className="text-xs font-semibold text-primary">Étape {rang + 1}</p>
-              <h3 className="font-semibold leading-snug">{titre}</h3>
-              <p className="text-sm text-muted-foreground">{texte}</p>
-            </div>
+            <h3 className="font-semibold">{titre}</h3>
+            <p className="text-sm text-muted-foreground">{texte}</p>
           </li>
         ))}
       </ol>
-    </section>
+    </Section>
   )
 }
 
 function Garanties() {
   return (
-    <section aria-labelledby="titre-garanties" className="space-y-4">
-      <Titre id="titre-garanties">Pourquoi BARA'CHAP</Titre>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {GARANTIES.map(({ icone: Icone, titre, texte }) => (
-          <li key={titre} className="flex gap-3 rounded-3xl border bg-background p-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <Icone className="size-5 text-primary" aria-hidden />
-            </span>
-            <div>
-              <h3 className="font-medium">{titre}</h3>
+    <section className="bg-creme py-14 sm:py-20">
+      <div className="mx-auto max-w-6xl px-5">
+        <h2 className="mb-10 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
+          Pourquoi les entreprises nous font confiance
+        </h2>
+        <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {GARANTIES.map(({ icone: Icone, titre, texte }) => (
+            <li key={titre} className="space-y-3">
+              <span className="flex size-11 items-center justify-center rounded-full bg-background text-primary shadow-sm">
+                <Icone className="size-5" aria-hidden />
+              </span>
+              <h3 className="font-semibold">{titre}</h3>
               <p className="text-sm text-muted-foreground">{texte}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
 
 function Zones() {
   return (
-    <section aria-labelledby="zones" className="space-y-4">
-      <Titre id="zones">Où nous intervenons</Titre>
+    <Section id="zones" titre="Où intervenons-nous ?" intro="Dans les 13 communes du Grand Abidjan.">
       <ul className="flex flex-wrap gap-2">
         {Object.values(COMMUNES).map((commune) => (
-          <li key={commune} className="rounded-full border bg-background px-3 py-1.5 text-sm">
-            {commune}
+          <li key={commune} className="flex items-center gap-1.5 rounded-full border bg-card px-4 py-2 text-sm">
+            <MapPin className="size-3.5 text-primary" aria-hidden /> {commune}
           </li>
         ))}
       </ul>
+    </Section>
+  )
+}
+
+function AppelFinal() {
+  const { espace, demande } = useCibles()
+  return (
+    <section className="px-5 pb-14 sm:pb-20">
+      <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 rounded-[2rem] bg-primary px-8 py-10 text-primary-foreground sm:flex-row sm:items-center sm:justify-between sm:px-12">
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Une panne en ce moment&nbsp;?</h2>
+          <p className="text-primary-foreground/85">Décrivez-la maintenant, nous revenons vers vous avec un prix.</p>
+        </div>
+        <Link {...demande()} className={cn(bouton, 'h-12 shrink-0 bg-white px-6 text-primary hover:bg-white/90')}>
+          {espace ? 'Signaler une panne' : 'Créer mon compte'} <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </div>
     </section>
   )
 }
 
-/** Sur téléphone : la barre du bas, avec le bouton principal au centre. */
-function BarreDuBas() {
-  const { compte, demande, connecte } = useCibles()
-  const classesOnglet = 'flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] text-muted-foreground'
+function PiedDePage() {
+  const { espace } = useCibles()
+  const lien = 'text-sm text-muted-foreground transition-colors hover:text-foreground'
   return (
-    <nav
-      aria-label="Navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-    >
-      <div className="mx-auto flex max-w-md items-center px-2">
-        <a href="#haut" className={cn(classesOnglet, 'font-medium text-primary')} aria-current="page">
-          <House className="size-5" aria-hidden />
-          Accueil
-        </a>
-        <a href="#comment-ca-marche" className={classesOnglet}>
-          <ListChecks className="size-5" aria-hidden />
-          Étapes
-        </a>
-        <div className="flex flex-1 justify-center py-1.5">
-          <Link
-            {...demande()}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <Wrench className="size-4" aria-hidden />
-            Panne
-          </Link>
+    <footer className="border-t bg-background">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-4 lg:col-span-2">
+          <Logo />
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Réparations et petits travaux pour les entreprises du Grand Abidjan, par des réparateurs vérifiés.
+          </p>
         </div>
-        <Link to="/connexion" search={{ profil: 'reparateur' }} className={classesOnglet}>
-          <Wrench className="size-5" aria-hidden />
-          Réparateurs
-        </Link>
-        <Link {...compte} className={classesOnglet}>
-          <UserRound className="size-5" aria-hidden />
-          {connecte ? 'Mon espace' : 'Compte'}
-        </Link>
+        <nav aria-label="Métiers" className="space-y-3">
+          <h2 className="text-sm font-semibold">Métiers</h2>
+          <ul className="space-y-2">
+            {Object.values(METIERS).map((metier) => (
+              <li key={metier}>
+                <a href="#metiers" className={lien}>
+                  {metier}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="Compte" className="space-y-3">
+          <h2 className="text-sm font-semibold">Compte</h2>
+          <ul className="space-y-2">
+            {espace ? (
+              <li>
+                <Link {...espace} className={lien}>
+                  Mon espace
+                </Link>
+              </li>
+            ) : (
+              <>
+                <li>
+                  <Link to="/connexion" className={lien}>
+                    Se connecter
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/inscription" className={lien}>
+                    Créer un compte
+                  </Link>
+                </li>
+              </>
+            )}
+            <li>
+              <Link to="/inscription" search={{ profil: 'reparateur' }} className={lien}>
+                Devenir réparateur
+              </Link>
+            </li>
+          </ul>
+        </nav>
       </div>
-    </nav>
-  )
-}
-
-export function PageAccueil() {
-  return (
-    <div id="haut" className="min-h-dvh bg-creme pb-24 md:pb-0">
-      <BarreDuHaut />
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-6 md:space-y-14 md:py-10">
-        <Accroche />
-        <Metiers />
-        <Bannieres />
-        <Etapes />
-        <Garanties />
-        <Zones />
-      </main>
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-sm text-muted-foreground">
-        © {ANNEE} BARA'CHAP · Abidjan, Côte d'Ivoire
-      </footer>
-      <BarreDuBas />
-    </div>
+      <div className="border-t">
+        <p className="mx-auto max-w-6xl px-5 py-5 text-sm text-muted-foreground">
+          © {ANNEE} BARA’CHAP · Abidjan, Côte d’Ivoire
+        </p>
+      </div>
+    </footer>
   )
 }

@@ -52,3 +52,34 @@ export const COMMUNES: Readonly<Record<Commune, string>> = {
 export const champCommune = z.enum(Object.keys(COMMUNES) as [Commune, ...Commune[]], {
   error: 'Choisissez une commune',
 })
+
+/** Même règle que le back : 8 caractères au moins, dont une lettre et un chiffre. */
+export const champMotDePasse = z
+  .string()
+  .min(8, { error: '8 caractères au moins' })
+  .max(128, { error: '128 caractères au plus' })
+  .refine((valeur) => /\p{L}/u.test(valeur) && /\d/.test(valeur), {
+    error: 'Au moins une lettre et un chiffre',
+  })
+
+/** Le mot de passe et sa confirmation, à fusionner dans un schéma d'inscription. */
+export const champsNouveauMotDePasse = {
+  mot_de_passe: champMotDePasse,
+  confirmation: z.string(),
+}
+
+export function confirmationIdentique(saisie: { mot_de_passe: string; confirmation: string }) {
+  return saisie.mot_de_passe === saisie.confirmation
+}
+
+export const ERREUR_CONFIRMATION = {
+  path: ['confirmation'],
+  error: 'Les deux mots de passe ne sont pas identiques',
+}
+
+/** La saisie sans la confirmation, qui ne part pas au back. */
+export function sansConfirmation<T extends { confirmation: string }>(saisie: T): Omit<T, 'confirmation'> {
+  const copie: Partial<T> = { ...saisie }
+  delete copie.confirmation
+  return copie as Omit<T, 'confirmation'>
+}

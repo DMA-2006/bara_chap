@@ -1,5 +1,5 @@
 /**
- * Candidature d'un réparateur, juste après le code reçu par e-mail.
+ * Candidature d'un réparateur, une fois l'adresse e-mail vérifiée.
  *
  * Le compte est créé tout de suite ; les documents (photo, pièce d'identité, preuves du
  * métier) s'ajoutent ensuite depuis son espace, puis il envoie son dossier pour examen.
@@ -17,18 +17,31 @@ import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { Cases } from '@/composants/ui/cases'
 import { Champ } from '@/composants/ui/champ'
-import { champTelephone, champTexte, COMMUNES, normaliserTelephone } from '@/lib/validation'
+import {
+  champsNouveauMotDePasse,
+  champTelephone,
+  champTexte,
+  COMMUNES,
+  confirmationIdentique,
+  ERREUR_CONFIRMATION,
+  sansConfirmation,
+  normaliserTelephone,
+} from '@/lib/validation'
+
+import { ChoixMotDePasse } from './ChoixMotDePasse'
 
 const schema = z
   .object({
     nom: champTexte(120, 'Votre nom'),
     telephone: champTelephone,
+    ...champsNouveauMotDePasse,
     metiers: z.array(z.custom<Metier>()).min(1, { error: 'Choisissez au moins un métier' }),
     communes: z.array(z.custom<Commune>()).min(1, { error: 'Choisissez au moins une commune' }),
     numero_paiement: z.string(),
     reference_nom: champTexte(120, 'Le nom de la référence'),
     reference_telephone: champTelephone,
   })
+  .refine(confirmationIdentique, ERREUR_CONFIRMATION)
   // Vide : on paie sur le numéro de téléphone.
   .transform(({ numero_paiement, ...reste }) => ({
     ...reste,
@@ -57,6 +70,8 @@ export function InscriptionReparateur({
     defaultValues: {
       nom: '',
       telephone: '',
+      mot_de_passe: '',
+      confirmation: '',
       metiers: [],
       communes: [],
       numero_paiement: '',
@@ -65,9 +80,11 @@ export function InscriptionReparateur({
     },
   })
   const inscription = useMutation({
-    mutationFn: (donnees: z.output<typeof schema>) =>
+    mutationFn: (saisie: z.output<typeof schema>) =>
       exiger(
-        api.POST('/api/v1/auth/inscription-reparateur', { body: { jeton_inscription: jetonInscription, ...donnees } }),
+        api.POST('/api/v1/auth/inscription-reparateur', {
+          body: { jeton_inscription: jetonInscription, ...sansConfirmation(saisie) },
+        }),
       ),
   })
 
@@ -82,7 +99,12 @@ export function InscriptionReparateur({
       <p className="text-sm text-muted-foreground">
         Présentez-vous. Vous ajouterez ensuite votre photo, votre pièce d’identité et des preuves de votre métier.
       </p>
-      <Champ libelle="Votre nom" autoComplete="name" erreur={erreurs.nom?.message} {...formulaire.register('nom')} />
+      <Champ
+        libelle="Nom et prénom"
+        autoComplete="name"
+        erreur={erreurs.nom?.message}
+        {...formulaire.register('nom')}
+      />
       <Champ
         libelle="Téléphone"
         type="tel"
@@ -92,6 +114,7 @@ export function InscriptionReparateur({
         erreur={erreurs.telephone?.message}
         {...formulaire.register('telephone')}
       />
+      <ChoixMotDePasse register={formulaire.register} erreurs={erreurs} />
       <Controller
         control={formulaire.control}
         name="metiers"

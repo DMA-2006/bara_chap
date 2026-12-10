@@ -41,6 +41,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/connexion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connecter
+         * @description Connexion par adresse e-mail et mot de passe.
+         */
+        post: operations["connecter_api_v1_auth_connexion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mot-de-passe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reinitialiser Mot De Passe
+         * @description Mot de passe oublié : code reçu par e-mail (POST /auth/code), puis nouveau mot de passe.
+         */
+        post: operations["reinitialiser_mot_de_passe_api_v1_auth_mot_de_passe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/verifier": {
         parameters: {
             query?: never;
@@ -2904,6 +2944,13 @@ export interface components {
              */
             database: "ok";
         };
+        /** Identifiants */
+        Identifiants: {
+            /** Email */
+            email: string;
+            /** Mot De Passe */
+            mot_de_passe: string;
+        };
         /** ImputationLue */
         ImputationLue: {
             /**
@@ -2991,6 +3038,8 @@ export interface components {
             nom: string;
             /** Telephone */
             telephone: string;
+            /** Mot De Passe */
+            mot_de_passe: string;
             entreprise: components["schemas"]["EntrepriseCreation"];
         };
         /**
@@ -3004,6 +3053,8 @@ export interface components {
             nom: string;
             /** Telephone */
             telephone: string;
+            /** Mot De Passe */
+            mot_de_passe: string;
             /** Metiers */
             metiers: components["schemas"]["Metier"][];
             /** Communes */
@@ -3703,6 +3754,15 @@ export interface components {
              */
             delai_heures: number;
         };
+        /** Reinitialisation */
+        Reinitialisation: {
+            /** Email */
+            email: string;
+            /** Code */
+            code: string;
+            /** Mot De Passe */
+            mot_de_passe: string;
+        };
         /** RelanceLue */
         RelanceLue: {
             /**
@@ -4389,6 +4449,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connecter_api_v1_auth_connexion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Identifiants"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connexion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reinitialiser_mot_de_passe_api_v1_auth_mot_de_passe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reinitialisation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connexion"];
                 };
             };
             /** @description Validation Error */

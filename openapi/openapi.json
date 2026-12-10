@@ -71,6 +71,90 @@
     }
    }
   },
+  "/api/v1/auth/connexion": {
+   "post": {
+    "tags": [
+     "connexion"
+    ],
+    "summary": "Connecter",
+    "description": "Connexion par adresse e-mail et mot de passe.",
+    "operationId": "connecter_api_v1_auth_connexion_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Identifiants"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connexion"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/mot-de-passe": {
+   "post": {
+    "tags": [
+     "connexion"
+    ],
+    "summary": "Reinitialiser Mot De Passe",
+    "description": "Mot de passe oublié : code reçu par e-mail (POST /auth/code), puis nouveau mot de passe.",
+    "operationId": "reinitialiser_mot_de_passe_api_v1_auth_mot_de_passe_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Reinitialisation"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connexion"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/verifier": {
    "post": {
     "tags": [
@@ -1635,6 +1719,9 @@
      "required": true
     },
     "responses": {
+     "200": {
+      "description": "Preuve déjà reçue"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -1644,9 +1731,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Preuve déjà reçue"
      },
      "422": {
       "description": "Validation Error",
@@ -1852,6 +1936,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Demande déjà reçue avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -1861,9 +1948,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Demande déjà reçue avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -2566,6 +2650,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Envoi déjà reçu avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -2575,9 +2662,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Envoi déjà reçu avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -2627,6 +2711,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Envoi déjà reçu avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -2636,9 +2723,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Envoi déjà reçu avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -2688,6 +2772,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Envoi déjà reçu avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -2697,9 +2784,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Envoi déjà reçu avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -2875,6 +2959,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Réparateur déjà consulté : consultation mise à jour"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -2884,9 +2971,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Réparateur déjà consulté : consultation mise à jour"
      },
      "422": {
       "description": "Validation Error",
@@ -3256,6 +3340,9 @@
      }
     ],
     "responses": {
+     "200": {
+      "description": "Diagnostic déjà proposé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -3265,9 +3352,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Diagnostic déjà proposé"
      },
      "422": {
       "description": "Validation Error",
@@ -4346,6 +4430,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Paiement déjà saisi avec cette référence"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -4355,9 +4442,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Paiement déjà saisi avec cette référence"
      },
      "422": {
       "description": "Validation Error",
@@ -5025,6 +5109,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Photo déjà reçue avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -5034,9 +5121,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Photo déjà reçue avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -5185,6 +5269,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Complément déjà reçu"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -5194,9 +5281,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Complément déjà reçu"
      },
      "422": {
       "description": "Validation Error",
@@ -5429,6 +5513,9 @@
      }
     ],
     "responses": {
+     "200": {
+      "description": "Facture déjà émise"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -5438,9 +5525,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Facture déjà émise"
      },
      "422": {
       "description": "Validation Error",
@@ -5911,6 +5995,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Saisie déjà reçue avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -5920,9 +6007,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Saisie déjà reçue avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -6031,6 +6115,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Saisie déjà reçue avec cette clé"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -6040,9 +6127,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Saisie déjà reçue avec cette clé"
      },
      "422": {
       "description": "Validation Error",
@@ -6213,6 +6297,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Panne déjà signalée"
+     },
      "201": {
       "description": "Successful Response",
       "content": {
@@ -6230,9 +6317,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Panne déjà signalée"
      },
      "422": {
       "description": "Validation Error",
@@ -6681,16 +6765,16 @@
     "properties": {
      "montant_retenu_client": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
+      "maximum": 100000000,
+      "minimum": 0,
       "title": "Montant Retenu Client"
      },
      "indemnite_reparateur": {
       "anyOf": [
        {
         "type": "integer",
-        "maximum": 100000000.0,
-        "minimum": 0.0
+        "maximum": 100000000,
+        "minimum": 0
        },
        {
         "type": "null"
@@ -6879,8 +6963,8 @@
       "anyOf": [
        {
         "type": "integer",
-        "maximum": 100000000.0,
-        "minimum": 0.0
+        "maximum": 100000000,
+        "minimum": 0
        },
        {
         "type": "null"
@@ -6893,8 +6977,8 @@
       "anyOf": [
        {
         "type": "integer",
-        "maximum": 100000000.0,
-        "minimum": 0.0
+        "maximum": 100000000,
+        "minimum": 0
        },
        {
         "type": "null"
@@ -7544,14 +7628,14 @@
      },
      "prix_main_oeuvre": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
+      "maximum": 100000000,
+      "minimum": 0,
       "title": "Prix Main Oeuvre"
      },
      "prix_materiaux": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
+      "maximum": 100000000,
+      "minimum": 0,
       "title": "Prix Materiaux"
      }
     },
@@ -8060,8 +8144,8 @@
      },
      "prix_client": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 1.0,
+      "maximum": 100000000,
+      "minimum": 1,
       "title": "Prix Client"
      },
      "objet": {
@@ -8835,8 +8919,8 @@
       "anyOf": [
        {
         "type": "integer",
-        "maximum": 2000000000.0,
-        "minimum": 0.0
+        "maximum": 2000000000,
+        "minimum": 0
        },
        {
         "type": "null"
@@ -9069,6 +9153,26 @@
     "type": "object",
     "title": "Health"
    },
+   "Identifiants": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Mot De Passe"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "mot_de_passe"
+    ],
+    "title": "Identifiants"
+   },
    "ImputationLue": {
     "properties": {
      "id": {
@@ -9139,8 +9243,8 @@
      },
      "montant": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 1.0,
+      "maximum": 100000000,
+      "minimum": 1,
       "title": "Montant"
      }
     },
@@ -9265,6 +9369,12 @@
       "type": "string",
       "title": "Telephone"
      },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Mot De Passe"
+     },
      "entreprise": {
       "$ref": "#/components/schemas/EntrepriseCreation"
      }
@@ -9275,6 +9385,7 @@
      "jeton_inscription",
      "nom",
      "telephone",
+     "mot_de_passe",
      "entreprise"
     ],
     "title": "Inscription"
@@ -9296,6 +9407,12 @@
      "telephone": {
       "type": "string",
       "title": "Telephone"
+     },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Mot De Passe"
      },
      "metiers": {
       "items": {
@@ -9334,6 +9451,7 @@
      "jeton_inscription",
      "nom",
      "telephone",
+     "mot_de_passe",
      "metiers",
      "communes",
      "numero_paiement",
@@ -10087,8 +10205,8 @@
       "anyOf": [
        {
         "type": "number",
-        "maximum": 90.0,
-        "minimum": -90.0
+        "maximum": 90,
+        "minimum": -90
        },
        {
         "type": "null"
@@ -10100,8 +10218,8 @@
       "anyOf": [
        {
         "type": "number",
-        "maximum": 180.0,
-        "minimum": -180.0
+        "maximum": 180,
+        "minimum": -180
        },
        {
         "type": "null"
@@ -11021,8 +11139,8 @@
      },
      "montant": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 1.0,
+      "maximum": 100000000,
+      "minimum": 1,
       "title": "Montant"
      },
      "moyen": {
@@ -11037,8 +11155,8 @@
      },
      "frais": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
+      "maximum": 100000000,
+      "minimum": 0,
       "title": "Frais",
       "default": 0
      },
@@ -11136,8 +11254,8 @@
     "properties": {
      "valeur": {
       "type": "integer",
-      "maximum": 2000000000.0,
-      "minimum": 0.0,
+      "maximum": 2000000000,
+      "minimum": 0,
       "title": "Valeur"
      }
     },
@@ -11288,20 +11406,20 @@
     "properties": {
      "prix_main_oeuvre": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 1.0,
+      "maximum": 100000000,
+      "minimum": 1,
       "title": "Prix Main Oeuvre"
      },
      "prix_materiaux": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
+      "maximum": 100000000,
+      "minimum": 0,
       "title": "Prix Materiaux"
      },
      "delai_heures": {
       "type": "integer",
-      "maximum": 720.0,
-      "minimum": 1.0,
+      "maximum": 720,
+      "minimum": 1,
       "title": "Delai Heures",
       "description": "Délai pour intervenir"
      }
@@ -11314,6 +11432,33 @@
      "delai_heures"
     ],
     "title": "PrixPropose"
+   },
+   "Reinitialisation": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[0-9]{6}$",
+      "title": "Code"
+     },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Mot De Passe"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email",
+     "code",
+     "mot_de_passe"
+    ],
+    "title": "Reinitialisation"
    },
    "RelanceLue": {
     "properties": {
@@ -11801,8 +11946,8 @@
      },
      "montant": {
       "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 1.0,
+      "maximum": 100000000,
+      "minimum": 1,
       "title": "Montant"
      },
      "motif": {
