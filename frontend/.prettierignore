@@ -1,0 +1,12 @@
+# Fichiers générés
+src/api/schema.d.ts
+src/routeTree.gen.ts
+openapi/
+dist/
+dev-dist/
+coverage/
+playwright-report/
+test-results/
+outils/openapi/node_modules/
+package-lock.json
+outils/openapi/package-lock.json

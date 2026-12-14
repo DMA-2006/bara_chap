@@ -19,6 +19,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Le back vit dans backend/ (le front a son propre workflow : frontend.yml).
+defaults:
+  run:
+    working-directory: backend
+
 jobs:
   qualite:
     name: Style et règles de sécurité

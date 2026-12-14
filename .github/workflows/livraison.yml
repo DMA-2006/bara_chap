@@ -43,7 +43,7 @@ jobs:
         run: |
           # Le registre n'accepte que des minuscules.
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --target api -t "$image:$COMMIT" .
+          docker build --target api -t "$image:$COMMIT" backend
           docker push "$image:$COMMIT"
           docker tag "$image:$COMMIT" "$image:latest"
           docker push "$image:latest"
