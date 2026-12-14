@@ -82,7 +82,8 @@ class Message(Base):
         # Le client et le réparateur parlent à BARA'CHAP, pas à une personne nommée.
         if self.auteur.role in (Role.OPERATEUR, Role.ADMIN):
             return "barachap"
-        return self.auteur.role.value
+        # Un compte client et prestataire parle en client dans le fil client.
+        return Role.CLIENT.value if self.canal == Canal.CLIENT else Role.REPARATEUR.value
 
 
 class PieceJointe(Base):

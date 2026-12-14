@@ -5,12 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Mission } from '@/api/reparateur'
 import { baseEnvois } from '@/lib/file-envoi'
+import { plusCodeCourt } from '@/lib/geo/pluscode'
 import { afficherAvecRouteur } from '@/test/routeur'
 import { serveur, url } from '@/test/serveur'
 
 import { MissionChantier } from './MissionChantier'
 
 // La compression passe par un canvas, absent de jsdom : on garde la photo telle quelle.
+// Leaflet a besoin d'un vrai navigateur (ResizeObserver, tailles) : la carte est testée à part.
+vi.mock('@/composants/carte/CarteIntegree', () => ({ CarteIntegree: () => null }))
 vi.mock('@/lib/photo', () => ({ compresserPhoto: async (photo: File) => photo }))
 
 const MISSION: Mission = {
@@ -67,7 +70,13 @@ describe('MissionChantier', () => {
     await afficherAvecRouteur(<MissionChantier missionId="i1" />)
 
     expect(await screen.findByText('1. Photos avant travaux')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Itinéraire' })).toHaveAttribute('href', MISSION.lieu!.lien_carte)
+    // Y aller sans quitter l'application : aucun lien vers une application de cartes.
+    expect(screen.getByRole('heading', { name: 'Y aller' })).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(plusCodeCourt(5.36, -3.97).replace('+', '\\+')))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+2250700000021')
+    for (const lien of screen.queryAllByRole('link')) {
+      expect(lien.getAttribute('href') ?? '').not.toMatch(/google|waze|maps\.apple/)
+    }
     const demarrer = screen.getByRole('button', { name: 'Démarrer les travaux' })
     expect(demarrer).toBeDisabled()
 

@@ -1,36 +1,49 @@
+/**
+ * Mes demandes (v5) : recherche, puces d'avancement et de service, puis une liste groupée iOS
+ * (service en tuile colorée, référence et commune, pastille d'état). Les filtres vivent dans
+ * l'adresse pour survivre au retour arrière.
+ */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, ClipboardList, Clock, Plus } from 'lucide-react'
+import { CloudArrowUp, Plus } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 
-import { type Demande, METIERS, requeteDemandes } from '@/api/demandes'
+import { type Demande, type Metier, METIERS, requeteDemandes } from '@/api/demandes'
 import { requeteDevisClient, statutAffiche } from '@/api/devis-client'
 import { messageErreur } from '@/api/erreurs'
+import { BarreRecherche } from '@/composants/BarreRecherche'
+import { TuileMetier } from '@/composants/TuileMetier'
 import { Alerte } from '@/composants/ui/alerte'
-import { ICONES_METIERS } from '@/composants/icones-metiers'
 import { Bouton } from '@/composants/ui/bouton'
+import { Chargement, EtatVide } from '@/composants/ui/etat'
+import { GrandTitre } from '@/composants/ui/grand-titre'
+import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
+import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { abandonnerEnvoi, type Envoi } from '@/lib/file-envoi'
-import { formaterDateHeure } from '@/lib/formats'
 import { cn } from '@/lib/utils'
-import { useEnvois } from '@/lib/reseau'
 import { COMMUNES } from '@/lib/validation'
 
 import { BadgeStatut } from './BadgeStatut'
+import { correspondEtat, type Etat, ETATS, filtrerDemandes, type FiltresDemandes, filtresActifs } from './filtres'
+import { useEnvoisDemandes } from './suivi'
 
 /** Une demande gardée sur le téléphone, pas encore reçue par BARA'CHAP. */
-function DemandeEnAttente({ envoi, fichiers }: { envoi: Envoi; fichiers: number }) {
+export function DemandeEnAttente({ envoi, fichiers }: { envoi: Envoi; fichiers: number }) {
   const refusee = envoi.etat === 'refuse'
   return (
-    <li className="space-y-2 rounded-lg border bg-background border-dashed p-4">
-      <div className="flex items-center gap-2">
-        <Clock className="size-4 text-muted-foreground" aria-hidden />
-        <span className="flex-1 font-medium">{envoi.libelle}</span>
-        <span className="text-xs text-muted-foreground">{refusee ? 'Refusée' : 'En attente d’envoi'}</span>
+    <li className="space-y-3 rounded-2xl border-2 border-dashed border-info/30 bg-card p-4">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 animate-pulse items-center justify-center rounded-[12px] bg-info/12 text-info-fonce">
+          <CloudArrowUp className="size-5" weight="fill" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold">{envoi.libelle}</p>
+          <p className="text-[13px] text-muted-foreground">
+            {refusee ? 'Refusée' : 'En attente d’envoi'}
+            {fichiers > 0 && ` · ${fichiers} fichier${fichiers > 1 ? 's' : ''} joint${fichiers > 1 ? 's' : ''}`}
+          </p>
+        </div>
       </div>
-      {fichiers > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {fichiers} fichier{fichiers > 1 ? 's' : ''} joint{fichiers > 1 ? 's' : ''}
-        </p>
-      )}
       {refusee ? (
         <>
           <Alerte>{envoi.erreur?.message}</Alerte>
@@ -39,120 +52,213 @@ function DemandeEnAttente({ envoi, fichiers }: { envoi: Envoi; fichiers: number 
           </Bouton>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">Elle partira automatiquement dès que le réseau le permet.</p>
+        <p className="text-[13px] text-muted-foreground">Elle part toute seule dès que le réseau revient.</p>
       )}
     </li>
   )
 }
 
-function CarteDemande({ demande }: { demande: Demande }) {
-  // Seul « devis envoyé » peut cacher un accord : on ne lit les devis que pour celles-là.
+/** Une ligne de la liste : le devis n'est lu que pour « devis envoyé » (il peut cacher un accord). */
+export function LigneDemande({ demande, avecReference = false }: { demande: Demande; avecReference?: boolean }) {
   const { data: devis = [] } = useQuery({
     ...requeteDevisClient(demande.id),
     enabled: demande.statut === 'DEVIS_ENVOYE',
   })
+  const statut = statutAffiche(demande.statut, devis)
   return (
-    <li>
-      <Link
-        to="/client/demandes/$demandeId"
-        params={{ demandeId: demande.id }}
-        className="flex items-center gap-3 rounded-3xl border bg-card p-4 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{METIERS[demande.categorie]}</span>
-            <BadgeStatut statut={statutAffiche(demande.statut, devis)} />
-          </div>
-          <p className="line-clamp-2 text-sm text-muted-foreground">{demande.description}</p>
-          <p className="text-xs text-muted-foreground">
-            {demande.reference} · {COMMUNES[demande.commune]} · {formaterDateHeure(demande.cree_le)}
-          </p>
-        </div>
-        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-      </Link>
-    </li>
+    <LigneListe
+      visuel={<TuileMetier metier={demande.categorie} taille="md" className="size-11 rounded-[13px]" />}
+      titre={<span className="line-clamp-1">{demande.description}</span>}
+      sousTitre={
+        <span className="mt-1 flex min-w-0 items-center gap-2">
+          {/* Au téléphone, la pastille passe sous le titre pour lui laisser la place. */}
+          <BadgeStatut statut={statut} className="sm:hidden" />
+          <span className="min-w-0 truncate">
+            <span className="font-semibold text-foreground/80">{METIERS[demande.categorie]}</span>
+            {avecReference && ` · ${demande.reference}`}
+            {` · ${COMMUNES[demande.commune].replace(/^Abidjan · /, '')} · ${jourCourt.format(new Date(demande.cree_le))}`}
+          </span>
+        </span>
+      }
+      valeur={<BadgeStatut statut={statut} className="hidden sm:inline-flex" />}
+      lien={{ to: '/client/demandes/$demandeId', params: { demandeId: demande.id } }}
+      className="[&_.separateur]:min-h-[72px]"
+    />
   )
 }
 
-export function ListeDemandes() {
+/** Une puce de filtre : rouge plein quand elle est choisie. */
+function Puce({ actif, onClick, children }: { actif: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={actif}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        actif ? 'bg-primary text-white shadow-rouge' : 'bg-card text-foreground/75 shadow-carte hover:text-foreground',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** « 10 déc. » : la date courte d'une ligne. */
+const jourCourt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Abidjan' })
+
+const rangeePuces = '-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:flex-wrap'
+
+export function ListeDemandes({
+  filtres,
+  surFiltres,
+}: {
+  filtres: FiltresDemandes
+  surFiltres: (filtres: FiltresDemandes) => void
+}) {
   const { data: demandes, isPending, isError, error, refetch } = useQuery(requeteDemandes)
-  const envois = useEnvois()
-  const enAttente = envois.filter((envoi) => envoi.nature === 'demande')
+  const { enAttente, fichiersDe } = useEnvoisDemandes()
+  const etat = filtres.etat ?? 'en_cours'
+  const changer = (suite: Partial<FiltresDemandes>) => surFiltres({ ...filtres, ...suite })
+
+  const toutes = demandes ?? []
+  const visibles = filtrerDemandes(toutes, filtres)
+  // Les puces de service : ceux des demandes de l'avancement choisi (et celui déjà filtré).
+  const services = (Object.keys(METIERS) as Metier[]).filter(
+    (m) => m === filtres.service || toutes.some((d) => d.categorie === m && correspondEtat(d, etat)),
+  )
+  const actifs = filtresActifs(filtres)
 
   return (
-    <section className="space-y-6">
-      <div className="space-y-4 rounded-3xl border bg-background p-5">
-        <div>
-          <h1 className="text-xl font-semibold">Une panne ?</h1>
-          <p className="text-sm text-muted-foreground">Choisissez le métier : photos ou note vocale, et c’est parti.</p>
-        </div>
-        <ul className="grid grid-cols-4 gap-1 sm:flex sm:gap-8">
-          {ICONES_METIERS.map(({ metier, icone: Icone, couleur }) => (
-            <li key={metier}>
-              <Link
-                to="/client/demandes/nouvelle"
-                search={{ categorie: metier }}
-                className="group flex flex-col items-center gap-2 text-center"
-              >
-                <span className="flex size-16 items-center justify-center rounded-full bg-muted transition group-hover:scale-105 group-hover:bg-primary/10">
-                  <Icone className={cn('size-7', couleur)} aria-hidden />
-                </span>
-                <span className="text-xs font-medium sm:text-sm">{METIERS[metier]}</span>
-              </Link>
-            </li>
-          ))}
-          <li>
-            <Link to="/client/demandes/nouvelle" className="group flex flex-col items-center gap-2 text-center">
-              <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground transition group-hover:scale-105">
-                <Plus className="size-7" aria-hidden />
-              </span>
-              <span className="text-xs font-medium sm:text-sm">Nouvelle demande</span>
-            </Link>
-          </li>
-        </ul>
-      </div>
+    <section className="space-y-5">
+      <GrandTitre
+        retour={{ to: '/client', libelle: 'Accueil' }}
+        titre="Mes demandes"
+        action={
+          <Link
+            to="/client/demandes/nouvelle"
+            aria-label="Exposer un besoin"
+            className={cn(variantesBouton({ variante: 'marque', taille: 'icone' }))}
+          >
+            <Plus className="size-5" weight="bold" aria-hidden />
+          </Link>
+        }
+      />
 
-      <h2 className="text-lg font-semibold">Mes demandes</h2>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
+        <aside className="space-y-3 lg:sticky lg:top-6 lg:col-span-4 lg:space-y-4">
+          <BarreRecherche
+            value={filtres.q ?? ''}
+            onChange={(q) => changer({ q: q.trim() ? q : undefined })}
+            delai={250}
+            placeholder="Rechercher : fuite, Cocody…"
+            libelle="Rechercher dans mes demandes"
+          />
+          <div role="group" aria-label="Avancement" className={rangeePuces}>
+            {(Object.entries(ETATS) as [Etat, string][]).map(([cle, libelle]) => {
+              const actif = etat === cle
+              return (
+                <Puce key={cle} actif={actif} onClick={() => changer({ etat: cle === 'en_cours' ? undefined : cle })}>
+                  {libelle}
+                  {demandes && (
+                    <span
+                      className={cn(
+                        'min-w-5 rounded-full px-1.5 text-xs tabular-nums',
+                        actif ? 'bg-white/25' : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {toutes.filter((d) => correspondEtat(d, cle)).length}
+                    </span>
+                  )}
+                </Puce>
+              )
+            })}
+          </div>
+          {(services.length > 1 || filtres.service) && (
+            <div role="group" aria-label="Service" className={rangeePuces}>
+              <Puce actif={!filtres.service} onClick={() => changer({ service: undefined })}>
+                Tous
+              </Puce>
+              {services.map((m) => (
+                <Puce
+                  key={m}
+                  actif={filtres.service === m}
+                  onClick={() => changer({ service: filtres.service === m ? undefined : m })}
+                >
+                  <TuileMetier metier={m} taille="xs" className="-ml-2 size-6 rounded-full" />
+                  {METIERS[m]}
+                </Puce>
+              ))}
+            </div>
+          )}
+        </aside>
 
-      {enAttente.length > 0 && (
-        <ul className="space-y-3">
-          {enAttente.map((envoi) => (
-            <DemandeEnAttente
-              key={envoi.cle_envoi}
-              envoi={envoi}
-              fichiers={envois.filter((e) => e.parent === envoi.cle_envoi && e.nature === 'piece').length}
+        <div className="min-w-0 space-y-4 lg:col-span-8">
+          {enAttente.length > 0 && !actifs && (
+            <ul className="space-y-3">
+              {enAttente.map((envoi) => (
+                <DemandeEnAttente key={envoi.cle_envoi} envoi={envoi} fichiers={fichiersDe(envoi)} />
+              ))}
+            </ul>
+          )}
+
+          {isPending && <Chargement />}
+          {isError && !demandes && (
+            <div className="space-y-3">
+              <Alerte>{messageErreur(error)}</Alerte>
+              <Bouton variante="contour" onClick={() => void refetch()}>
+                Réessayer
+              </Bouton>
+            </div>
+          )}
+
+          {demandes && visibles.length === 0 && (filtres.q || filtres.service) && (
+            <EtatVide
+              illustration="magnifying-glass-tilted-left"
+              titre="Aucun résultat"
+              texte={filtres.q ? <>Rien pour « {filtres.q} ».</> : 'Rien avec ces filtres.'}
+              action={
+                <Bouton variante="contour" taille="petite" onClick={() => surFiltres({})}>
+                  Effacer les filtres
+                </Bouton>
+              }
             />
-          ))}
-        </ul>
-      )}
+          )}
 
-      {isPending && <p className="text-sm text-muted-foreground">Chargement…</p>}
-      {isError && !demandes && (
-        <div className="space-y-3">
-          <Alerte>{messageErreur(error)}</Alerte>
-          <Bouton variante="contour" onClick={() => void refetch()}>
-            Réessayer
-          </Bouton>
+          {demandes && visibles.length === 0 && !filtres.q && !filtres.service && (
+            <EtatVide
+              mascotte
+              titre={etat === 'terminees' ? 'Aucune demande terminée' : 'Aucune demande pour l’instant'}
+              texte="Vos demandes s’afficheront ici."
+              action={
+                etat === 'terminees' ? (
+                  <Bouton variante="contour" taille="petite" onClick={() => surFiltres({})}>
+                    Voir les demandes en cours
+                  </Bouton>
+                ) : (
+                  <Link to="/client/demandes/nouvelle" className={variantesBouton({ taille: 'petite' })}>
+                    <Plus className="size-4" aria-hidden /> Exposer un besoin
+                  </Link>
+                )
+              }
+            />
+          )}
+
+          {visibles.length > 0 && (
+            <ListeGroupee
+              titre={
+                <span role="status">
+                  {visibles.length} demande{visibles.length > 1 ? 's' : ''}
+                </span>
+              }
+            >
+              {visibles.map((demande) => (
+                <LigneDemande key={demande.id} demande={demande} />
+              ))}
+            </ListeGroupee>
+          )}
         </div>
-      )}
-
-      {demandes && demandes.length === 0 && enAttente.length === 0 && (
-        <div className="space-y-2 rounded-3xl border border-dashed bg-background p-8 text-center">
-          <ClipboardList className="mx-auto size-10 text-muted-foreground/60" aria-hidden />
-          <p className="font-medium">Aucune demande pour l’instant</p>
-          <p className="text-sm text-muted-foreground">
-            Vos demandes s’afficheront ici, avec leur avancement : devis, réparateur, travaux.
-          </p>
-        </div>
-      )}
-
-      {demandes && demandes.length > 0 && (
-        <ul className="space-y-3">
-          {demandes.map((demande) => (
-            <CarteDemande key={demande.id} demande={demande} />
-          ))}
-        </ul>
-      )}
+      </div>
     </section>
   )
 }

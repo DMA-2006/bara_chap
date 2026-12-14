@@ -14,9 +14,12 @@ function PageMotDePasseOublie() {
   return (
     <CadreAcces
       titre="Mot de passe oublié"
-      sousTitre="Choisissez-en un nouveau en quelques secondes."
+      sousTitre="Un code par e-mail, et c’est réglé."
       pied={
-        <Link to="/connexion" className="font-semibold text-primary hover:underline">
+        <Link
+          to="/connexion"
+          className="font-semibold text-primary-fonce underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary"
+        >
           Retour à la connexion
         </Link>
       }

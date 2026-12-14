@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ImageOff } from 'lucide-react'
+import { ImageBroken } from '@phosphor-icons/react'
 
 import { requeteContenuPiece } from '@/api/demandes'
 import type { Schema } from '@/api/types'
@@ -14,18 +14,18 @@ export function VignettePiece({ piece }: { piece: Schema<'PieceResume'> }) {
     return adresse ? (
       <audio controls src={adresse} className="h-10 w-full" />
     ) : (
-      <div className="h-10 animate-pulse rounded-md bg-muted" />
+      <div className="h-10 animate-pulse rounded-full bg-muted" />
     )
   }
   return (
-    <div className="aspect-square overflow-hidden rounded-md border bg-muted">
+    <div className="aspect-square overflow-hidden rounded-2xl bg-muted ring-1 ring-black/5">
       {adresse ? (
-        <a href={adresse} target="_blank" rel="noreferrer" aria-label="Agrandir la photo">
-          <img src={adresse} alt="" className="size-full object-cover" />
+        <a href={adresse} target="_blank" rel="noreferrer" aria-label="Agrandir la photo" className="block size-full">
+          <img src={adresse} alt="" className="size-full object-cover transition-transform hover:scale-105" />
         </a>
       ) : isError ? (
         <div className="flex size-full items-center justify-center text-muted-foreground">
-          <ImageOff className="size-6" aria-label="Photo indisponible hors ligne" />
+          <ImageBroken className="size-6" aria-label="Photo indisponible hors ligne" />
         </div>
       ) : (
         <div className="size-full animate-pulse" />

@@ -17,7 +17,7 @@ from app.core.horloge import maintenant
 from app.core.lots import Bilan
 from app.core.stockage import get_stockage
 from app.modules.auth import service as auth
-from app.modules.auth.courriel import get_envoi_courriel
+from app.modules.auth.courriel import envoi_pour
 from app.modules.devis import service as devis
 from app.modules.factures import relances
 from app.modules.interventions import service as interventions
@@ -56,12 +56,12 @@ TACHES = {
         Tache(
             "envoyer-notifications",
             "Envoyer les notifications par e-mail qui n'ont pas pu partir tout de suite",
-            lambda db: notifications.envoyer_les_notifications(db, get_envoi_courriel),
+            lambda db: notifications.envoyer_les_notifications(db, lambda: envoi_pour(db)),
         ),
         Tache(
             "relancer-impayes",
             "Envoyer les relances de paiement par e-mail (RG11)",
-            lambda db: relances.envoyer_les_relances(db, get_envoi_courriel),
+            lambda db: relances.envoyer_les_relances(db, lambda: envoi_pour(db)),
         ),
         Tache("purger", "Effacer les codes de connexion et les connexions périmés", auth.purger),
         Tache(

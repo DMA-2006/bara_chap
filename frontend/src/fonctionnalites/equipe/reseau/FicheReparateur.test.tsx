@@ -1,13 +1,18 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import type { DossierCandidat, ReparateurInterne } from '@/api/reseau-reparateurs'
+import type { DossierCandidat, ProfilPrestataire, ReparateurInterne } from '@/api/reseau-reparateurs'
 import { afficherAvecRouteur } from '@/test/routeur'
 import { serveur, url } from '@/test/serveur'
 
 import { FicheReparateur } from './FicheReparateur'
+
+// Leaflet a besoin d'un vrai navigateur (ResizeObserver, tailles) : ici, on ne garde que le nom de la carte.
+vi.mock('@/composants/carte/CarteIntegree', () => ({
+  CarteIntegree: ({ libelle }: { libelle: string }) => <div role="img" aria-label={libelle} />,
+}))
 
 const FICHE: ReparateurInterne = {
   id: 'r1',
@@ -48,6 +53,29 @@ const DOSSIER: DossierCandidat = {
   identite_verifiee_le: null,
 }
 
+const PROFIL: ProfilPrestataire = {
+  id: 'r1',
+  nom: 'Bamba Froid',
+  metiers: ['climatisation'],
+  communes: ['yopougon'],
+  description: 'Climatiseurs : pose, recharge de gaz et entretien.',
+  disponible: true,
+  horaires: [
+    { jour: 'lun', debut: '08:00', fin: '12:00' },
+    { jour: 'lun', debut: '14:00', fin: '18:00' },
+    { jour: 'sam', debut: '09:00', fin: '13:00' },
+  ],
+  telephone: '+2250700000031',
+  a_photo: false,
+  nb_missions_terminees: 7,
+  membre_depuis: '2026-03-10T10:00:00Z',
+  badges: ['telephone', 'reference'],
+  distance_km: null,
+  distance_approx: true,
+  position_approx: { latitude: 5.34, longitude: -4.085 },
+  realisations: [{ id: 'ph1', legende: 'Split posé à Yopougon', cree_le: '2026-12-01T10:00:00Z' }],
+}
+
 function brancher() {
   let dossier = DOSSIER
   const appels: { chemin: string; corps: unknown }[] = []
@@ -60,6 +88,8 @@ function brancher() {
       HttpResponse.json({ ...FICHE, ...dossier, score_interne: null, actif: true }),
     ),
     http.get(url('/api/v1/admin/reparateurs/r1/dossier'), () => HttpResponse.json(dossier)),
+    http.get(url('/api/v1/prestataires/r1'), () => HttpResponse.json(PROFIL)),
+    http.get(url('/api/v1/prestataires/r1/realisations/ph1'), () => new HttpResponse(null, { status: 404 })),
     http.patch(url('/api/v1/admin/reparateurs/r1'), async ({ request }) => {
       await noter('modifier', request.clone())
       dossier = { ...dossier, ...((await request.json()) as Partial<DossierCandidat>) }
@@ -126,5 +156,20 @@ describe('FicheReparateur', () => {
     expect(await screen.findByText('Bamba Froid')).toBeInTheDocument()
     expect(screen.getByText(/Seul un administrateur examine les candidatures/)).toBeInTheDocument()
     expect(screen.queryByText('Dossier de candidature')).not.toBeInTheDocument()
+  })
+
+  it('montre le profil public : badges, description, horaires, réalisations', async () => {
+    brancher()
+    await afficherAvecRouteur(<FicheReparateur reparateurId="r1" role="operateur" />)
+
+    expect(await screen.findByText('Climatiseurs : pose, recharge de gaz et entretien.')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Carte de la zone du réparateur' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Badges de confiance' })).toHaveTextContent(
+      'Téléphone renseignéRéférence renseignée',
+    )
+    expect(screen.getByText('08:00 – 12:00, 14:00 – 18:00')).toBeInTheDocument()
+    expect(screen.getByText('Samedi')).toBeInTheDocument()
+    expect(screen.getByText('Missions réalisées').previousSibling).toHaveTextContent('7')
+    expect(screen.getByText('Split posé à Yopougon')).toBeInTheDocument()
   })
 })

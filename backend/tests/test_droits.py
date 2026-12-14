@@ -14,25 +14,40 @@ ROUTES_PUBLIQUES = {
     "/api/v1/auth/verifier",
     "/api/v1/auth/inscription",
     "/api/v1/auth/inscription-reparateur",
+    "/api/v1/auth/creer-compte",
     "/api/v1/auth/connexion",
     "/api/v1/auth/mot-de-passe",
+    # Commune la plus proche d'un point : utile avant l'inscription, calcul local.
+    "/api/v1/geo/commune",
 }
 
 ID = uuid.uuid4()
 PERSONNEL = {Role.OPERATEUR, Role.ADMIN}
 ADMIN = {Role.ADMIN}
 CLIENT_ET_PERSONNEL = {Role.CLIENT, *PERSONNEL}
+PUBLIC = {Role.CLIENT, Role.REPARATEUR}
 
 # (méthode, chemin) : rôles autorisés
 DROITS = {
     ("GET", "/moi"): set(Role),
     ("POST", "/auth/deconnexion"): set(Role),
     ("PATCH", "/moi/entreprise"): {Role.CLIENT},
+    # Mon compte : profil, photo et code secret pour tous ; capacités pour le public.
+    ("PATCH", "/moi"): set(Role),
+    ("PUT", "/moi/photo"): set(Role),
+    ("GET", "/utilisateurs/{utilisateur_id}/photo"): set(Role),
+    ("PUT", "/moi/code-secret"): set(Role),
+    ("POST", "/moi/client"): PUBLIC,
+    ("POST", "/moi/prestataire"): PUBLIC,
+    ("PUT", "/moi/numero-paiement"): {Role.REPARATEUR},
     ("GET", "/entreprises"): PERSONNEL,
     ("GET", "/entreprises/{entreprise_id}"): PERSONNEL,
     ("GET", "/reparateurs"): PERSONNEL,
     ("GET", "/reparateurs/{reparateur_id}"): PERSONNEL,
     ("PATCH", "/admin/entreprises/{entreprise_id}"): ADMIN,
+    ("GET", "/admin/courriel"): ADMIN,
+    ("PUT", "/admin/courriel"): ADMIN,
+    ("POST", "/admin/courriel/test"): ADMIN,
     ("GET", "/admin/utilisateurs"): ADMIN,
     ("POST", "/admin/utilisateurs"): ADMIN,
     ("PATCH", "/admin/utilisateurs/{utilisateur_id}"): ADMIN,
@@ -150,6 +165,23 @@ DROITS = {
     ("GET", "/demandes/{demande_id}/garantie"): CLIENT_ET_PERSONNEL,
     ("POST", "/demandes/{demande_id}/garantie/{retour_id}/planifier"): PERSONNEL,
     ("POST", "/demandes/{demande_id}/garantie/{retour_id}/cloturer"): PERSONNEL,
+    # Profils & marché : annuaire pour tout compte connecté, profil et opportunités pour le
+    # prestataire, intérêts et activité globale pour l'équipe.
+    ("GET", "/prestataires"): set(Role),
+    ("GET", "/prestataires/{prestataire_id}"): set(Role),
+    ("GET", "/prestataires/{prestataire_id}/photo"): set(Role),
+    ("GET", "/prestataires/{prestataire_id}/realisations/{photo_id}"): set(Role),
+    ("GET", "/moi/prestataire"): {Role.REPARATEUR},
+    ("PATCH", "/moi/prestataire"): {Role.REPARATEUR},
+    ("PUT", "/moi/position"): {Role.REPARATEUR},
+    ("POST", "/moi/realisations"): {Role.REPARATEUR},
+    ("DELETE", "/moi/realisations/{photo_id}"): {Role.REPARATEUR},
+    ("GET", "/moi/opportunites"): {Role.REPARATEUR},
+    ("POST", "/moi/opportunites/{demande_id}/interet"): {Role.REPARATEUR},
+    ("DELETE", "/moi/opportunites/{demande_id}/interet"): {Role.REPARATEUR},
+    ("GET", "/demandes/{demande_id}/interets"): PERSONNEL,
+    ("GET", "/moi/activite"): set(Role),
+    ("GET", "/admin/activite"): PERSONNEL,
 }
 
 
@@ -177,6 +209,8 @@ def url(chemin: str) -> str:
         retenue_id=ID,
         imputation_id=ID,
         retour_id=ID,
+        prestataire_id=ID,
+        photo_id=ID,
         cle="inconnue",
     )
 

@@ -32,22 +32,82 @@ export function champTexte(longueurMax: number, nom: string) {
     .max(longueurMax, { error: `${nom} : ${longueurMax} caractères au plus` })
 }
 
-/** Libellés des communes. Le type oblige à suivre la liste du back. */
+/**
+ * Libellés des communes et villes, dans l'ordre d'affichage : le district d'Abidjan, puis
+ * l'intérieur du pays. Le type oblige à suivre la liste du back.
+ */
 export const COMMUNES: Readonly<Record<Commune, string>> = {
-  abobo: 'Abobo',
-  adjame: 'Adjamé',
-  anyama: 'Anyama',
-  attecoube: 'Attécoubé',
-  bingerville: 'Bingerville',
-  cocody: 'Cocody',
-  koumassi: 'Koumassi',
-  marcory: 'Marcory',
-  plateau: 'Plateau',
-  port_bouet: 'Port-Bouët',
-  songon: 'Songon',
-  treichville: 'Treichville',
-  yopougon: 'Yopougon',
+  abobo: 'Abidjan · Abobo',
+  adjame: 'Abidjan · Adjamé',
+  anyama: 'Abidjan · Anyama',
+  attecoube: 'Abidjan · Attécoubé',
+  bingerville: 'Abidjan · Bingerville',
+  cocody: 'Abidjan · Cocody',
+  koumassi: 'Abidjan · Koumassi',
+  marcory: 'Abidjan · Marcory',
+  plateau: 'Abidjan · Plateau',
+  port_bouet: 'Abidjan · Port-Bouët',
+  songon: 'Abidjan · Songon',
+  treichville: 'Abidjan · Treichville',
+  yopougon: 'Abidjan · Yopougon',
+  abengourou: 'Abengourou',
+  aboisso: 'Aboisso',
+  adzope: 'Adzopé',
+  agboville: 'Agboville',
+  assinie: 'Assinie',
+  bondoukou: 'Bondoukou',
+  bongouanou: 'Bongouanou',
+  bouafle: 'Bouaflé',
+  bouake: 'Bouaké',
+  bouna: 'Bouna',
+  boundiali: 'Boundiali',
+  dabou: 'Dabou',
+  daloa: 'Daloa',
+  danane: 'Danané',
+  dimbokro: 'Dimbokro',
+  divo: 'Divo',
+  duekoue: 'Duékoué',
+  ferkessedougou: 'Ferkessédougou',
+  gagnoa: 'Gagnoa',
+  grand_bassam: 'Grand-Bassam',
+  grand_lahou: 'Grand-Lahou',
+  guiglo: 'Guiglo',
+  issia: 'Issia',
+  jacqueville: 'Jacqueville',
+  katiola: 'Katiola',
+  korhogo: 'Korhogo',
+  lakota: 'Lakota',
+  man: 'Man',
+  mankono: 'Mankono',
+  odienne: 'Odienné',
+  oume: 'Oumé',
+  san_pedro: 'San-Pédro',
+  sassandra: 'Sassandra',
+  seguela: 'Séguéla',
+  sinfra: 'Sinfra',
+  soubre: 'Soubré',
+  tiassale: 'Tiassalé',
+  touba: 'Touba',
+  toumodi: 'Toumodi',
+  yamoussoukro: 'Yamoussoukro',
 }
+
+/** Les communes du district d'Abidjan. */
+export const COMMUNES_ABIDJAN = [
+  'abobo',
+  'adjame',
+  'anyama',
+  'attecoube',
+  'bingerville',
+  'cocody',
+  'koumassi',
+  'marcory',
+  'plateau',
+  'port_bouet',
+  'songon',
+  'treichville',
+  'yopougon',
+] as const satisfies readonly Commune[]
 
 export const champCommune = z.enum(Object.keys(COMMUNES) as [Commune, ...Commune[]], {
   error: 'Choisissez une commune',
@@ -75,11 +135,4 @@ export function confirmationIdentique(saisie: { mot_de_passe: string; confirmati
 export const ERREUR_CONFIRMATION = {
   path: ['confirmation'],
   error: 'Les deux mots de passe ne sont pas identiques',
-}
-
-/** La saisie sans la confirmation, qui ne part pas au back. */
-export function sansConfirmation<T extends { confirmation: string }>(saisie: T): Omit<T, 'confirmation'> {
-  const copie: Partial<T> = { ...saisie }
-  delete copie.confirmation
-  return copie as Omit<T, 'confirmation'>
 }

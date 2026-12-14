@@ -1,11 +1,20 @@
+import { CaretDown } from '@phosphor-icons/react'
 import { type ComponentProps, useId } from 'react'
 
 import { cn } from '@/lib/utils'
 
-const classesSaisie =
-  'h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive'
+import { classesLibelle, classesSaisie } from './saisie'
 
 type ChampProps = ComponentProps<'input'> & { libelle: string; erreur?: string | undefined; aide?: string }
+
+function Message({ id, erreur, aide }: { id: string; erreur?: string | undefined; aide?: string | undefined }) {
+  if (!erreur && !aide) return null
+  return (
+    <p id={id} className={cn('text-[13px]', erreur ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+      {erreur ?? aide}
+    </p>
+  )
+}
 
 /** Libellé, saisie et message d'erreur reliés pour les lecteurs d'écran. */
 export function Champ({ libelle, erreur, aide, className, id, ...props }: ChampProps) {
@@ -13,22 +22,18 @@ export function Champ({ libelle, erreur, aide, className, id, ...props }: ChampP
   const identifiant = id ?? genere
   const idMessage = `${identifiant}-message`
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={identifiant} className="text-sm font-medium">
+    <div className="space-y-2">
+      <label htmlFor={identifiant} className={classesLibelle}>
         {libelle}
       </label>
       <input
         id={identifiant}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={erreur || aide ? idMessage : undefined}
-        className={cn(classesSaisie, className)}
+        className={cn(classesSaisie, 'h-12', className)}
         {...props}
       />
-      {(erreur || aide) && (
-        <p id={idMessage} className={cn('text-sm', erreur ? 'text-destructive' : 'text-muted-foreground')}>
-          {erreur ?? aide}
-        </p>
-      )}
+      <Message id={idMessage} erreur={erreur} aide={aide} />
     </div>
   )
 }
@@ -36,36 +41,40 @@ export function Champ({ libelle, erreur, aide, className, id, ...props }: ChampP
 type ChoixProps = ComponentProps<'select'> & {
   libelle: string
   erreur?: string | undefined
+  aide?: string
   options: Readonly<Record<string, string>>
 }
 
-export function Choix({ libelle, erreur, options, className, id, ...props }: ChoixProps) {
+export function Choix({ libelle, erreur, aide, options, className, id, ...props }: ChoixProps) {
   const genere = useId()
   const identifiant = id ?? genere
+  const idMessage = `${identifiant}-message`
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={identifiant} className="text-sm font-medium">
+    <div className="space-y-2">
+      <label htmlFor={identifiant} className={classesLibelle}>
         {libelle}
       </label>
-      <select
-        id={identifiant}
-        aria-invalid={erreur ? true : undefined}
-        aria-describedby={erreur ? `${identifiant}-message` : undefined}
-        className={cn(classesSaisie, className)}
-        {...props}
-      >
-        <option value="">Choisir…</option>
-        {Object.entries(options).map(([valeur, texte]) => (
-          <option key={valeur} value={valeur}>
-            {texte}
-          </option>
-        ))}
-      </select>
-      {erreur && (
-        <p id={`${identifiant}-message`} className="text-sm text-destructive">
-          {erreur}
-        </p>
-      )}
+      <div className="relative">
+        <select
+          id={identifiant}
+          aria-invalid={erreur ? true : undefined}
+          aria-describedby={erreur || aide ? idMessage : undefined}
+          className={cn(classesSaisie, 'h-12 appearance-none pr-11', className)}
+          {...props}
+        >
+          <option value="">Choisir…</option>
+          {Object.entries(options).map(([valeur, texte]) => (
+            <option key={valeur} value={valeur}>
+              {texte}
+            </option>
+          ))}
+        </select>
+        <CaretDown
+          className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+      </div>
+      <Message id={idMessage} erreur={erreur} aide={aide} />
     </div>
   )
 }

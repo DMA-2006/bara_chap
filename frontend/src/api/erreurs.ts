@@ -35,6 +35,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   non_authentifie: 'Votre session a expiré. Reconnectez-vous.',
   donnees_invalides: 'Certaines informations sont invalides.',
   erreur_inattendue: 'Une erreur est survenue. Réessayez.',
+  // Inscription (POST /auth/creer-compte)
+  inscription_expiree: 'La vérification de votre adresse a expiré. Demandez un nouveau code.',
+  email_deja_utilise: 'Cette adresse e-mail a déjà un compte. Connectez-vous, ou utilisez « Mot de passe oublié ».',
+  reference_invalide: 'La personne qui vous recommande doit être quelqu’un d’autre que vous.',
 }
 
 export function messageDuCode(code: string, repli?: string): string {

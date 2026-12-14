@@ -7,7 +7,7 @@ adapter et à vérifier sur la machine réelle.
 
 | Sujet | Pourquoi |
 |---|---|
-| **Serveur SMTP** | Les codes de connexion **et les relances de paiement** partent par e-mail. Sans `SMTP_HOTE`, l'envoi est refusé en mode `prod` : personne ne peut se connecter et aucune relance ne part. Voir « E-mail des codes de connexion » plus bas |
+| **Compte d'envoi des e-mails** | Les codes d'inscription et de mot de passe oublié, les notifications **et les relances de paiement** partent par e-mail. Sans compte réglé (Équipe → E-mails, ou `SMTP_HOTE`), l'envoi est refusé en mode `prod` : personne ne peut s'inscrire et aucune relance ne part. Voir « E-mail des codes de connexion » plus bas |
 | Factures | Ni TVA, ni avoir, ni PDF : modèle et fiscalité à valider avec un comptable |
 | Données personnelles | Loi ivoirienne et démarches ARTCI à vérifier ; décider qui accède aux pièces d'identité et combien de temps les garder |
 | Frais de paiement | Les demander au fournisseur et régler `frais_encaissement_taux`, `frais_reversement_taux` |
@@ -54,7 +54,18 @@ Il se connecte ensuite avec son adresse et ce mot de passe.
 ## E-mail des codes de connexion
 
 Les codes de connexion et les relances de paiement sont envoyés par SMTP
-(`app/modules/auth/courriel.py`). Un e-mail coûte rien ou presque, contrairement au SMS que le
+(`app/modules/auth/courriel.py`).
+
+**Le plus simple : la page Équipe → E-mails**, réservée aux administrateurs. On y choisit Gmail,
+Brevo ou un autre serveur, on saisit l'identifiant et le mot de passe une seule fois ; l'API
+vérifie la connexion avant d'enregistrer, chiffre le mot de passe en base (`CLE_CHIFFREMENT`) et
+propose un e-mail d'essai. Rien à écrire dans le `.env`. Les variables `SMTP_*` restent possibles
+pour une installation automatisée ; le réglage fait dans l'application passe avant elles.
+
+Pour Gmail, il faut une adresse dédiée (par exemple `barachap.ci@gmail.com`), la validation en
+deux étapes activée, puis un **mot de passe d'application** créé sur
+<https://myaccount.google.com/apppasswords>. C'est un bon départ tant qu'il n'y a pas de domaine ;
+passer à Brevo et à une adresse du domaine dès qu'il existe. Un e-mail coûte rien ou presque, contrairement au SMS que le
 fournisseur facture à chaque message. Il n'y a plus aucun envoi de SMS dans l'application. Les offres changent :
 **vérifier les tarifs et les quotas à jour** avant de choisir.
 

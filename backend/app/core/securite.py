@@ -2,7 +2,10 @@ import base64
 import hashlib
 import hmac
 import ipaddress
+import os
 import secrets
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core.config import get_settings
 
@@ -86,3 +89,15 @@ def nouveau_jeton() -> str:
 def empreinte_jeton(jeton: str) -> str:
     # Le jeton est long et aléatoire : SHA-256 suffit, et il n'est jamais stocké en clair.
     return hashlib.sha256(jeton.encode()).hexdigest()
+
+
+def chiffrer_secret(valeur: str, contexte: str) -> bytes:
+    """AES-GCM avec CLE_CHIFFREMENT. Le contexte lie le secret à son usage."""
+    alea = os.urandom(12)
+    chiffreur = AESGCM(get_settings().octets_de_chiffrement)
+    return alea + chiffreur.encrypt(alea, valeur.encode(), contexte.encode())
+
+
+def dechiffrer_secret(donnees: bytes, contexte: str) -> str:
+    chiffreur = AESGCM(get_settings().octets_de_chiffrement)
+    return chiffreur.decrypt(donnees[:12], donnees[12:], contexte.encode()).decode()

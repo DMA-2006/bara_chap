@@ -146,7 +146,7 @@ def test_ladresse_vient_du_code_verifie(client, courriel) -> None:
         {"score_interne": 100},
         {"role": "admin"},
         {"metiers": []},
-        {"metiers": ["maconnerie"]},
+        {"metiers": ["astrologie"]},
     ],
 )
 def test_le_candidat_ne_remplit_pas_les_champs_reserves(client, courriel, ajout: dict) -> None:

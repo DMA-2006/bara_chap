@@ -20,7 +20,9 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && vite build"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@hookform/resolvers": "^7.0.13",
+    "@phosphor-icons/react": "^2.1.10",
     "@tanstack/query-async-storage-persister": "^5.108.7",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-query-persist-client": "^5.108.7",
@@ -30,7 +32,7 @@
     "clsx": "^2.1.1",
     "dexie": "^4.4.7",
     "idb-keyval": "^6.3.0",
-    "lucide-react": "^1.89.0",
+    "leaflet": "^1.9.4",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -45,6 +47,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

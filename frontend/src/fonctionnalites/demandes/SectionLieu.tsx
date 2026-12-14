@@ -1,21 +1,32 @@
+/**
+ * Le lieu d'intervention d'une demande : la carte intégrée (épingle rouge), le Plus Code,
+ * le quartier et le repère, le contact sur place. Aucun lien vers une autre application :
+ * tout se voit ici. Modifiable tant que le pro n'est pas passé.
+ */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { MapPin, Phone, User } from 'lucide-react'
+import { MapPin, Signpost, User } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { envoyerLieu, peutChangerLieu, requeteLieu, type Statut } from '@/api/demandes'
+import { messageErreur } from '@/api/erreurs'
 import type { MonCompte } from '@/api/types'
+import { CarteIntegree } from '@/composants/carte/CarteIntegree'
+import { EtiquettePlusCode } from '@/composants/carte/EtiquettePlusCode'
+import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Rubrique } from '@/composants/ui/carte'
+import { Chargement } from '@/composants/ui/etat'
+import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
 import type { Envoi } from '@/lib/file-envoi'
 import { formaterTelephone } from '@/lib/formats'
-import { lienCarte } from '@/lib/position'
 import { COMMUNES } from '@/lib/validation'
 
 import { ChampsLieu } from './ChampsLieu'
-import { lieuVide, schemaLieu, versLieu } from './lieu'
 import { EnvoisEnAttente } from './EnvoisEnAttente'
+import { decouperAdresse, lieuVide, schemaLieu, versLieu } from './lieu'
 
 const schemaFormulaire = z.object({ lieu: schemaLieu })
 
@@ -30,7 +41,7 @@ export function SectionLieu({
   moi: MonCompte
   envois: Envoi[]
 }) {
-  const { data: lieu } = useQuery(requeteLieu(demandeId))
+  const { data: lieu, isPending, isError, error } = useQuery(requeteLieu(demandeId))
   const [edition, setEdition] = useState(false)
   const formulaire = useForm<z.input<typeof schemaFormulaire>, unknown, z.output<typeof schemaFormulaire>>({
     resolver: zodResolver(schemaFormulaire),
@@ -42,9 +53,9 @@ export function SectionLieu({
       lieu: lieu
         ? {
             ...base,
+            ...decouperAdresse(lieu.adresse),
             latitude: lieu.latitude,
             longitude: lieu.longitude,
-            adresse: lieu.adresse ?? '',
             contact_nom: lieu.contact_nom ?? base.contact_nom,
             contact_telephone: lieu.contact_telephone ?? base.contact_telephone,
           }
@@ -58,74 +69,93 @@ export function SectionLieu({
     setEdition(false)
   })
 
-  const connu = lieu && (lieu.latitude !== null || lieu.adresse || lieu.contact_nom)
-
-  return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">Lieu d’intervention</h2>
-      {edition ? (
-        <form
-          onSubmit={(e) => void enregistrer(e)}
-          noValidate
-          className="space-y-4 rounded-lg border bg-background p-4"
-        >
+  if (edition) {
+    return (
+      <Rubrique titre="Où ?">
+        <form onSubmit={(e) => void enregistrer(e)} noValidate className="space-y-4">
           <ChampsLieu formulaire={formulaire} />
           <div className="flex gap-2">
-            <Bouton type="submit">Enregistrer</Bouton>
-            <Bouton variante="discret" onClick={() => setEdition(false)}>
+            <Bouton type="submit" className="flex-1">
+              Enregistrer
+            </Bouton>
+            <Bouton variante="contour" onClick={() => setEdition(false)}>
               Annuler
             </Bouton>
           </div>
         </form>
-      ) : (
-        <>
-          {connu ? (
-            <ul className="space-y-2 text-sm">
-              <li className="flex gap-2">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span>
-                  {lieu.adresse ?? COMMUNES[lieu.commune]}
-                  {lieu.latitude !== null && lieu.longitude !== null && (
-                    <>
-                      {' · '}
-                      <a
-                        href={lienCarte(lieu.latitude, lieu.longitude)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        Voir sur la carte
-                      </a>
-                    </>
-                  )}
-                </span>
-              </li>
-              {lieu.contact_nom && (
-                <li className="flex gap-2">
-                  <User className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  {lieu.contact_nom}
-                </li>
-              )}
-              {lieu.contact_telephone && (
-                <li className="flex gap-2">
-                  <Phone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  {formaterTelephone(lieu.contact_telephone)}
-                </li>
-              )}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Pas encore indiqué. Il sera nécessaire avant la venue du réparateur.
-            </p>
-          )}
-          <EnvoisEnAttente envois={envois} />
-          {peutChangerLieu(statut) && (
-            <Bouton variante="contour" onClick={ouvrir}>
-              {connu ? 'Modifier le lieu' : 'Indiquer le lieu'}
-            </Bouton>
-          )}
-        </>
-      )}
-    </section>
+      </Rubrique>
+    )
+  }
+
+  // Sans réponse du back, ne pas prétendre que le lieu manque.
+  if (!lieu) {
+    return (
+      <Rubrique titre="Où ?">
+        {isPending && !isError ? <Chargement lignes={1} /> : <Alerte>{messageErreur(error)}</Alerte>}
+        <EnvoisEnAttente envois={envois} />
+      </Rubrique>
+    )
+  }
+
+  const point =
+    lieu.latitude !== null && lieu.longitude !== null ? { latitude: lieu.latitude, longitude: lieu.longitude } : null
+  const commune = COMMUNES[lieu.commune].replace(/^Abidjan · /, '')
+  const { quartier, repere } = decouperAdresse(lieu.adresse)
+  const connu = point || lieu.adresse || lieu.contact_nom
+
+  return (
+    <Rubrique titre="Où ?">
+      <div className="space-y-3">
+        {point ? (
+          <div className="space-y-2">
+            <CarteIntegree
+              marqueurs={[{ id: 'lieu', genre: 'epingle', point, libelle: 'Lieu de l’intervention' }]}
+              centre={point}
+              zoom={16}
+              hauteur={220}
+              libelle="Carte du lieu de l’intervention"
+              className="overflow-hidden rounded-2xl shadow-carte"
+            />
+            <EtiquettePlusCode point={point} commune={commune} />
+          </div>
+        ) : null}
+
+        {connu ? (
+          <ListeGroupee>
+            <LigneListe
+              icone={MapPin}
+              teinte="rouge"
+              titre={quartier || commune}
+              sousTitre={quartier ? commune : undefined}
+            />
+            {repere && <LigneListe icone={Signpost} teinte="orange" titre={repere} sousTitre="Repère" />}
+            {lieu.contact_nom && (
+              <LigneListe
+                icone={User}
+                teinte="indigo"
+                titre={lieu.contact_nom}
+                sousTitre={lieu.contact_telephone ? formaterTelephone(lieu.contact_telephone) : 'Sur place'}
+              />
+            )}
+          </ListeGroupee>
+        ) : (
+          <ListeGroupee>
+            <LigneListe
+              icone={MapPin}
+              teinte="jaune"
+              titre="Lieu pas encore indiqué"
+              sousTitre="Utile avant la venue du pro"
+            />
+          </ListeGroupee>
+        )}
+
+        <EnvoisEnAttente envois={envois} />
+        {peutChangerLieu(statut) && (
+          <Bouton variante="doux" className="w-full" onClick={ouvrir}>
+            {connu ? 'Modifier le lieu' : 'Indiquer le lieu'}
+          </Bouton>
+        )}
+      </div>
+    </Rubrique>
   )
 }

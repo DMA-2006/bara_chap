@@ -38,16 +38,18 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: "BARA'CHAP",
           short_name: "BARA'CHAP",
-          description: 'Réparations et petits travaux à Abidjan',
+          description: 'Réparations et petits travaux pour les entreprises, partout en Côte d’Ivoire',
+          id: '/',
           lang: 'fr',
           start_url: '/',
           scope: '/',
           display: 'standalone',
           theme_color: '#d7191c',
-          background_color: '#fbf4e4',
+          background_color: '#f8f6f3',
+          categories: ['business', 'productivity', 'utilities'],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2,webmanifest}'],
           navigateFallback: '/index.html',
           // Les réponses de l'API ne passent jamais par le cache du service worker :
           // elles sont propres à chaque compte. TanStack Query garde ce qu'il faut.

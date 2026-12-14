@@ -2,8 +2,16 @@ import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    text,
+    true,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -39,6 +47,7 @@ class Reparateur(Base):
         ),
         CheckConstraint("cardinality(metiers) > 0", name="au_moins_un_metier"),
         CheckConstraint("cardinality(communes) > 0", name="au_moins_une_commune"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="position_complete"),
     )
 
     utilisateur_id: Mapped[uuid.UUID] = mapped_column(
@@ -66,6 +75,19 @@ class Reparateur(Base):
     motif_refus: Mapped[str | None] = mapped_column(String(500))
     # Dernier geste du candidat, ou refus : sans suite, ses documents sont effacés.
     derniere_action_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Profil public (annuaire) : ce qu'il fait, quand il travaille, s'il prend du travail.
+    description: Mapped[str | None] = mapped_column(String(600))
+    # Liste de plages {"jour": "lun", "debut": "08:00", "fin": "18:00"}, validée par l'API.
+    horaires: Mapped[list[dict]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    disponible: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # Position de base (atelier, domicile), donnée par le prestataire. Jamais publiée telle
+    # quelle : l'annuaire l'arrondit (voir app/modules/geo).
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    position_precision_m: Mapped[int | None]
+    position_maj_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     preuves: Mapped[list["PreuveMetier"]] = relationship(
         order_by="PreuveMetier.cree_le", cascade="all, delete-orphan"

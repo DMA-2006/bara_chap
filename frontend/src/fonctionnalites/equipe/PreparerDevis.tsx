@@ -6,7 +6,7 @@
  * administrateur peut envoyer, avec un motif.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, TriangleAlert } from 'lucide-react'
+import { CheckCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { CLE_DEMANDES } from '@/api/demandes'
@@ -15,6 +15,7 @@ import { messageErreur } from '@/api/erreurs'
 import type { Role } from '@/api/types'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
 import { useValeurDifferee } from '@/lib/differe'
@@ -30,9 +31,11 @@ function lirePrix(saisie: string): number | undefined {
 
 function Ligne({ libelle, valeur, fort }: { libelle: string; valeur: string; fort?: boolean }) {
   return (
-    <div className="flex justify-between gap-4 py-1">
-      <dt className="text-muted-foreground">{libelle}</dt>
-      <dd className={cn('tabular-nums', fort && 'font-semibold')}>{valeur}</dd>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className={cn('text-muted-foreground', fort && 'font-semibold text-foreground')}>{libelle}</dt>
+      <dd className={cn('text-right font-medium tabular-nums', fort && 'text-base font-extrabold text-primary')}>
+        {valeur}
+      </dd>
     </div>
   )
 }
@@ -88,9 +91,9 @@ export function PreparerDevis({
     (!sousLeMinimum || (admin && derogation.trim() !== ''))
 
   return (
-    <div className="space-y-5 rounded-lg border bg-background border-primary/40 p-4">
-      <div>
-        <h3 className="font-semibold">Devis à partir de l’offre de {offre.reparateur_nom}</h3>
+    <Carte className="space-y-6 ring-2 ring-primary/30">
+      <div className="space-y-1">
+        <h3 className="text-[17px] font-bold">Devis à partir de l’offre de {offre.reparateur_nom}</h3>
         {simulation && (
           <p className="text-sm text-muted-foreground">
             Fourchette conseillée : {formaterFcfa(simulation.prix_cible_bas)} à{' '}
@@ -99,22 +102,23 @@ export function PreparerDevis({
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-3">
         <Champ
           libelle="Prix client (F CFA)"
           inputMode="numeric"
+          className="text-lg font-bold tabular-nums"
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
           erreur={saisie && prix === undefined ? 'Un montant entier en F CFA' : undefined}
         />
         {simulation && (
           <div className="flex flex-wrap gap-2">
-            <Bouton taille="petite" variante="contour" onClick={() => setSaisie(String(simulation.prix_minimum))}>
+            <Bouton taille="petite" variante="doux" onClick={() => setSaisie(String(simulation.prix_minimum))}>
               Minimum
             </Bouton>
             <Bouton
               taille="petite"
-              variante="contour"
+              variante="doux"
               onClick={() =>
                 setSaisie(String(Math.round((simulation.prix_cible_bas + simulation.prix_cible_haut) / 2 / 500) * 500))
               }
@@ -126,7 +130,12 @@ export function PreparerDevis({
       </div>
 
       {simulation && (
-        <dl className={cn('divide-y rounded-md bg-muted/50 px-3 text-sm', !aJour && 'opacity-60')}>
+        <dl
+          className={cn(
+            'divide-y divide-border/70 rounded-2xl bg-muted/60 px-4 text-sm transition-opacity',
+            !aJour && 'opacity-60',
+          )}
+        >
           <Ligne libelle="Main-d’œuvre du réparateur" valeur={formaterFcfa(simulation.cout_main_oeuvre)} />
           <Ligne libelle="Matériaux" valeur={formaterFcfa(simulation.cout_materiaux)} />
           {simulation.cout_visite > 0 && (
@@ -150,22 +159,19 @@ export function PreparerDevis({
         (actuelle.respecte_le_minimum ? (
           <p
             className={cn(
-              'flex items-center gap-2 text-sm',
-              actuelle.dans_la_cible ? 'text-emerald-700' : 'text-amber-700',
+              'flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium',
+              actuelle.dans_la_cible ? 'bg-succes/12 text-succes-fonce' : 'bg-attention/18 text-attention-fonce',
             )}
           >
-            <CircleCheck className="size-4" aria-hidden />
+            <CheckCircle className="size-4 shrink-0" aria-hidden />
             {actuelle.dans_la_cible
               ? 'Marge dans la fourchette visée.'
               : 'Marge suffisante, hors de la fourchette visée.'}
           </p>
         ) : (
           <Alerte>
-            <span className="flex items-center gap-2">
-              <TriangleAlert className="size-4" aria-hidden />
-              Marge sous le minimum : prix minimal {formaterFcfa(actuelle.prix_minimum)}.
-              {!admin && ' Seul un administrateur peut déroger.'}
-            </span>
+            Marge sous le minimum : prix minimal {formaterFcfa(actuelle.prix_minimum)}.
+            {!admin && ' Seul un administrateur peut déroger.'}
           </Alerte>
         ))}
       {erreurSimulation && <Alerte>{messageErreur(erreurSimulation)}</Alerte>}
@@ -190,7 +196,7 @@ export function PreparerDevis({
       />
 
       {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Bouton onClick={() => envoi.mutate()} disabled={!peutEnvoyer}>
           {envoi.isPending ? 'Envoi…' : prix ? `Envoyer le devis · ${formaterFcfa(prix)}` : 'Envoyer le devis'}
         </Bouton>
@@ -198,6 +204,6 @@ export function PreparerDevis({
           Annuler
         </Bouton>
       </div>
-    </div>
+    </Carte>
   )
 }

@@ -37,22 +37,34 @@ export const STATUTS_DEVIS: Readonly<Record<StatutDevis, string>> = {
   retire: 'Retiré',
 }
 
-/** Onglets de la file de travail, dans l'ordre où le dossier avance. */
-export const FILES_DE_TRAVAIL: readonly { cle: string; libelle: string; statut?: Statut }[] = [
-  { cle: 'nouvelles', libelle: 'À prendre en charge', statut: 'NOUVELLE' },
-  { cle: 'etude', libelle: 'En étude', statut: 'EN_QUALIFICATION' },
-  { cle: 'devis', libelle: 'Devis envoyé', statut: 'DEVIS_ENVOYE' },
-  { cle: 'refus', libelle: 'Devis refusé', statut: 'DEVIS_REFUSE' },
+/** Onglets de la file de travail, dans l'ordre où le dossier avance. Sans `statuts` : toutes. */
+export const FILES_DE_TRAVAIL: readonly { cle: string; libelle: string; statuts?: readonly Statut[] }[] = [
+  { cle: 'nouvelles', libelle: 'À prendre en charge', statuts: ['NOUVELLE'] },
+  { cle: 'etude', libelle: 'En étude', statuts: ['EN_QUALIFICATION'] },
+  { cle: 'devis', libelle: 'Devis envoyé', statuts: ['DEVIS_ENVOYE'] },
+  { cle: 'refus', libelle: 'Devis refusé', statuts: ['DEVIS_REFUSE'] },
+  { cle: 'affecter', libelle: 'À affecter', statuts: ['ACCEPTEE'] },
+  { cle: 'terrain', libelle: 'Sur le terrain', statuts: ['AFFECTEE', 'EN_COURS', 'PREUVES_ENVOYEES'] },
   { cle: 'toutes', libelle: 'Toutes' },
 ]
 
+/** Le plafond du back par page : au-delà, la liste affichée n'est qu'une partie. */
+export const LIMITE_FILE = 100
+
 // ---------------------------------------------------------------- Lectures
 
-export const requeteFile = (statut: Statut | undefined) =>
+/** Une ou plusieurs étapes (le back filtre un statut à la fois), les plus récentes d'abord. */
+export const requeteFile = (statuts: readonly Statut[] | undefined) =>
   queryOptions({
-    queryKey: [...CLE_DEMANDES, 'file', statut ?? 'toutes'],
-    queryFn: () =>
-      exiger(api.GET('/api/v1/demandes', { params: { query: { statut, limite: 100 } } })) as Promise<DemandeInterne[]>,
+    queryKey: [...CLE_DEMANDES, 'file', ...(statuts ?? ['toutes'])],
+    queryFn: async () => {
+      const lire = (statut: Statut | undefined) =>
+        exiger(api.GET('/api/v1/demandes', { params: { query: { statut, limite: LIMITE_FILE } } })) as Promise<
+          DemandeInterne[]
+        >
+      const pages = await Promise.all((statuts ?? [undefined]).map(lire))
+      return pages.flat().sort((a, b) => b.cree_le.localeCompare(a.cree_le))
+    },
     refetchInterval: 30_000,
   })
 
@@ -233,3 +245,24 @@ export function envoyerPhotoReparateur(reparateurId: string, photo: File) {
     }),
   )
 }
+
+// ---------------------------------------------------------------- Cartes
+
+/**
+ * Les prestataires de l'annuaire (validés et actifs) avec leur position publiée, arrondie (≈ 110 m)
+ * ou le centre de leur première commune : jamais la position exacte.
+ */
+export const requetePrestatairesCarte = queryOptions({
+  queryKey: ['annuaire', 'carte-equipe'],
+  queryFn: () => exiger(api.GET('/api/v1/prestataires', { params: { query: { limite: 100 } } })),
+  staleTime: 5 * 60_000,
+})
+
+/** Les mêmes, avec leur distance depuis le lieu d'une demande (le plus proche d'abord). */
+export const requeteDistancesPrestataires = (latitude: number, longitude: number) =>
+  queryOptions({
+    queryKey: ['annuaire', 'distances', latitude, longitude],
+    queryFn: () =>
+      exiger(api.GET('/api/v1/prestataires', { params: { query: { lat: latitude, lng: longitude, limite: 100 } } })),
+    staleTime: 5 * 60_000,
+  })

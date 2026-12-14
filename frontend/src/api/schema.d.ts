@@ -169,7 +169,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Modifier Mon Profil */
+        patch: operations["modifier_mon_profil_api_v1_moi_patch"];
         trace?: never;
     };
     "/api/v1/moi/entreprise": {
@@ -273,6 +274,150 @@ export interface paths {
         head?: never;
         /** Modifier Utilisateur */
         patch: operations["modifier_utilisateur_api_v1_admin_utilisateurs__utilisateur_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/auth/creer-compte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creer Compte
+         * @description Inscription : particulier ou entreprise, client et/ou prestataire.
+         *
+         *     Après POST /auth/code puis POST /auth/verifier (qui donne le jeton_inscription).
+         */
+        post: operations["creer_compte_api_v1_auth_creer_compte_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changer Ma Photo
+         * @description Photo de profil (JPEG, PNG ou WebP), réécrite sans métadonnées.
+         */
+        put: operations["changer_ma_photo_api_v1_moi_photo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/utilisateurs/{utilisateur_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voir Photo */
+        get: operations["voir_photo_api_v1_utilisateurs__utilisateur_id__photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/code-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changer Mon Code Secret
+         * @description Choisir ou changer son code secret à 4 chiffres, avec son mot de passe.
+         */
+        put: operations["changer_mon_code_secret_api_v1_moi_code_secret_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Devenir Client
+         * @description Un prestataire peut aussi publier des besoins.
+         */
+        post: operations["devenir_client_api_v1_moi_client_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/prestataire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mon Profil
+         * @description Mon profil public tel que les clients le voient, avec mon statut.
+         */
+        get: operations["mon_profil_api_v1_moi_prestataire_get"];
+        put?: never;
+        /**
+         * Devenir Prestataire
+         * @description Un client peut aussi proposer ses services. Le dossier suit /moi/inscription.
+         */
+        post: operations["devenir_prestataire_api_v1_moi_prestataire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifier Mon Profil */
+        patch: operations["modifier_mon_profil_api_v1_moi_prestataire_patch"];
+        trace?: never;
+    };
+    "/api/v1/moi/numero-paiement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changer Mon Numero De Paiement
+         * @description Numéro Mobile Money où arrivent les gains. Code secret exigé s'il est défini.
+         */
+        put: operations["changer_mon_numero_de_paiement_api_v1_moi_numero_paiement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/reparateurs": {
@@ -643,6 +788,47 @@ export interface paths {
         /** Modifier */
         put: operations["modifier_api_v1_admin_parametres__cle__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/courriel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire
+         * @description Le compte qui envoie les e-mails. Le mot de passe n'est jamais renvoyé.
+         */
+        get: operations["lire_api_v1_admin_courriel_get"];
+        /**
+         * Enregistrer
+         * @description Vérifie la connexion au serveur, puis enregistre (mot de passe chiffré).
+         */
+        put: operations["enregistrer_api_v1_admin_courriel_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/courriel/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envoyer Un Essai */
+        post: operations["envoyer_un_essai_api_v1_admin_courriel_test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1215,7 +1401,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accepter */
+        /**
+         * Accepter
+         * @description Le code secret est exigé si le client en a défini un.
+         */
         post: operations["accepter_api_v1_demandes__demande_id__devis__devis_id__accepter_post"];
         delete?: never;
         options?: never;
@@ -1934,6 +2123,260 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prestataires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rechercher
+         * @description Prestataires validés et actifs. Les disponibles d'abord, puis les plus expérimentés.
+         *
+         *     Avec lat et lng : distance de chacun, du plus proche au plus loin ; rayon_km (100 au plus)
+         *     écarte les plus éloignés. Les positions publiées sont arrondies (≈ 110 m).
+         */
+        get: operations["rechercher_api_v1_prestataires_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prestataires/{prestataire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire Profil
+         * @description Avec lat et lng : la distance jusqu'au prestataire.
+         */
+        get: operations["lire_profil_api_v1_prestataires__prestataire_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prestataires/{prestataire_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voir Photo */
+        get: operations["voir_photo_api_v1_prestataires__prestataire_id__photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prestataires/{prestataire_id}/realisations/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voir Realisation */
+        get: operations["voir_realisation_api_v1_prestataires__prestataire_id__realisations__photo_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changer Ma Position
+         * @description Ma position de base (atelier, domicile), en Côte d'Ivoire. L'annuaire n'en publie
+         *     qu'une version arrondie (≈ 110 m).
+         */
+        put: operations["changer_ma_position_api_v1_moi_position_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/realisations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ajouter Realisation
+         * @description Photo d'un travail déjà fait (JPEG, PNG, WebP), 12 au maximum.
+         */
+        post: operations["ajouter_realisation_api_v1_moi_realisations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/realisations/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retirer Realisation */
+        delete: operations["retirer_realisation_api_v1_moi_realisations__photo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/opportunites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister
+         * @description Besoins encore à prendre, dans mes métiers et mes communes. Les plus proches d'abord
+         *     (distance arrondie, jamais l'adresse), puis les plus récents.
+         */
+        get: operations["lister_api_v1_moi_opportunites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/opportunites/{demande_id}/interet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marquer Interet */
+        post: operations["marquer_interet_api_v1_moi_opportunites__demande_id__interet_post"];
+        /** Retirer Interet */
+        delete: operations["retirer_interet_api_v1_moi_opportunites__demande_id__interet_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demandes/{demande_id}/interets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister Interets
+         * @description Prestataires qui se sont dits intéressés : l'équipe peut les consulter (offres).
+         */
+        get: operations["lister_interets_api_v1_demandes__demande_id__interets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/activite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mon Activite
+         * @description Six derniers mois : demandes et dépenses (client), missions et gains (prestataire).
+         */
+        get: operations["mon_activite_api_v1_moi_activite_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/activite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activite Equipe
+         * @description Six derniers mois de la plateforme, et ce qui attend l'équipe.
+         */
+        get: operations["activite_equipe_api_v1_admin_activite_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/commune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Commune Proche
+         * @description La commune la plus proche d'un point GPS. Sans connexion (inscription), calcul local.
+         */
+        get: operations["commune_proche_api_v1_geo_commune_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1988,6 +2431,39 @@ export interface components {
             a_payer_avant: string;
             /** En Retard */
             en_retard: boolean;
+        };
+        /** ActiviteClient */
+        ActiviteClient: {
+            /** Series */
+            series: components["schemas"]["MoisClient"][];
+            /** Demandes En Cours */
+            demandes_en_cours: number;
+            /** Demandes Terminees */
+            demandes_terminees: number;
+            /** Depenses Total */
+            depenses_total: number;
+        };
+        /** ActiviteEquipe */
+        ActiviteEquipe: {
+            /** Series */
+            series: components["schemas"]["MoisEquipe"][];
+            /** Prestataires A Examiner */
+            prestataires_a_examiner: number;
+            /** Demandes A Traiter */
+            demandes_a_traiter: number;
+        };
+        /** ActivitePrestataire */
+        ActivitePrestataire: {
+            /** Series */
+            series: components["schemas"]["MoisPrestataire"][];
+            /** Missions En Cours */
+            missions_en_cours: number;
+            /** Missions Terminees */
+            missions_terminees: number;
+            /** Gains Total */
+            gains_total: number;
+            /** Note */
+            note?: number | null;
         };
         /** Affectation */
         Affectation: {
@@ -2141,6 +2617,18 @@ export interface components {
              */
             fichier: string;
         };
+        /** Body_ajouter_realisation_api_v1_moi_realisations_post */
+        Body_ajouter_realisation_api_v1_moi_realisations_post: {
+            /**
+             * Fichier
+             * Format: binary
+             */
+            fichier: string;
+            /** Legende */
+            legende?: string | null;
+            /** Cle Envoi */
+            cle_envoi?: string | null;
+        };
         /** Body_ajouter_une_preuve_api_v1_moi_inscription_preuves_post */
         Body_ajouter_une_preuve_api_v1_moi_inscription_preuves_post: {
             /**
@@ -2149,6 +2637,14 @@ export interface components {
              */
             cle_envoi: string;
             type: components["schemas"]["TypePreuve"];
+            /**
+             * Fichier
+             * Format: binary
+             */
+            fichier: string;
+        };
+        /** Body_changer_ma_photo_api_v1_moi_photo_put */
+        Body_changer_ma_photo_api_v1_moi_photo_put: {
             /**
              * Fichier
              * Format: binary
@@ -2291,6 +2787,8 @@ export interface components {
             reference_nom?: string | null;
             /** Reference Telephone */
             reference_telephone?: string | null;
+            /** Code Secret */
+            code_secret?: string | null;
         };
         /** Cloture */
         Cloture: {
@@ -2304,10 +2802,33 @@ export interface components {
         };
         /**
          * Commune
-         * @description Communes du district d'Abidjan : rien hors d'Abidjan au lancement.
+         * @description Où BARA'CHAP intervient : les communes du district d'Abidjan, puis les villes de
+         *     l'intérieur du pays. Ajouter une ville ici ne demande aucune migration.
          * @enum {string}
          */
-        Commune: "abobo" | "adjame" | "anyama" | "attecoube" | "bingerville" | "cocody" | "koumassi" | "marcory" | "plateau" | "port_bouet" | "songon" | "treichville" | "yopougon";
+        Commune: "abobo" | "adjame" | "anyama" | "attecoube" | "bingerville" | "cocody" | "koumassi" | "marcory" | "plateau" | "port_bouet" | "songon" | "treichville" | "yopougon" | "abengourou" | "aboisso" | "adzope" | "agboville" | "assinie" | "bondoukou" | "bongouanou" | "bouafle" | "bouake" | "bouna" | "boundiali" | "dabou" | "daloa" | "danane" | "dimbokro" | "divo" | "duekoue" | "ferkessedougou" | "gagnoa" | "grand_bassam" | "grand_lahou" | "guiglo" | "issia" | "jacqueville" | "katiola" | "korhogo" | "lakota" | "man" | "mankono" | "odienne" | "oume" | "san_pedro" | "sassandra" | "seguela" | "sinfra" | "soubre" | "tiassale" | "touba" | "toumodi" | "yamoussoukro";
+        /** CommuneProche */
+        CommuneProche: {
+            commune: components["schemas"]["Commune"];
+            /**
+             * Libelle
+             * @example Cocody
+             */
+            libelle: string;
+            /**
+             * Ville
+             * @description « Abidjan » pour les communes du district, null ailleurs
+             * @example Abidjan
+             */
+            ville: string | null;
+            /**
+             * Distance Km
+             * @description Jusqu'au centre de la commune, 1 décimale
+             */
+            distance_km: number;
+            /** Dans Le Pays */
+            dans_le_pays: boolean;
+        };
         /** ComplementReparateur */
         ComplementReparateur: {
             /**
@@ -2339,6 +2860,14 @@ export interface components {
             prix_main_oeuvre: number;
             /** Prix Materiaux */
             prix_materiaux: number;
+        };
+        /**
+         * ConfirmationParCode
+         * @description Corps facultatif d'une action sensible.
+         */
+        ConfirmationParCode: {
+            /** Code Secret */
+            code_secret?: string | null;
         };
         /** Connexion */
         Connexion: {
@@ -2397,6 +2926,47 @@ export interface components {
              * Format: date-time
              */
             cree_le: string;
+        };
+        /** CreationCompte */
+        CreationCompte: {
+            /** Metiers */
+            metiers?: components["schemas"]["Metier"][] | null;
+            /** Communes */
+            communes?: components["schemas"]["Commune"][] | null;
+            /** Numero Paiement */
+            numero_paiement?: string | null;
+            /** Reference Nom */
+            reference_nom?: string | null;
+            /** Reference Telephone */
+            reference_telephone?: string | null;
+            commune: components["schemas"]["Commune"];
+            /** Adresse */
+            adresse?: string | null;
+            /** Nom Entreprise */
+            nom_entreprise?: string | null;
+            /** Contact Facturation */
+            contact_facturation?: string | null;
+            /** Jeton Inscription */
+            jeton_inscription: string;
+            type_compte: components["schemas"]["TypeClient"];
+            /** Nom */
+            nom: string;
+            /** Telephone */
+            telephone: string;
+            /** Mot De Passe */
+            mot_de_passe: string;
+            /** Code Secret */
+            code_secret: string;
+            /**
+             * Client
+             * @default false
+             */
+            client: boolean;
+            /**
+             * Prestataire
+             * @default false
+             */
+            prestataire: boolean;
         };
         /**
          * Creneau
@@ -2510,6 +3080,30 @@ export interface components {
         Desaffectation: {
             /** Motif */
             motif: string;
+        };
+        /** DevenirClient */
+        DevenirClient: {
+            commune: components["schemas"]["Commune"];
+            /** Adresse */
+            adresse: string;
+            /** Nom Entreprise */
+            nom_entreprise?: string | null;
+            /** Contact Facturation */
+            contact_facturation?: string | null;
+            type_client?: components["schemas"]["TypeClient"] | null;
+        };
+        /** DevenirPrestataire */
+        DevenirPrestataire: {
+            /** Metiers */
+            metiers: components["schemas"]["Metier"][];
+            /** Communes */
+            communes: components["schemas"]["Commune"][];
+            /** Numero Paiement */
+            numero_paiement?: string | null;
+            /** Reference Nom */
+            reference_nom?: string | null;
+            /** Reference Telephone */
+            reference_telephone?: string | null;
         };
         /**
          * DevisClient
@@ -2770,6 +3364,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            type_client: components["schemas"]["TypeClient"];
             /** Nom */
             nom: string;
             commune: components["schemas"]["Commune"];
@@ -2797,6 +3392,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            type_client: components["schemas"]["TypeClient"];
             /** Nom */
             nom: string;
             commune: components["schemas"]["Commune"];
@@ -2835,6 +3431,11 @@ export interface components {
             contact_facturation?: string | null;
             /** Plafond Encours */
             plafond_encours?: number | null;
+        };
+        /** EssaiCourriel */
+        EssaiCourriel: {
+            /** Destinataire */
+            destinataire: string;
         };
         /**
          * EtatIntervention
@@ -3077,6 +3678,51 @@ export interface components {
             jeton_inscription: string;
         };
         /**
+         * InteretInterne
+         * @description Pour l'équipe : qui consulter sur la demande.
+         */
+        InteretInterne: {
+            /**
+             * Reparateur Id
+             * Format: uuid
+             */
+            reparateur_id: string;
+            /** Nom */
+            nom: string;
+            /** Telephone */
+            telephone: string;
+            /** Metiers */
+            metiers: components["schemas"]["Metier"][];
+            /** Communes */
+            communes: components["schemas"]["Commune"][];
+            /** Disponible */
+            disponible: boolean;
+            /** A Photo */
+            a_photo: boolean;
+            /** En Regle */
+            en_regle: boolean;
+            /** Deja Consulte */
+            deja_consulte: boolean;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+        };
+        /** InteretLu */
+        InteretLu: {
+            /**
+             * Demande Id
+             * Format: uuid
+             */
+            demande_id: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+        };
+        /**
          * InterventionClient
          * @description Qui vient et quand, puis les preuves du travail : ni téléphone ni coût.
          */
@@ -3260,6 +3906,11 @@ export interface components {
             /** Retours */
             retours: components["schemas"]["RetourReparateur"][];
         };
+        /**
+         * Jour
+         * @enum {string}
+         */
+        Jour: "lun" | "mar" | "mer" | "jeu" | "ven" | "sam" | "dim";
         /** Lieu */
         Lieu: {
             /** Entreprise Nom */
@@ -3330,6 +3981,27 @@ export interface components {
             contact_nom: string | null;
             /** Contact Telephone */
             contact_telephone: string | null;
+        };
+        /**
+         * MaPosition
+         * @description Ma position de base, exacte : montrée à moi seul.
+         */
+        MaPosition: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Precision M */
+            precision_m: number | null;
+            /**
+             * Maj Le
+             * Format: date-time
+             */
+            maj_le: string;
+            /** @description La commune dont le centre est le plus proche */
+            commune: components["schemas"]["Commune"];
+            /** Libelle */
+            libelle: string;
         };
         /** MaRetenue */
         MaRetenue: {
@@ -3416,19 +4088,86 @@ export interface components {
         };
         /**
          * Metier
+         * @description Les services proposés. Stockés en texte : en ajouter un ne demande pas de migration.
          * @enum {string}
          */
-        Metier: "climatisation" | "plomberie" | "electricite";
+        Metier: "climatisation" | "plomberie" | "electricite" | "menuiserie" | "maconnerie" | "peinture" | "carrelage" | "soudure" | "serrurerie" | "vitrerie" | "electromenager" | "informatique" | "videosurveillance" | "groupe_electrogene" | "nettoyage" | "jardinage" | "demenagement" | "autre";
         /**
          * ModeValidation
          * @enum {string}
          */
         ModeValidation: "client" | "auto" | "arbitrage";
+        /** MoisClient */
+        MoisClient: {
+            /**
+             * Mois
+             * @example 2026-12
+             */
+            mois: string;
+            /** Demandes */
+            demandes: number;
+            /** Depenses */
+            depenses: number;
+        };
+        /** MoisEquipe */
+        MoisEquipe: {
+            /**
+             * Mois
+             * @example 2026-12
+             */
+            mois: string;
+            /** Demandes Creees */
+            demandes_creees: number;
+            /** Interventions Terminees */
+            interventions_terminees: number;
+            /** Volume */
+            volume: number;
+        };
+        /** MoisPrestataire */
+        MoisPrestataire: {
+            /**
+             * Mois
+             * @example 2026-12
+             */
+            mois: string;
+            /** Missions */
+            missions: number;
+            /** Gains */
+            gains: number;
+        };
+        /** MonActivite */
+        MonActivite: {
+            client?: components["schemas"]["ActiviteClient"] | null;
+            prestataire?: components["schemas"]["ActivitePrestataire"] | null;
+        };
         /** MonCompte */
         MonCompte: {
             utilisateur: components["schemas"]["UtilisateurLu"];
             entreprise?: components["schemas"]["EntrepriseClient"] | null;
             reparateur?: components["schemas"]["ReparateurSoi"] | null;
+            /**
+             * Est Client
+             * @default false
+             */
+            est_client: boolean;
+            /**
+             * Est Prestataire
+             * @default false
+             */
+            est_prestataire: boolean;
+            type_compte?: components["schemas"]["TypeClient"] | null;
+            /**
+             * A Code Secret
+             * @default false
+             */
+            a_code_secret: boolean;
+            /**
+             * A Photo
+             * @default false
+             */
+            a_photo: boolean;
+            /** Photo Url */
+            photo_url?: string | null;
         };
         /** MonPaiement */
         MonPaiement: {
@@ -3456,6 +4195,64 @@ export interface components {
              */
             cree_le: string;
         };
+        /** MonProfilPrestataire */
+        MonProfilPrestataire: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nom */
+            nom: string;
+            /** Metiers */
+            metiers: components["schemas"]["Metier"][];
+            /** Communes */
+            communes: components["schemas"]["Commune"][];
+            /**
+             * Description
+             * @description Complète, 600 caractères au plus
+             */
+            description: string | null;
+            /** Disponible */
+            disponible: boolean;
+            /** Horaires */
+            horaires: components["schemas"]["Plage"][];
+            /** Telephone */
+            telephone: string;
+            /** A Photo */
+            a_photo: boolean;
+            /** Nb Missions Terminees */
+            nb_missions_terminees: number;
+            /**
+             * Membre Depuis
+             * Format: date-time
+             */
+            membre_depuis: string;
+            /**
+             * Badges
+             * @description Parmi email_confirme, photo, telephone, reference, valide
+             */
+            badges: string[];
+            /**
+             * Distance Km
+             * @description Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng
+             */
+            distance_km: number | null;
+            /**
+             * Distance Approx
+             * @description Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune
+             */
+            distance_approx: boolean;
+            /** @description Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte */
+            position_approx: components["schemas"]["PositionApprox"] | null;
+            /** Realisations */
+            realisations: components["schemas"]["PhotoLue"][];
+            statut: components["schemas"]["StatutReparateur"];
+            /** Visible Dans Annuaire */
+            visible_dans_annuaire: boolean;
+            /** @description Null tant qu'il n'a pas donné sa position */
+            position: components["schemas"]["MaPosition"] | null;
+        };
         /** Motif */
         Motif: {
             /** Motif */
@@ -3466,6 +4263,32 @@ export interface components {
          * @enum {string}
          */
         Moyen: "wave" | "orange_money" | "mtn_money" | "moov_money" | "especes" | "virement" | "cheque";
+        /** NouveauCodeSecret */
+        NouveauCodeSecret: {
+            /** Mot De Passe */
+            mot_de_passe: string;
+            /** Code Secret */
+            code_secret: string;
+        };
+        /** NouveauNumeroPaiement */
+        NouveauNumeroPaiement: {
+            /** Numero Paiement */
+            numero_paiement: string;
+            /** Code Secret */
+            code_secret?: string | null;
+        };
+        /** NouvellePosition */
+        NouvellePosition: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Precision M
+             * @description Précision annoncée par le téléphone, en mètres
+             */
+            precision_m?: number | null;
+        };
         /**
          * Objet
          * @enum {string}
@@ -3562,6 +4385,36 @@ export interface components {
             sollicitee_le: string;
             /** Repondu Le */
             repondu_le: string | null;
+        };
+        /**
+         * Opportunite
+         * @description Un besoin publié, vu par un prestataire : ni client, ni adresse, ni coordonnées.
+         */
+        Opportunite: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string;
+            metier: components["schemas"]["Metier"];
+            /** Description */
+            description: string;
+            commune: components["schemas"]["Commune"];
+            urgence: components["schemas"]["Urgence"];
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Deja Interesse */
+            deja_interesse: boolean;
+            /**
+             * Distance Km
+             * @description De ma position (sinon du centre de ma première commune) jusqu'au besoin (position arrondie à ≈ 1 km, sinon centre de sa commune), 1 décimale
+             */
+            distance_km: number | null;
         };
         /**
          * PaiementClient
@@ -3696,6 +4549,21 @@ export interface components {
          * @enum {string}
          */
         Phase: "demande" | "avant" | "apres" | "justificatif" | "message";
+        /** PhotoLue */
+        PhotoLue: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legende */
+            legende: string | null;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+        };
         /** PieceLue */
         PieceLue: {
             /**
@@ -3728,6 +4596,140 @@ export interface components {
             /** Taille */
             taille: number;
         };
+        /**
+         * Plage
+         * @description Le prestataire travaille ce jour-là, de « debut » à « fin » (heure d'Abidjan).
+         */
+        Plage: {
+            jour: components["schemas"]["Jour"];
+            /**
+             * Debut
+             * @example 08:00
+             */
+            debut: string;
+            /**
+             * Fin
+             * @example 18:00
+             */
+            fin: string;
+        };
+        /**
+         * PositionApprox
+         * @description Position publique : arrondie, ou centre de la commune.
+         */
+        PositionApprox: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
+        /** PrestataireProfil */
+        PrestataireProfil: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nom */
+            nom: string;
+            /** Metiers */
+            metiers: components["schemas"]["Metier"][];
+            /** Communes */
+            communes: components["schemas"]["Commune"][];
+            /**
+             * Description
+             * @description Complète, 600 caractères au plus
+             */
+            description: string | null;
+            /** Disponible */
+            disponible: boolean;
+            /** Horaires */
+            horaires: components["schemas"]["Plage"][];
+            /** Telephone */
+            telephone: string;
+            /** A Photo */
+            a_photo: boolean;
+            /** Nb Missions Terminees */
+            nb_missions_terminees: number;
+            /**
+             * Membre Depuis
+             * Format: date-time
+             */
+            membre_depuis: string;
+            /**
+             * Badges
+             * @description Parmi email_confirme, photo, telephone, reference, valide
+             */
+            badges: string[];
+            /**
+             * Distance Km
+             * @description Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng
+             */
+            distance_km: number | null;
+            /**
+             * Distance Approx
+             * @description Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune
+             */
+            distance_approx: boolean;
+            /** @description Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte */
+            position_approx: components["schemas"]["PositionApprox"] | null;
+            /** Realisations */
+            realisations: components["schemas"]["PhotoLue"][];
+        };
+        /**
+         * PrestataireResume
+         * @description Une ligne de l'annuaire. Ni pièce d'identité, ni numéro de paiement, ni référence.
+         */
+        PrestataireResume: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nom */
+            nom: string;
+            /** Metiers */
+            metiers: components["schemas"]["Metier"][];
+            /** Communes */
+            communes: components["schemas"]["Commune"][];
+            /**
+             * Description
+             * @description Tronquée à 160 caractères dans la liste
+             */
+            description: string | null;
+            /** Disponible */
+            disponible: boolean;
+            /** Horaires */
+            horaires: components["schemas"]["Plage"][];
+            /** Telephone */
+            telephone: string;
+            /** A Photo */
+            a_photo: boolean;
+            /** Nb Missions Terminees */
+            nb_missions_terminees: number;
+            /**
+             * Membre Depuis
+             * Format: date-time
+             */
+            membre_depuis: string;
+            /**
+             * Badges
+             * @description Parmi email_confirme, photo, telephone, reference, valide
+             */
+            badges: string[];
+            /**
+             * Distance Km
+             * @description Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng
+             */
+            distance_km: number | null;
+            /**
+             * Distance Approx
+             * @description Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune
+             */
+            distance_approx: boolean;
+            /** @description Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte */
+            position_approx: components["schemas"]["PositionApprox"] | null;
+        };
         /** PreuveLue */
         PreuveLue: {
             /**
@@ -3753,6 +4755,58 @@ export interface components {
              * @description Délai pour intervenir
              */
             delai_heures: number;
+        };
+        /** ReglageCourrielLu */
+        ReglageCourrielLu: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "administration" | "serveur" | "aucune";
+            /** Fournisseur */
+            fournisseur?: ("gmail" | "brevo" | "autre") | null;
+            /** Utilisateur */
+            utilisateur?: string | null;
+            /** Expediteur Nom */
+            expediteur_nom?: string | null;
+            /** Expediteur Adresse */
+            expediteur_adresse?: string | null;
+            /** Hote */
+            hote?: string | null;
+            /** Port */
+            port?: number | null;
+            /** Securite */
+            securite?: ("starttls" | "ssl") | null;
+            /** Modifie Le */
+            modifie_le?: string | null;
+        };
+        /** ReglageCourrielSaisie */
+        ReglageCourrielSaisie: {
+            /**
+             * Fournisseur
+             * @enum {string}
+             */
+            fournisseur: "gmail" | "brevo" | "autre";
+            /** Utilisateur */
+            utilisateur: string;
+            /**
+             * Mot De Passe
+             * @default
+             */
+            mot_de_passe: string;
+            /**
+             * Expediteur Nom
+             * @default BARA'CHAP
+             */
+            expediteur_nom: string;
+            /** Expediteur Adresse */
+            expediteur_adresse?: string | null;
+            /** Hote */
+            hote?: string | null;
+            /** Port */
+            port?: number | null;
+            /** Securite */
+            securite?: ("starttls" | "ssl") | null;
         };
         /** Reinitialisation */
         Reinitialisation: {
@@ -4217,6 +5271,11 @@ export interface components {
             erreur?: string | null;
         };
         /**
+         * TypeClient
+         * @enum {string}
+         */
+        TypeClient: "particulier" | "entreprise";
+        /**
          * TypeDevis
          * @enum {string}
          */
@@ -4331,6 +5390,29 @@ export interface components {
             lieu: components["schemas"]["Lieu"] | null;
             /** Montant Visite */
             montant_visite: number;
+        };
+        /**
+         * ProfilModification
+         * @description Champs absents : inchangés. Description vide ou nulle : effacée.
+         */
+        app__modules__annuaire__schemas__ProfilModification: {
+            /** Description */
+            description?: string | null;
+            /** Horaires */
+            horaires?: components["schemas"]["Plage"][] | null;
+            /** Disponible */
+            disponible?: boolean | null;
+            /** Metiers */
+            metiers?: components["schemas"]["Metier"][] | null;
+            /** Communes */
+            communes?: components["schemas"]["Commune"][] | null;
+        };
+        /** ProfilModification */
+        app__modules__auth__schemas_moi__ProfilModification: {
+            /** Nom */
+            nom?: string | null;
+            /** Telephone */
+            telephone?: string | null;
         };
         /** Refus */
         app__modules__devis__schemas__Refus: {
@@ -4665,6 +5747,39 @@ export interface operations {
             };
         };
     };
+    modifier_mon_profil_api_v1_moi_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__auth__schemas_moi__ProfilModification"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilisateurLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     modifier_mon_entreprise_api_v1_moi_entreprise_patch: {
         parameters: {
             query?: never;
@@ -4884,6 +5999,284 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UtilisateurLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_compte_api_v1_auth_creer_compte_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreationCompte"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connexion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changer_ma_photo_api_v1_moi_photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_changer_ma_photo_api_v1_moi_photo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilisateurLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voir_photo_api_v1_utilisateurs__utilisateur_id__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                utilisateur_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changer_mon_code_secret_api_v1_moi_code_secret_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouveauCodeSecret"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    devenir_client_api_v1_moi_client_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevenirClient"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntrepriseClient"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mon_profil_api_v1_moi_prestataire_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProfilPrestataire"];
+                };
+            };
+        };
+    };
+    devenir_prestataire_api_v1_moi_prestataire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevenirPrestataire"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReparateurSoi"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_mon_profil_api_v1_moi_prestataire_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__annuaire__schemas__ProfilModification"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonProfilPrestataire"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changer_mon_numero_de_paiement_api_v1_moi_numero_paiement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouveauNumeroPaiement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReparateurSoi"];
                 };
             };
             /** @description Validation Error */
@@ -5602,6 +6995,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParametreLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_api_v1_admin_courriel_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglageCourrielLu"];
+                };
+            };
+        };
+    };
+    enregistrer_api_v1_admin_courriel_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReglageCourrielSaisie"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglageCourrielLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    envoyer_un_essai_api_v1_admin_courriel_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EssaiCourriel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
             /** @description Validation Error */
@@ -6902,7 +8381,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmationParCode"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -8315,6 +9798,445 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TacheLue"][];
+                };
+            };
+        };
+    };
+    rechercher_api_v1_prestataires_get: {
+        parameters: {
+            query?: {
+                /** @description Nom, description… */
+                q?: string | null;
+                metier?: components["schemas"]["Metier"] | null;
+                commune?: components["schemas"]["Commune"] | null;
+                disponible?: boolean | null;
+                lat?: number | null;
+                lng?: number | null;
+                rayon_km?: number | null;
+                limite?: number;
+                decalage?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrestataireResume"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_profil_api_v1_prestataires__prestataire_id__get: {
+        parameters: {
+            query?: {
+                lat?: number | null;
+                lng?: number | null;
+            };
+            header?: never;
+            path: {
+                prestataire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrestataireProfil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voir_photo_api_v1_prestataires__prestataire_id__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prestataire_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voir_realisation_api_v1_prestataires__prestataire_id__realisations__photo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prestataire_id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changer_ma_position_api_v1_moi_position_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouvellePosition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaPosition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ajouter_realisation_api_v1_moi_realisations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_ajouter_realisation_api_v1_moi_realisations_post"];
+            };
+        };
+        responses: {
+            /** @description Photo déjà reçue (même cle_envoi) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoLue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retirer_realisation_api_v1_moi_realisations__photo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_api_v1_moi_opportunites_get: {
+        parameters: {
+            query?: {
+                metier?: components["schemas"]["Metier"] | null;
+                commune?: components["schemas"]["Commune"] | null;
+                limite?: number;
+                decalage?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Opportunite"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marquer_interet_api_v1_moi_opportunites__demande_id__interet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demande_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Intérêt déjà signalé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteretLu"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retirer_interet_api_v1_moi_opportunites__demande_id__interet_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demande_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_interets_api_v1_demandes__demande_id__interets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demande_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteretInterne"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mon_activite_api_v1_moi_activite_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonActivite"];
+                };
+            };
+        };
+    };
+    activite_equipe_api_v1_admin_activite_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiviteEquipe"];
+                };
+            };
+        };
+    };
+    commune_proche_api_v1_geo_commune_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommuneProche"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

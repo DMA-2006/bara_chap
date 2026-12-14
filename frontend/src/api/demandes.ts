@@ -17,10 +17,26 @@ export type Lieu = Schema<'Localisation'>
 
 // ---------------------------------------------------------------- Libellés
 
+/** Les services proposés, dans l'ordre d'affichage. Le type oblige à suivre la liste du back. */
 export const METIERS: Readonly<Record<Metier, string>> = {
   plomberie: 'Plomberie',
   electricite: 'Électricité',
   climatisation: 'Climatisation',
+  menuiserie: 'Menuiserie',
+  maconnerie: 'Maçonnerie',
+  peinture: 'Peinture',
+  carrelage: 'Carrelage',
+  soudure: 'Soudure',
+  serrurerie: 'Serrurerie',
+  vitrerie: 'Vitrerie',
+  electromenager: 'Électroménager',
+  informatique: 'Informatique',
+  videosurveillance: 'Vidéosurveillance',
+  groupe_electrogene: 'Groupe électrogène',
+  nettoyage: 'Nettoyage',
+  jardinage: 'Jardinage',
+  demenagement: 'Déménagement',
+  autre: 'Autre service',
 }
 
 export const URGENCES: Readonly<Record<Urgence, { libelle: string; aide: string }>> = {

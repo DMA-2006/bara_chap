@@ -2,7 +2,7 @@
 
 Application web installable (PWA) de BARA'CHAP, pour les trois publics du back :
 **clients** (mobile), **réparateurs** (mobile, réseau faible) et **équipe** (opérateurs et
-administrateurs, ordinateur). Elle consomme l'API du dépôt `barra_chap`.
+administrateurs, ordinateur). Elle consomme l'API du back, dans le dossier `backend/` du même dépôt. Toutes les commandes se lancent depuis `frontend/`.
 
 ## Stack
 
@@ -14,14 +14,14 @@ administrateurs, ordinateur). Elle consomme l'API du dépôt `barra_chap`.
 | Données serveur | TanStack Query, cache gardé dans IndexedDB (relu hors ligne)                                         |
 | Routage         | TanStack Router, routes dans `src/routes/`, découpage du code par espace                             |
 | Formulaires     | react-hook-form + Zod                                                                                |
-| UI              | Tailwind CSS 4, composants au format shadcn/ui, icônes lucide                                        |
+| UI              | Tailwind CSS 4, composants au format shadcn/ui, icônes Phosphor (interface) et 3D (illustrations)    |
 | Hors ligne      | Dexie (IndexedDB) : file d'envoi avec `cle_envoi`                                                    |
 | Tests           | Vitest + Testing Library + MSW, Playwright (bout en bout)                                            |
 | Qualité         | oxlint, Prettier, `tsc`                                                                              |
 
 ## Démarrer
 
-Prérequis : Node 22 ou plus. Le back doit tourner sur le port 8001 (voir son README).
+Prérequis : Node 22 ou plus. Le back doit tourner sur le port 8001 (voir `backend/README.md`).
 
 ```powershell
 npm install
@@ -31,9 +31,10 @@ npm run dev          # http://localhost:5173
 En développement, Vite relaie `/api` vers `http://127.0.0.1:8001` : aucun réglage CORS. Autre
 adresse : `VITE_API_PROXY` dans `.env.local` (voir `.env.example`).
 
-Les codes de vérification (inscription, mot de passe oublié) arrivent dans la boîte mail de
-développement du back (Mailpit) : <http://127.0.0.1:8026>. Sans elle, ils s'affichent dans le
-terminal du back.
+Les codes de vérification (inscription, mot de passe oublié) partent du compte d'envoi réglé
+par l'administrateur dans **Équipe → E-mails** (`/equipe/courriel`, voir plus bas). Sans compte
+réglé, en développement, ils arrivent dans la boîte Mailpit du back (<http://127.0.0.1:8026>)
+ou s'affichent dans son terminal.
 
 ## Commandes
 
@@ -86,14 +87,86 @@ e2e/                  parcours Playwright
 deploy/nginx.conf     service en production avec CSP stricte
 ```
 
+## Design
+
+Direction **v5** : « app iOS fun aux couleurs du logo ». Elle remplace la v4. Le site se lit
+comme une application installée : peu de texte, des icônes colorées, de gros chiffres, et
+personne ne se perd.
+
+- **Jetons** (`src/index.css`) :
+  - fond blanc cassé chaud (`background`), cartes blanches `rounded-2xl` (22 px ; `rounded-xl`
+    vaut 14 px et `rounded-3xl` 28 px), filet chaud fin et ombre douce (`shadow-carte`,
+    `shadow-flottant`, `shadow-rouge`) ;
+  - rouge du logo `primary` (#E21B23), `primary-doux` (fond teinté) et `primary-fonce` (texte rouge
+    lisible sur fond teinté) ;
+  - dégradé signature **`bg-marque`** (rouge → corail → mandarine), sur **un seul grand bloc par
+    écran** (widget héros, bouton central, radar) ; `texte-marque` pour un mot en dégradé ;
+  - états `succes`, `info`, `attention`, `destructive`, avec leur texte foncé (`*-fonce`) pour les
+    pastilles douces ;
+  - animations `animate-apparition`, `animate-ressort`, `animate-fondu`, `animate-montee`,
+    `animate-flotte`, et l'utilitaire `echelon` (les enfants apparaissent l'un après l'autre).
+    Toutes sont coupées si `prefers-reduced-motion`.
+- **Couleurs** : `teintes.ts` fournit les teintes iOS des tuiles (`marque`, `rouge`, `orange`,
+  `jaune`, `vert`, `menthe`, `cyan`, `bleu`, `indigo`, `violet`, `rose`, `brun`, `gris`).
+  `icones-metiers.ts` donne à chaque service son icône et sa couleur : `styleMetier(m)` →
+  `{ icone, image, teinte, fond, couleur, doux }`. Les teintes trop claires sont assombries pour
+  que l'icône blanche atteigne 3:1. Les variantes `couleur`/`texte` atteignent 4,5:1 sur blanc.
+- **Icônes** : Phosphor uniquement, `fill` sur les tuiles colorées et pour l'onglet actif. La
+  mascotte (`src/assets/logo-mascotte.png`) accueille l'utilisateur : bienvenue, états vides.
+
+### Catalogue des composants
+
+Chaque fichier documente son API en tête. `ui/` contient la base, `composants/` les pièces
+partagées.
+
+| Composant                                          | Rôle                                                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ui/grand-titre` `GrandTitre`                      | En-tête iOS : « ‹ Retour » rouge, action à droite, grand titre 32 px, une phrase. `EnTetePage` l'utilise (API inchangée)             |
+| `ui/liste-groupee` `ListeGroupee`, `LigneListe`    | Listes des Réglages iOS : tuile colorée, titre, sous-titre, valeur, chevron ; lien, `href` ou bouton                                 |
+| `ui/feuille` `Feuille`                             | Feuille d'action (bottom sheet) sur `<dialog>` : monte du bas au téléphone, centrée sur ordinateur                                   |
+| `ui/pastille` `Pastille`                           | État en pastille douce (`neutre`, `succes`, `info`, `attention`, `erreur`, `marque`). `BadgeStatut` et `PastilleUrgence` l'utilisent |
+| `Widget`, `GrilleWidgets`                          | Tuiles de tableau de bord 1×1 ou 2×1 : icône, libellé, gros chiffre, mini graphique ; variante `marque` en dégradé                   |
+| `TuileMetier`                                      | Icône du service, blanche sur carré coloré ; `taille` xs/sm/md/lg ; `choisie` ajoute un anneau rouge et une coche                    |
+| `TuileIcone`                                       | Même tuile pour n'importe quelle icône Phosphor et une `teinte`                                                                      |
+| `CocheAnimee`                                      | Confirmation : un rond vert en ressort, puis une coche qui se dessine                                                                |
+| `CarteHero`                                        | Widget héros : dégradé `marque` par défaut, `encre` ou `clair`                                                                       |
+| `ActionRonde`, `RangeeActions`                     | Actions rondes : blanc à icône rouge, translucide sur le héros, ou `plein` en dégradé                                                |
+| `GraphiqueBarres`                                  | Barres rouges, la barre courante pleine ; elles « poussent » à l'apparition                                                          |
+| `BarreRecherche`, `Avatar`, `ui/etat` (`EtatVide`) | Recherche en pilule blanche ; initiales en tons chauds ; état vide avec `mascotte` en option                                         |
+| `ui/bouton` (`variantesBouton`)                    | `principal` rouge, `marque` dégradé, `doux` rouge clair, `contour`, `discret`, `sombre`, `clair`, `verre`, `danger`                  |
+
+### Coque et guidage
+
+- **Coque** (`src/composants/coque/`) :
+  - au téléphone, une barre d'onglets iOS ancrée en bas : icône et libellé toujours visibles,
+    onglet actif en rouge, l'action n°1 du mode dans un rond `bg-marque` au centre (client :
+    « Exposer » ; prestataire : « Opportunités ») ;
+  - une barre du haut légère avec le logo, la bascule de mode, « Aide » et l'avatar ;
+  - sur ordinateur, une barre latérale façon iPadOS (tuiles colorées, rubriques).
+  - `navigation.ts` décrit les onglets par mode, chacun avec sa `teinte`. Le client a « Pros »
+    (`/client/prestataires`).
+- **Guidage** (`src/fonctionnalites/guidage/`) :
+  - `Bienvenue` : 3 cartes illustrées à faire glisser au premier lancement, selon le mode. On peut
+    les passer. Elles sont mémorisées par compte et par mode ;
+  - `Astuce` : une bulle affichée une seule fois. Celle du bouton central est branchée dans la
+    coque ;
+  - `FeuilleAide` : 5 réponses, un contact et « Revoir la présentation ». Le numéro de
+    l'assistance est facultatif (`VITE_CONTACT_TELEPHONE`) ;
+  - la mémoire est dans localStorage (`memoire.ts`). Le drapeau `barachap:guidage:desactive=1`
+    coupe tout le guidage. `playwright.config.ts` le pose pour tous les parcours, sauf
+    `e2e/guidage.spec.ts`.
+
 ## Choix à connaître
 
 ### Connexion
 
 Trois pages publiques, dans le même cadre (`src/fonctionnalites/connexion/CadreAcces.tsx`) :
 
-- **Créer un compte** (`/inscription`) : on choisit Entreprise ou Réparateur, on vérifie son
-  adresse avec un code reçu par e-mail, puis on remplit sa fiche et son mot de passe.
+- **Créer un compte** (`/inscription`) : une question à la fois, numérotée (1/6, ou 1/8 pour un
+  prestataire) : particulier ou entreprise, ce que l'on veut faire, identité, lieu, (services,
+  paiement), code secret, code reçu par e-mail, puis l'écran de bienvenue. À l'étape du lieu,
+  « Utiliser ma position » (`BoutonMaPosition`) remplit la commune ; sans GPS ou hors du pays, on
+  choisit dans la liste. Si l'adresse a déjà un compte, la vérification connecte directement.
 - **Se connecter** (`/connexion`) : adresse e-mail et mot de passe.
 - **Mot de passe oublié** (`/mot-de-passe-oublie`) : un code par e-mail, puis le nouveau mot de
   passe ; on est connecté aussitôt.
@@ -141,10 +214,26 @@ la bibliothèque est désactivé : il se charge depuis un CDN, ce que la CSP ref
 
 - `src/lib/enregistreur.ts` : micro du téléphone (MediaRecorder), 2 minutes au plus. Chrome
   Android produit du WebM/Opus, Safari iOS du MP4 : le back accepte les deux.
-- `src/lib/position.ts` : position GPS, gardée avec six décimales. Le back refuse une
-  position hors de Côte d'Ivoire (`position_hors_pays`).
+- `src/lib/geo/usePosition.ts` : position GPS, partagée entre les écrans et gardée pour la
+  session. Le back refuse une position hors de Côte d'Ivoire (`position_hors_pays`).
 - Micro et position demandent HTTPS (ou `localhost`) : en production, le site doit être
   servi en HTTPS, sinon ces boutons ne fonctionnent pas.
+
+### Géolocalisation et cartes
+
+Tout se passe **dans l'application** : aucun lien vers Google Maps, Waze ou Plans.
+
+- `src/lib/geo/` : position, distance et cap, Plus Code, boussole, commune la plus proche.
+- `src/composants/carte/` : `CarteIntegree` (Leaflet, chargé à la demande), `ChoixPosition`
+  (épingle à poser), `Itineraire` (distance et direction), `FeuilleCommunes`,
+  `EtiquettePlusCode`. Chaque fichier documente son API en tête.
+- `src/fonctionnalites/annuaire/radar/` : le radar (`/client/prestataires/radar`). Sans `rayon`
+  dans l'adresse il balaie, avec il montre les résultats. `CarteRadar` est la vraie carte sous
+  un cercle fixe : elle zoome (pays, quartier, puis 1, 3, 5, 10 km, ville) et pose les pros.
+- Fond OpenStreetMap, modifiable par `VITE_TUILES_URL`. La CSP de `deploy/nginx.conf` autorise
+  `https://tile.openstreetmap.org` dans `img-src` : à changer en même temps que l'URL.
+- Les tuiles ne sont pas gardées hors ligne : un service worker qui les télécharge demanderait
+  d'ouvrir aussi `connect-src`.
 
 ### Mises à jour
 
@@ -241,11 +330,20 @@ Le badge « Devis accepté » s'affiche aussi dans la liste des demandes du clie
 la date d'accord qu'au personnel.
 
 **Page d'accueil** (`src/fonctionnalites/accueil/PageAccueil.tsx`, textes dans `contenu.ts`) :
-en-tête (Se connecter, Créer un compte), bandeau principal, métiers, offres Entreprises et
-Réparateurs, étapes, garanties, communes, appel final et pied de page. Une colonne au
-téléphone, des grilles sur ordinateur. Un client connecté qui touche un métier arrive sur le
+en-tête (Se connecter, Créer un compte), bandeau principal en photo, métiers (une photo par
+métier), offres Entreprises et Réparateurs, étapes, garanties, « Partout en Côte d'Ivoire »
+(Abidjan et les villes de l'intérieur), appel final et pied de page. Une colonne au téléphone,
+des grilles sur ordinateur. Les photos, libres de droits (Unsplash), sont en WebP dans
+`src/assets/photos/` ; leurs auteurs sont cités dans [CREDITS.md](CREDITS.md). Un client connecté qui touche un métier arrive sur le
 formulaire, métier déjà choisi (`/client/demandes/nouvelle?categorie=plomberie`) ; un visiteur,
 sur « Créer un compte ».
+
+**Envoi des e-mails** (`src/fonctionnalites/equipe/courriel/`, rubrique « E-mails » de l'équipe,
+administrateurs seulement) : on choisit Gmail, Brevo ou un autre serveur, on saisit
+l'identifiant et le mot de passe (pour Gmail, un mot de passe d'application ; la page explique
+comment l'obtenir). Le back vérifie la connexion avant d'enregistrer et ne renvoie jamais le mot
+de passe ; laissé vide, il garde celui déjà enregistré. Un bouton envoie ensuite un e-mail
+d'essai.
 
 **Identité visuelle** : rouge et crème du logo (`src/index.css`), composant `Logo`
 (`src/composants/Logo.tsx`). Les images viennent du logo officiel, détouré sur fond

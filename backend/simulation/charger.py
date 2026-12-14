@@ -31,6 +31,7 @@ from app.modules.auth.sessions import ouvrir_session
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import EntrepriseCreation
 from app.modules.comptes.service import ajouter_entreprise
+from app.modules.referentiel import CENTRES, Commune
 from app.modules.reparateurs.models import Reparateur, StatutReparateur
 
 SORTIE = Path(os.environ.get("FICHIER_COMPTES", "/donnees/sorties/comptes.json"))
@@ -44,6 +45,15 @@ PANNES = {
     "plomberie": ("Fuite sous l'évier", "Chasse d'eau qui coule sans arrêt"),
     "electricite": ("Le disjoncteur saute", "Plusieurs prises ne fonctionnent plus"),
 }
+# Profil public des prestataires (annuaire).
+PRESENTATIONS = {
+    "climatisation": "Installation, entretien et recharge de climatiseurs, bureaux et maisons.",
+    "plomberie": "Fuites, chauffe-eau, sanitaires : dépannage rapide et travail propre.",
+    "electricite": "Tableaux, prises, éclairage et mises aux normes, avec garantie.",
+}
+HORAIRES = [
+    {"jour": j, "debut": "08:00", "fin": "18:00"} for j in ("lun", "mar", "mer", "jeu", "ven")
+] + [{"jour": "sam", "debut": "08:00", "fin": "13:00"}]
 # Chaque étape reprend les précédentes ; les dossiers se répartissent entre elles.
 ETAPES = (
     "nouvelle",
@@ -70,6 +80,15 @@ def image(texte: str) -> bytes:
     sortie = BytesIO()
     toile.save(sortie, "JPEG")
     return sortie.getvalue()
+
+
+def pres_de(commune: str, ecart: float = 0.012) -> tuple[float, float]:
+    """Un point au hasard à un ou deux kilomètres du centre de la commune."""
+    centre = CENTRES[Commune(commune)]
+    return (
+        round(centre.latitude + random.uniform(-ecart, ecart), 5),
+        round(centre.longitude + random.uniform(-ecart, ecart), 5),
+    )
 
 
 def nom_au_hasard() -> str:
@@ -134,12 +153,22 @@ class Simulation:
         for rang in range(1, 13):
             fiche_utilisateur = utilisateur(Role.REPARATEUR, rang)
             metier = METIERS[rang % len(METIERS)]
+            communes = random.sample(COMMUNES, 3)
             fiche = Reparateur(
                 utilisateur=fiche_utilisateur,
                 metiers=[metier],
-                communes=random.sample(COMMUNES, 3),
+                communes=communes,
                 numero_paiement=fiche_utilisateur.telephone,
+                description=PRESENTATIONS[metier],
+                horaires=HORAIRES,
+                disponible=rang % 4 != 0,
             )
+            # Les deux tiers ont donné leur position (atelier) ; les autres sont placés au
+            # centre de leur première commune par l'annuaire.
+            if rang % 3:
+                fiche.latitude, fiche.longitude = pres_de(communes[0])
+                fiche.position_precision_m = random.choice((8, 15, 30))
+                fiche.position_maj_le = maintenant()
             # Les trois derniers sont des candidats : leur dossier reste à examiner.
             if rang <= 9:
                 fiche.statut = StatutReparateur.VALIDE
@@ -227,6 +256,7 @@ class Simulation:
         client = random.choice(self.clients)
         metier = random.choice(METIERS)
         reparateur = random.choice([r for r in self.reparateurs if r.metier == metier])
+        commune = random.choice(COMMUNES)
         demande = self.appel(
             "POST",
             "/demandes",
@@ -236,7 +266,7 @@ class Simulation:
                 "categorie": metier,
                 "urgence": "normale",
                 "description": random.choice(PANNES[metier]),
-                "commune": random.choice(COMMUNES),
+                "commune": commune,
             },
         )["id"]
         client.demandes.append(demande)
@@ -260,10 +290,11 @@ class Simulation:
             self.operateur,
             json={"reparateur_id": reparateur.id, "description": random.choice(PANNES[metier])},
         )["id"]
+        latitude, longitude = pres_de(commune)
         lieu = {
             "adresse": "Immeuble fictif, 1er étage",
-            "latitude": round(random.uniform(5.29, 5.40), 5),
-            "longitude": round(random.uniform(-4.08, -3.92), 5),
+            "latitude": latitude,
+            "longitude": longitude,
             "contact_nom": client.nom,
             "contact_telephone": client.telephone,
         }

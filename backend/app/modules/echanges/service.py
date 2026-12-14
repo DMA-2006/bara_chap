@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.errors import ErreurMetier
 from app.core.fichiers import FichierPret, preparer_envoi
 from app.core.stockage import Stockage, nouvelle_cle
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.models import MembreEntreprise, Role, Utilisateur
 from app.modules.demandes import service as demandes
 from app.modules.demandes.etats import verrouiller_demande
 from app.modules.demandes.models import Demande, Statut
@@ -59,6 +59,25 @@ def _a_un_fil(db: Session, demande_id: uuid.UUID, reparateur_id: uuid.UUID) -> b
     return db.scalar(requete.limit(1)) is not None
 
 
+def _agit_en_prestataire(
+    db: Session,
+    demande_id: uuid.UUID,
+    utilisateur: Utilisateur,
+    canal: Canal | None,
+    reparateur_id: uuid.UUID | None,
+) -> bool:
+    """Un compte public lit le fil réparateur s'il est prestataire, sauf sur ses propres
+    demandes de client (où il ne vise pas expressément son fil réparateur)."""
+    if utilisateur.role in INTERNES or db.get(Reparateur, utilisateur.id) is None:
+        return False
+    if canal == Canal.REPARATEUR or reparateur_id is not None:
+        return True
+    demande = db.get(Demande, demande_id)
+    if demande is None:
+        return True
+    return db.get(MembreEntreprise, (utilisateur.id, demande.entreprise_id)) is None
+
+
 def resoudre_fil(
     db: Session,
     demande_id: uuid.UUID,
@@ -67,7 +86,7 @@ def resoudre_fil(
     reparateur_id: uuid.UUID | None,
 ) -> FilCible:
     """Détermine le seul fil auquel la personne a droit pour cette demande."""
-    if utilisateur.role == Role.REPARATEUR:
+    if _agit_en_prestataire(db, demande_id, utilisateur, canal, reparateur_id):
         if canal == Canal.CLIENT or reparateur_id not in (None, utilisateur.id):
             raise ErreurMetier(403, "acces_refuse", "Accès refusé")
         # Seul BARA'CHAP ouvre un fil, en écrivant ou en consultant le réparateur.
@@ -80,7 +99,7 @@ def resoudre_fil(
         return FilCible(db.get_one(Demande, demande_id), Canal.REPARATEUR, utilisateur.id)
 
     demande = demandes.demande_accessible(db, demande_id, utilisateur)
-    if utilisateur.role == Role.CLIENT:
+    if utilisateur.role not in INTERNES:
         if canal == Canal.REPARATEUR or reparateur_id is not None:
             raise ErreurMetier(403, "acces_refuse", "Accès refusé")
         return FilCible(demande, Canal.CLIENT, None)
@@ -304,18 +323,20 @@ def piece_accessible(db: Session, piece_id: uuid.UUID, utilisateur: Utilisateur)
         return piece
 
     message = piece.message
-    if utilisateur.role == Role.CLIENT:
-        try:
-            demandes.demande_accessible(db, piece.demande_id, utilisateur)
-        except ErreurMetier as erreur:
-            raise introuvable from erreur
+    # Un compte peut être client et prestataire : client des demandes de son entreprise,
+    # prestataire ailleurs.
+    demande = db.get_one(Demande, piece.demande_id)
+    client_de_la_demande = (
+        db.get(MembreEntreprise, (utilisateur.id, demande.entreprise_id)) is not None
+    )
+    if client_de_la_demande:
         if (
             piece.phase == Phase.DEMANDE
             or (message and message.canal == Canal.CLIENT)
             or interventions.preuve_visible_par_le_client(db, piece)
         ):
             return piece
-    elif _reparateur_en_regle(db.get(Reparateur, utilisateur.id)):
+    if _reparateur_en_regle(db.get(Reparateur, utilisateur.id)):
         # Les fichiers de son fil, ceux partagés avec lui, et les photos de sa mission.
         if (
             (message is not None and message.reparateur_id == utilisateur.id)

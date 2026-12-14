@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     inscription_duree_minutes: int = 15
     connexion_max_echecs: int = 5
     connexion_blocage_minutes: int = 15
+    # Code secret à 4 chiffres : erreurs à la suite, puis blocage des actions sensibles.
+    code_secret_max_echecs: int = 5
+    code_secret_blocage_minutes: int = 15
     session_duree_jours: int = 30
 
     # Photos, notes vocales et pièces d'identité. À sauvegarder avec la base.

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Form, Response, UploadFile, status
 from app.core.database import DbSession
 from app.core.pagination import Pagination
 from app.core.stockage import ServiceStockage
+from app.modules.auth import code_secret
 from app.modules.auth.dependencies import Admin, Interne, ReparateurConnecte
 from app.modules.referentiel import Commune, Metier
 from app.modules.reparateurs import candidature, donnees, service
@@ -166,7 +167,9 @@ def mon_dossier(reparateur: ReparateurConnecte, db: DbSession):
 def corriger_mon_dossier(
     corps: CandidatureModification, reparateur: ReparateurConnecte, db: DbSession
 ):
-    changements = corps.model_dump(exclude_none=True)
+    changements = corps.model_dump(exclude_none=True, exclude={"code_secret"})
+    if "numero_paiement" in changements:
+        code_secret.verifier(db, reparateur, corps.code_secret)
     return candidature.vue(candidature.modifier(db, reparateur.id, changements))
 
 

@@ -6,7 +6,7 @@
  * Après : le réparateur programmé, le créneau à changer, ou le réparateur à remplacer.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, CircleDashed } from 'lucide-react'
+import { CalendarDots, CheckCircle, CircleDashed } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 
 import { CLE_DEMANDES } from '@/api/demandes'
@@ -27,24 +27,32 @@ import {
 import { messageErreur } from '@/api/erreurs'
 import { ETATS_MISSION } from '@/api/reparateur'
 import type { Role } from '@/api/types'
+import { Avatar } from '@/composants/Avatar'
 import { BoutonPhotos } from '@/composants/BoutonPhotos'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, Rubrique } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
 import { creneauParDefaut, creneauValide, depuisCreneau, type SaisieCreneau, versCreneau } from '@/lib/creneau'
 import { formaterCreneau, formaterDateHeure, formaterFcfa } from '@/lib/formats'
+import { cn } from '@/lib/utils'
 
 import { ChampsCreneau } from './ChampsCreneau'
 
 function Condition({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-2 text-sm">
-      {ok ? (
-        <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Prêt" />
-      ) : (
-        <CircleDashed className="mt-0.5 size-4 shrink-0 text-amber-600" aria-label="Manquant" />
+    <li
+      className={cn(
+        'flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium',
+        ok ? 'bg-succes/12 text-succes-fonce' : 'bg-attention/18 text-attention-fonce',
       )}
-      <span className={ok ? '' : 'text-amber-900'}>{children}</span>
+    >
+      {ok ? (
+        <CheckCircle className="mt-0.5 size-4 shrink-0 text-succes" weight="fill" aria-label="Prêt" />
+      ) : (
+        <CircleDashed className="mt-0.5 size-4 shrink-0 text-attention-fonce" aria-label="Manquant" />
+      )}
+      <span>{children}</span>
     </li>
   )
 }
@@ -110,8 +118,8 @@ function Affecter({
   const pret = acompteRecu && localisee && reparateurPret && photo && creneauValide(creneau)
 
   return (
-    <div className="space-y-4 rounded-lg border-2 border-primary bg-background p-4">
-      <h3 className="font-semibold">Programmer le réparateur</h3>
+    <Carte className="space-y-5 ring-2 ring-primary/30">
+      <h3 className="text-[17px] font-bold">Programmer le réparateur</h3>
 
       {!retenue && (
         <div className="space-y-2">
@@ -120,13 +128,13 @@ function Affecter({
             autre.
           </p>
           {candidates.length === 0 ? (
-            <p className="text-sm text-amber-900">Aucun prix disponible pour l’instant.</p>
+            <p className="text-sm text-attention-fonce">Aucun prix disponible pour l’instant.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {candidates.map((o) => (
                 <label
                   key={o.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-transparent bg-muted/60 px-4 text-sm font-semibold hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary-doux"
                 >
                   <input
                     type="radio"
@@ -143,7 +151,7 @@ function Affecter({
         </div>
       )}
 
-      <ul className="space-y-1.5">
+      <ul className="grid gap-2 sm:grid-cols-2">
         <Condition ok={acompteRecu}>
           {acompteRecu ? 'Acompte encaissé' : 'Acompte pas encore encaissé (voir « Paiements du client »)'}
         </Condition>
@@ -179,7 +187,7 @@ function Affecter({
       )}
 
       <ChampsCreneau valeur={creneau} surChangement={setCreneau} />
-      {!creneauValide(creneau) && <p className="text-sm text-destructive">Ce créneau est déjà passé.</p>}
+      {!creneauValide(creneau) && <p className="text-sm font-medium text-destructive">Ce créneau est déjà passé.</p>}
 
       {!retenue && role === 'admin' && offre && (
         <Champ
@@ -192,14 +200,18 @@ function Affecter({
       )}
 
       {affectation.isError && <Alerte>{messageErreur(affectation.error)}</Alerte>}
-      <Bouton onClick={() => affectation.mutate()} disabled={!offre || !pret || affectation.isPending}>
+      <Bouton
+        className="h-auto min-h-12 w-full whitespace-normal py-3 sm:w-auto"
+        onClick={() => affectation.mutate()}
+        disabled={!offre || !pret || affectation.isPending}
+      >
         {affectation.isPending
           ? 'Affectation…'
           : offre
             ? `Affecter ${offre.reparateur_nom} · ${formaterCreneau(versCreneau(creneau).creneau_debut, versCreneau(creneau).creneau_fin)}`
             : 'Affecter'}
       </Bouton>
-    </div>
+    </Carte>
   )
 }
 
@@ -220,14 +232,18 @@ function Programme({ demandeId, intervention }: { demandeId: string; interventio
   const modifiable = intervention.etat === 'affectee'
 
   return (
-    <div className="space-y-3 rounded-lg border bg-background p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{intervention.reparateur_nom}</h3>
-        <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs">
+    <Carte className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Avatar nom={intervention.reparateur_nom} className="size-12" />
+        <h3 className="min-w-0 flex-1 truncate font-bold">{intervention.reparateur_nom}</h3>
+        <span className="whitespace-nowrap rounded-full bg-info/12 px-2.5 py-1 text-xs font-semibold text-info-fonce">
           {ETATS_MISSION[intervention.etat]}
         </span>
       </div>
-      <p className="text-sm">{formaterCreneau(intervention.creneau_debut, intervention.creneau_fin)}</p>
+      <p className="flex items-center gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-[15px] font-bold">
+        <CalendarDots className="size-5 shrink-0 text-primary" aria-hidden />
+        {formaterCreneau(intervention.creneau_debut, intervention.creneau_fin)}
+      </p>
       <p className="text-xs text-muted-foreground">
         Affecté le {formaterDateHeure(intervention.affectee_le)} · coût réparateur{' '}
         {formaterFcfa(intervention.cout_total)}
@@ -246,7 +262,7 @@ function Programme({ demandeId, intervention }: { demandeId: string; interventio
       )}
 
       {action === 'creneau' && (
-        <div className="space-y-3">
+        <div className="space-y-3 border-t pt-4">
           <ChampsCreneau valeur={creneau} surChangement={setCreneau} />
           {changement.isError && <Alerte>{messageErreur(changement.error)}</Alerte>}
           <div className="flex gap-2">
@@ -265,7 +281,7 @@ function Programme({ demandeId, intervention }: { demandeId: string; interventio
       )}
 
       {action === 'retrait' && (
-        <div className="space-y-3">
+        <div className="space-y-3 border-t pt-4">
           <p className="text-sm text-muted-foreground">
             Le réparateur perd l’accès au dossier et ses prix sont écartés. Vous choisirez ensuite un remplaçant.
           </p>
@@ -291,7 +307,7 @@ function Programme({ demandeId, intervention }: { demandeId: string; interventio
           </div>
         </div>
       )}
-    </div>
+    </Carte>
   )
 }
 
@@ -312,12 +328,11 @@ export function SectionAffectation({
   if (demande.statut !== 'ACCEPTEE' && !active && retirees.length === 0) return null
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">Intervention</h2>
+    <Rubrique titre="Intervention">
       {demande.statut === 'ACCEPTEE' && <Affecter demande={demande} offres={offres} devis={devis} role={role} />}
       {active && <Programme key={active.id} demandeId={demande.id} intervention={active} />}
       {retirees.length > 0 && (
-        <ul className="space-y-1 text-sm text-muted-foreground">
+        <ul className="space-y-1 px-1 text-sm text-muted-foreground">
           {retirees.map((i) => (
             <li key={i.id}>
               {i.reparateur_nom} retiré le {formaterDateHeure(i.annulee_le!)} : {i.annulation_motif}
@@ -325,6 +340,6 @@ export function SectionAffectation({
           ))}
         </ul>
       )}
-    </section>
+    </Rubrique>
   )
 }

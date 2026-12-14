@@ -24,13 +24,21 @@ const DEVIS: DevisClient = {
 }
 
 /** Faux back : la liste des devis suit les réponses du client. */
-function brancher(depart: DevisClient[], paiements: PaiementClient[] = []) {
+function brancher(depart: DevisClient[], paiements: PaiementClient[] = [], aCodeSecret = false) {
   let devis = depart
   const corps: unknown[] = []
   serveur.use(
+    http.get(url('/api/v1/moi'), () => HttpResponse.json({ a_code_secret: aCodeSecret })),
     http.get(url('/api/v1/demandes/d1/devis'), () => HttpResponse.json(devis)),
     http.get(url('/api/v1/demandes/d1/paiements'), () => HttpResponse.json(paiements)),
-    http.post(url('/api/v1/demandes/d1/devis/dv1/accepter'), () => {
+    http.post(url('/api/v1/demandes/d1/devis/dv1/accepter'), async ({ request }) => {
+      const recu = (await request.json()) as { code_secret?: string } | null
+      if (aCodeSecret && recu?.code_secret !== '2468') {
+        return HttpResponse.json(
+          { detail: 'Code secret incorrect : encore 4 essais avant le blocage', code: 'code_secret_invalide' },
+          { status: 403 },
+        )
+      }
       devis = [{ ...DEVIS, statut: 'accepte', repondu_le: '2026-12-10T17:00:00Z' }]
       return HttpResponse.json(devis[0])
     }),
@@ -98,5 +106,41 @@ describe('SectionDevis', () => {
 
     expect(await screen.findByText(/Prochaine étape/)).toHaveTextContent(/4\s400\sF\sCFA/)
     expect(screen.getByText(/déjà reçu/)).toHaveTextContent(/10\s000\sF\sCFA/)
+  })
+
+  it('demande le code secret quand le compte en a un, et redemande après un code faux', async () => {
+    brancher([DEVIS], [], true)
+    const utilisateur = afficher()
+
+    await utilisateur.click(await screen.findByRole('button', { name: 'Accepter le devis' }))
+    await utilisateur.click(screen.getByRole('button', { name: 'Je confirme' }))
+    const pave = await screen.findByRole('dialog', { name: 'Code secret' })
+    expect(pave).toBeInTheDocument()
+
+    for (const chiffre of ['1', '1', '1', '1']) await utilisateur.click(screen.getByRole('button', { name: chiffre }))
+    expect(await screen.findByText(/encore 4 essais/)).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: /0 chiffre saisi sur 4/ })).toBeInTheDocument()
+
+    await utilisateur.keyboard('2468')
+    expect(await screen.findByText(/Devis accepté le/)).toBeInTheDocument()
+  })
+
+  it('bloque le pavé après trop d’erreurs', async () => {
+    brancher([DEVIS], [], true)
+    serveur.use(
+      http.post(url('/api/v1/demandes/d1/devis/dv1/accepter'), () =>
+        HttpResponse.json(
+          { detail: 'Trop d’erreurs de code secret : réessayez dans 15 min', code: 'code_secret_bloque' },
+          { status: 429, headers: { 'Retry-After': '900' } },
+        ),
+      ),
+    )
+    const utilisateur = afficher()
+
+    await utilisateur.click(await screen.findByRole('button', { name: 'Accepter le devis' }))
+    await utilisateur.click(screen.getByRole('button', { name: 'Je confirme' }))
+    await utilisateur.keyboard('1234')
+    expect(await screen.findByText(/réessayez dans 15 min/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '5' })).toBeDisabled()
   })
 })

@@ -1,25 +1,20 @@
 import { STATUTS, type Statut, type Ton } from '@/api/demandes'
-import { cn } from '@/lib/utils'
+import { Pastille, type TonPastille } from '@/composants/ui/pastille'
 
-const COULEURS: Readonly<Record<Ton, string>> = {
-  neutre: 'bg-muted text-foreground',
-  action: 'bg-amber-100 text-amber-900',
-  succes: 'bg-emerald-100 text-emerald-900',
-  alerte: 'bg-red-100 text-red-900',
-  fin: 'bg-zinc-100 text-zinc-500',
+/** v5 : une pastille douce, fond teinté et texte foncé de la couleur de l'état. */
+const TONS: Readonly<Record<Ton, TonPastille>> = {
+  neutre: 'info',
+  action: 'attention',
+  succes: 'succes',
+  alerte: 'erreur',
+  fin: 'neutre',
 }
 
 export function BadgeStatut({ statut, className }: { statut: Statut; className?: string }) {
   const { libelle, ton } = STATUTS[statut]
   return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
-        COULEURS[ton],
-        className,
-      )}
-    >
+    <Pastille ton={TONS[ton]} className={className}>
       {libelle}
-    </span>
+    </Pastille>
   )
 }

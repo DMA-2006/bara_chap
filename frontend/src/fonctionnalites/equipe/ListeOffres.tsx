@@ -1,19 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { UsersThree } from '@phosphor-icons/react'
 
 import { CLE_DEMANDES } from '@/api/demandes'
 import { ecarterOffre, type Offre, STATUTS_OFFRE } from '@/api/equipe'
 import { messageErreur } from '@/api/erreurs'
 import { Alerte } from '@/composants/ui/alerte'
+import { Avatar } from '@/composants/Avatar'
 import { Bouton } from '@/composants/ui/bouton'
+import { EtatVide } from '@/composants/ui/etat'
 import { formaterDateHeure, formaterFcfa } from '@/lib/formats'
 import { cn } from '@/lib/utils'
+import { Pastille, type TonPastille } from '@/composants/ui/pastille'
 
-const COULEURS: Readonly<Record<Offre['statut'], string>> = {
-  sollicitee: 'bg-muted',
-  proposee: 'bg-amber-100 text-amber-900',
-  declinee: 'bg-zinc-100 text-zinc-500',
-  retenue: 'bg-emerald-100 text-emerald-900',
-  refusee: 'bg-zinc-100 text-zinc-500',
+import { type DistanceConnue, libelleDistance } from './carte'
+
+const TONS: Readonly<Record<Offre['statut'], TonPastille>> = {
+  sollicitee: 'info',
+  proposee: 'attention',
+  declinee: 'neutre',
+  retenue: 'succes',
+  refusee: 'neutre',
 }
 
 function delai(heures: number): string {
@@ -26,9 +32,12 @@ export function ListeOffres({
   offreChoisie,
   surChoix,
   consultationOuverte,
+  distances,
 }: {
   demandeId: string
   offres: Offre[]
+  /** Distance de chaque réparateur jusqu'au lieu, quand elle est connue (id → distance). */
+  distances?: ReadonlyMap<string, DistanceConnue> | undefined
   offreChoisie: string | undefined
   surChoix?: (offreId: string) => void
   consultationOuverte: boolean
@@ -40,47 +49,61 @@ export function ListeOffres({
   })
 
   if (offres.length === 0) {
-    return <p className="text-sm text-muted-foreground">Aucun réparateur consulté pour l’instant.</p>
+    return (
+      <EtatVide
+        icone={UsersThree}
+        illustration="handshake"
+        titre="Aucun réparateur consulté pour l’instant."
+        texte="Consultez un ou plusieurs réparateurs pour recevoir leur prix."
+        className="py-8"
+      />
+    )
   }
   return (
-    <div className="space-y-2">
-      <ul className="space-y-2">
+    <div className="space-y-3">
+      <ul className="space-y-3">
         {offres.map((offre) => (
           <li
             key={offre.id}
             className={cn(
-              'space-y-2 rounded-lg border bg-background p-3',
-              offreChoisie === offre.id && 'border-primary',
+              'space-y-4 rounded-2xl bg-card p-4 shadow-carte sm:p-5',
+              offreChoisie === offre.id && 'ring-2 ring-primary',
             )}
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex-1 font-medium">{offre.reparateur_nom}</span>
-              {offre.type === 'complementaire' && (
-                <span className="text-xs text-muted-foreground">Travail en plus</span>
-              )}
-              <span
-                className={cn('shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs', COULEURS[offre.statut])}
-              >
-                {STATUTS_OFFRE[offre.statut]}
-              </span>
+            <div className="flex items-center gap-3">
+              <Avatar nom={offre.reparateur_nom} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold">{offre.reparateur_nom}</p>
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    offre.type === 'complementaire' ? 'Travail en plus' : undefined,
+                    distances?.has(offre.reparateur_id)
+                      ? `à ${libelleDistance(distances.get(offre.reparateur_id)!)} du lieu`
+                      : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              <Pastille ton={TONS[offre.statut]}>{STATUTS_OFFRE[offre.statut]}</Pastille>
             </div>
             {offre.cout_total !== null ? (
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                <div>
+              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                <div className="rounded-2xl bg-muted/60 px-3 py-2.5">
                   <dt className="text-xs text-muted-foreground">Main-d’œuvre</dt>
-                  <dd>{formaterFcfa(offre.prix_main_oeuvre ?? 0)}</dd>
+                  <dd className="font-semibold tabular-nums">{formaterFcfa(offre.prix_main_oeuvre ?? 0)}</dd>
                 </div>
-                <div>
+                <div className="rounded-2xl bg-muted/60 px-3 py-2.5">
                   <dt className="text-xs text-muted-foreground">Matériaux</dt>
-                  <dd>{formaterFcfa(offre.prix_materiaux ?? 0)}</dd>
+                  <dd className="font-semibold tabular-nums">{formaterFcfa(offre.prix_materiaux ?? 0)}</dd>
                 </div>
-                <div>
+                <div className="rounded-2xl bg-muted/60 px-3 py-2.5">
                   <dt className="text-xs text-muted-foreground">Délai</dt>
-                  <dd>{offre.delai_heures !== null ? delai(offre.delai_heures) : '—'}</dd>
+                  <dd className="font-semibold">{offre.delai_heures !== null ? delai(offre.delai_heures) : '—'}</dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Prix client minimum</dt>
-                  <dd className="font-medium">
+                <div className="rounded-2xl bg-primary-doux px-3 py-2.5 text-primary-fonce">
+                  <dt className="text-xs font-medium">Prix client minimum</dt>
+                  <dd className="text-base font-extrabold tabular-nums">
                     {offre.prix_client_minimum != null ? formaterFcfa(offre.prix_client_minimum) : '—'}
                   </dd>
                 </div>

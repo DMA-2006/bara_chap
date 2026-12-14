@@ -6,7 +6,17 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { CircleCheck, CircleDashed, Trash2 } from 'lucide-react'
+import {
+  Check,
+  CheckCircle,
+  CircleDashed,
+  ClipboardText,
+  Hourglass,
+  type Icon,
+  SealCheck,
+  Trash,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 
 import { METIERS } from '@/api/demandes'
@@ -28,27 +38,98 @@ import { BoutonPhotos } from '@/composants/BoutonPhotos'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { Cases } from '@/composants/ui/cases'
+import { Carte } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
+import { EnTetePage } from '@/composants/ui/en-tete-page'
+import { Chargement } from '@/composants/ui/etat'
 import { EnvoisEnAttente } from '@/fonctionnalites/demandes/EnvoisEnAttente'
 import { formaterDateHeure } from '@/lib/formats'
 import { useEnvois } from '@/lib/reseau'
+import { cn } from '@/lib/utils'
 import { COMMUNES, normaliserTelephone } from '@/lib/validation'
 
 const PREUVES_MAX = 8
 
 function Etape({ fait, titre, children }: { fait: boolean; titre: string; children: ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-background p-4">
-      <h2 className="flex items-center gap-2 font-semibold">
-        {fait ? (
-          <CircleCheck className="size-5 text-emerald-600" aria-label="Fait" />
-        ) : (
-          <CircleDashed className="size-5 text-muted-foreground" aria-label="À faire" />
-        )}
+    <section className="space-y-4 rounded-3xl bg-card p-5 shadow-carte sm:p-6">
+      <h2 className="flex items-center gap-3 text-[17px] font-bold">
+        <span
+          className={cn(
+            'flex size-10 shrink-0 items-center justify-center rounded-2xl',
+            fait ? 'bg-succes/12 text-succes-fonce' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          {fait ? (
+            <CheckCircle className="size-5" aria-label="Fait" />
+          ) : (
+            <CircleDashed className="size-5" aria-label="À faire" />
+          )}
+        </span>
         {titre}
       </h2>
       {children}
     </section>
+  )
+}
+
+const TONS_BANDEAU = {
+  attente: { classes: 'bg-attention/18 text-attention-fonce', tuile: 'bg-attention text-white', Icone: ClipboardText },
+  examen: { classes: 'bg-info/12 text-info-fonce', tuile: 'bg-info text-white', Icone: Hourglass },
+  valide: { classes: 'bg-succes/12 text-succes-fonce', tuile: 'bg-succes text-white', Icone: SealCheck },
+  refuse: { classes: 'bg-red-50 text-red-950', tuile: 'bg-red-500 text-white', Icone: WarningCircle },
+} as const satisfies Record<string, { classes: string; tuile: string; Icone: Icon }>
+
+/** L'état du dossier, en tête d'écran, en couleur. */
+function Bandeau({ ton, titre, children }: { ton: keyof typeof TONS_BANDEAU; titre: string; children: ReactNode }) {
+  const { classes, tuile, Icone } = TONS_BANDEAU[ton]
+  return (
+    <div className={cn('flex items-start gap-3.5 rounded-3xl p-4 sm:p-5', classes)}>
+      <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-2xl', tuile)}>
+        <Icone className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
+        <p className="text-base font-bold">{titre}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** Les pièces du dossier d'un coup d'œil, cochées en vert quand elles sont là. */
+function ListePieces({ pieces }: { pieces: readonly { libelle: string; fait: boolean }[] }) {
+  const faites = pieces.filter((p) => p.fait).length
+  return (
+    <Carte className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold">Pièces du dossier</p>
+        <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+          {faites}/{pieces.length}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-succes transition-all"
+          style={{ width: `${(faites / pieces.length) * 100}%` }}
+        />
+      </div>
+      <ul className="grid gap-2.5 sm:grid-cols-2">
+        {pieces.map(({ libelle, fait }) => (
+          <li key={libelle} className="flex items-center gap-2.5 text-sm font-semibold">
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full',
+                fait ? 'bg-succes text-white' : 'border-2 border-dashed border-muted-foreground/40',
+              )}
+            >
+              {fait && <Check className="size-3.5" weight="bold" />}
+            </span>
+            <span className={cn(!fait && 'text-muted-foreground')}>{libelle}</span>
+          </li>
+        ))}
+      </ul>
+    </Carte>
   )
 }
 
@@ -73,9 +154,9 @@ function Preuves({ dossier, enAttente }: { dossier: Candidature; enAttente: numb
         Photo d’un diplôme, d’une attestation d’un ancien patron, ou d’un travail que vous avez fait.
       </p>
       {dossier.preuves.length > 0 && (
-        <ul className="divide-y rounded-md border text-sm">
+        <ul className="divide-y overflow-hidden rounded-2xl bg-muted/50 text-sm">
           {dossier.preuves.map((preuve) => (
-            <li key={preuve.id} className="flex items-center gap-2 px-3 py-2">
+            <li key={preuve.id} className="flex items-center gap-2 py-2 pr-2 pl-4">
               <span className="flex-1">
                 {TYPES_PREUVE[preuve.type]} · {formaterDateHeure(preuve.cree_le)}
               </span>
@@ -86,7 +167,7 @@ function Preuves({ dossier, enAttente }: { dossier: Candidature; enAttente: numb
                 onClick={() => retrait.mutate(preuve.id)}
                 disabled={retrait.isPending}
               >
-                <Trash2 className="size-4" aria-hidden />
+                <Trash className="size-4" aria-hidden />
               </Bouton>
             </li>
           ))}
@@ -99,7 +180,7 @@ function Preuves({ dossier, enAttente }: { dossier: Candidature; enAttente: numb
             aria-label="Type de preuve"
             value={type}
             onChange={(e) => setType(e.target.value as TypePreuve)}
-            className="h-11 rounded-md border bg-background px-3 text-sm"
+            className="h-12 rounded-full border bg-card px-4 text-sm font-semibold shadow-sm"
           >
             {Object.entries(TYPES_PREUVE).map(([valeur, texte]) => (
               <option key={valeur} value={valeur}>
@@ -137,22 +218,22 @@ function Informations({ dossier, modifiable }: { dossier: Candidature; modifiabl
 
   if (!modifiable) {
     return (
-      <dl className="space-y-1 text-sm">
-        <div>
-          <dt className="inline text-muted-foreground">Métiers : </dt>
-          <dd className="inline">{dossier.metiers.map((m) => METIERS[m]).join(', ')}</dd>
+      <dl className="divide-y overflow-hidden rounded-2xl bg-muted/50">
+        <div className="px-4 py-3">
+          <dt className="text-xs text-muted-foreground">Métiers : </dt>
+          <dd className="text-sm font-semibold">{dossier.metiers.map((m) => METIERS[m]).join(', ')}</dd>
         </div>
-        <div>
-          <dt className="inline text-muted-foreground">Communes : </dt>
-          <dd className="inline">{dossier.communes.map((c) => COMMUNES[c]).join(', ')}</dd>
+        <div className="px-4 py-3">
+          <dt className="text-xs text-muted-foreground">Communes : </dt>
+          <dd className="text-sm font-semibold">{dossier.communes.map((c) => COMMUNES[c]).join(', ')}</dd>
         </div>
-        <div>
-          <dt className="inline text-muted-foreground">Paiements sur : </dt>
-          <dd className="inline">{dossier.numero_paiement}</dd>
+        <div className="px-4 py-3">
+          <dt className="text-xs text-muted-foreground">Paiements sur : </dt>
+          <dd className="text-sm font-semibold">{dossier.numero_paiement}</dd>
         </div>
-        <div>
-          <dt className="inline text-muted-foreground">Référence : </dt>
-          <dd className="inline">
+        <div className="px-4 py-3">
+          <dt className="text-xs text-muted-foreground">Référence : </dt>
+          <dd className="text-sm font-semibold">
             {dossier.reference_nom} · {dossier.reference_telephone}
           </dd>
         </div>
@@ -186,8 +267,17 @@ function Informations({ dossier, modifiable }: { dossier: Candidature; modifiabl
         onChange={(e) => setReferenceTelephone(e.target.value)}
       />
       {correction.isError && <Alerte>{messageErreur(correction.error)}</Alerte>}
-      {correction.isSuccess && !correction.isPending && <p className="text-sm text-emerald-700">Enregistré.</p>}
-      <Bouton variante="contour" onClick={() => correction.mutate()} disabled={!valide || correction.isPending}>
+      {correction.isSuccess && !correction.isPending && (
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-succes-fonce">
+          <CheckCircle className="size-4" aria-hidden /> Enregistré.
+        </p>
+      )}
+      <Bouton
+        variante="contour"
+        className="w-full sm:w-auto"
+        onClick={() => correction.mutate()}
+        disabled={!valide || correction.isPending}
+      >
         Enregistrer
       </Bouton>
     </div>
@@ -201,13 +291,13 @@ export function DossierInscription() {
   const envois = useEnvois().filter((envoi) => envoi.nature === 'document')
   const envoi = useMutation({ mutationFn: envoyerDossier, onSuccess: relire })
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Chargement…</p>
+  if (isPending) return <Chargement lignes={4} />
   if (!dossier) return <Alerte>{messageErreur(error)}</Alerte>
 
   if (dossier.statut === 'suspendu') {
     return (
-      <section className="space-y-3">
-        <h1 className="text-xl font-semibold">Compte suspendu</h1>
+      <section className="space-y-6">
+        <EnTetePage titre="Compte suspendu" />
         <Alerte>Votre compte est suspendu. Appelez BARA’CHAP pour en connaître la raison.</Alerte>
       </section>
     )
@@ -216,39 +306,60 @@ export function DossierInscription() {
   const modifiable = dossier.statut === 'en_attente' || dossier.statut === 'refuse'
   const enAttente = (chemin: string) => envois.filter((e) => e.chemin.endsWith(chemin) && e.etat === 'en_attente')
   const pretAEnvoyer = dossier.manques.length === 0 && envois.length === 0
+  const pieces = [
+    { libelle: 'Photo du visage', fait: dossier.a_une_photo },
+    { libelle: 'Pièce d’identité', fait: dossier.a_une_piece_identite },
+    { libelle: 'Preuves du métier', fait: dossier.preuves.length > 0 },
+    { libelle: 'Référence', fait: Boolean(dossier.reference_nom && dossier.reference_telephone) },
+  ]
 
   return (
-    <section className="space-y-5">
-      <header className="space-y-2">
-        <h1 className="text-xl font-semibold">{dossier.statut === 'valide' ? 'Mon dossier' : 'Mon inscription'}</h1>
-        {dossier.statut === 'a_examiner' && (
-          <Alerte ton="info">
+    <section className="space-y-6">
+      <EnTetePage
+        titre={dossier.statut === 'valide' ? 'Mon dossier' : 'Mon inscription'}
+        retour={dossier.statut === 'valide' ? { to: '/compte', libelle: 'Compte' } : undefined}
+        sousTitre={
+          modifiable
+            ? 'Complétez les étapes ci-dessous, puis envoyez votre dossier. Vous pourrez recevoir des missions dès qu’il sera validé.'
+            : undefined
+        }
+      />
+      {dossier.statut === 'en_attente' && (
+        <Bandeau ton="attente" titre="Dossier à compléter">
+          <p>Ajoutez les pièces qui manquent, puis envoyez-le pour examen.</p>
+        </Bandeau>
+      )}
+      {dossier.statut === 'a_examiner' && (
+        <Bandeau ton="examen" titre="En cours d’examen">
+          <div role="status">
             Dossier envoyé{dossier.envoye_le && ` le ${formaterDateHeure(dossier.envoye_le)}`}. BARA’CHAP vérifie vos
             documents et appelle votre référence. Vous recevrez un e-mail dès que votre compte sera validé.
-          </Alerte>
-        )}
-        {dossier.statut === 'valide' && (
-          <Alerte ton="info">
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              Votre compte est validé.
-              <Bouton taille="petite" onClick={() => void relire().then(() => navigate({ to: '/reparateur' }))}>
-                Voir mes missions
-              </Bouton>
-            </span>
-          </Alerte>
-        )}
-        {dossier.statut === 'refuse' && (
-          <Alerte>
+          </div>
+        </Bandeau>
+      )}
+      {dossier.statut === 'valide' && (
+        <Bandeau ton="valide" titre="Compte actif">
+          <div role="status" className="space-y-3">
+            <p>Votre compte est validé.</p>
+            <Bouton
+              taille="petite"
+              className="w-full sm:w-auto"
+              onClick={() => void relire().then(() => navigate({ to: '/reparateur' }))}
+            >
+              Voir mes missions
+            </Bouton>
+          </div>
+        </Bandeau>
+      )}
+      {dossier.statut === 'refuse' && (
+        <Bandeau ton="refuse" titre="Dossier refusé">
+          <div role="alert">
             Dossier refusé{dossier.motif_refus && ` : ${dossier.motif_refus}`}. Corrigez-le puis renvoyez-le.
-          </Alerte>
-        )}
-        {modifiable && (
-          <p className="text-sm text-muted-foreground">
-            Complétez les étapes ci-dessous, puis envoyez votre dossier. Vous pourrez recevoir des missions dès qu’il
-            sera validé.
-          </p>
-        )}
-      </header>
+          </div>
+        </Bandeau>
+      )}
+
+      {dossier.statut !== 'valide' && <ListePieces pieces={pieces} />}
 
       <EnvoisEnAttente envois={envois} />
 
@@ -293,7 +404,8 @@ export function DossierInscription() {
       </Etape>
 
       {modifiable && (
-        <div className="space-y-2">
+        <Carte className={cn('space-y-3', pretAEnvoyer && 'ring-2 ring-primary')}>
+          <p className="font-bold">{pretAEnvoyer ? 'Tout est prêt\u00a0!' : 'Envoi pour examen'}</p>
           {dossier.manques.length > 0 && (
             <p className="text-sm text-muted-foreground">Il manque : {dossier.manques.join(', ')}.</p>
           )}
@@ -301,10 +413,15 @@ export function DossierInscription() {
             <p className="text-sm text-muted-foreground">Attendez que vos photos soient envoyées.</p>
           )}
           {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
-          <Bouton className="w-full" onClick={() => envoi.mutate()} disabled={!pretAEnvoyer || envoi.isPending}>
+          <Bouton
+            taille="grande"
+            className="w-full"
+            onClick={() => envoi.mutate()}
+            disabled={!pretAEnvoyer || envoi.isPending}
+          >
             {envoi.isPending ? 'Envoi…' : 'Envoyer mon dossier'}
           </Bouton>
-        </div>
+        </Carte>
       )}
     </section>
   )

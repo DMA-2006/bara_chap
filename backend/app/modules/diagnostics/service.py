@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.capacites import est_interne
+from app.modules.comptes.models import Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes import service as demandes
 from app.modules.demandes.models import Demande, Statut
@@ -239,7 +240,7 @@ def vue(db: Session, diagnostic: Diagnostic, utilisateur: Utilisateur):
         reparateur_nom=reparateur.nom if reparateur else None,
         a_une_photo=bool(reparateur and reparateur.a_une_photo),
     )
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         return DiagnosticClient(**champs)
     return DiagnosticInterne(
         **champs,

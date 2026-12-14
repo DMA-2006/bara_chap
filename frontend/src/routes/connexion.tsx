@@ -9,14 +9,15 @@ export const Route = createFileRoute('/connexion')({
   component: PageConnexion,
 })
 
-const lien = 'font-semibold text-primary hover:underline'
+const lien =
+  'font-semibold text-primary-fonce underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary'
 
 function PageConnexion() {
   const apresConnexion = useApresConnexion()
   return (
     <CadreAcces
-      titre="Se connecter"
-      sousTitre="Heureux de vous revoir."
+      titre="Bon retour !"
+      sousTitre="Content de vous revoir."
       pied={
         <>
           Pas encore de compte ?{' '}

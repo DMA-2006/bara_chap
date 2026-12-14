@@ -10,35 +10,12 @@ import { messageErreur } from '@/api/erreurs'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 
-/**
- * En développement, le back envoie les e-mails à Mailpit (docker compose du back) : sans cette
- * indication, on attend un message qui n'arrivera jamais dans sa vraie boîte.
- */
-const BOITE_DE_DEVELOPPEMENT = import.meta.env.DEV ? 'http://127.0.0.1:8026' : undefined
-// Depuis un téléphone, 127.0.0.1 désigne le téléphone : la boîte se lit sur l'ordinateur.
-const surCetOrdinateur = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-
 export function CodeEnvoye({ email }: { email: string }) {
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Nous avons envoyé un code à 6 chiffres à <strong className="text-foreground">{email}</strong>. Il reste valable
-        5&nbsp;minutes.
-      </p>
-      {BOITE_DE_DEVELOPPEMENT && (
-        <Alerte ton="info">
-          En local, aucun e-mail ne part vraiment : le code arrive dans la boîte de test{' '}
-          {surCetOrdinateur() ? (
-            <a className="font-medium underline" href={BOITE_DE_DEVELOPPEMENT} target="_blank" rel="noreferrer">
-              127.0.0.1:8026
-            </a>
-          ) : (
-            <strong>127.0.0.1:8026, à ouvrir sur l’ordinateur qui fait tourner BARA’CHAP</strong>
-          )}
-          .
-        </Alerte>
-      )}
-    </div>
+    <p className="text-[15px] leading-relaxed text-muted-foreground">
+      Code à 6 chiffres envoyé à <strong className="break-words text-foreground">{email}</strong>, valable 5&nbsp;min.
+      Pas reçu ? Regardez dans les indésirables.
+    </p>
   )
 }
 
@@ -59,7 +36,7 @@ export function RenvoiCode({ email }: { email: string }) {
 
   return (
     <div className="space-y-2 text-center">
-      {renvoi.isSuccess && attente > 0 && <p className="text-sm text-emerald-700">Nouveau code envoyé.</p>}
+      {renvoi.isSuccess && attente > 0 && <p className="text-sm font-medium text-succes-fonce">Nouveau code envoyé.</p>}
       {renvoi.isError && <Alerte>{messageErreur(renvoi.error)}</Alerte>}
       <Bouton
         variante="discret"

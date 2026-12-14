@@ -10,6 +10,7 @@ from app.core.database import DbSession
 from app.core.errors import ErreurMetier
 from app.modules.auth.models import SessionUtilisateur
 from app.modules.auth.sessions import trouver_session_active
+from app.modules.comptes import capacites
 from app.modules.comptes.models import Role, Utilisateur
 
 _porteur = HTTPBearer(auto_error=False, description="Jeton reçu à la connexion")
@@ -46,11 +47,41 @@ def exiger_role(*roles: Role) -> Callable[[Utilisateur], Utilisateur]:
     return verifier
 
 
+def _refuser() -> ErreurMetier:
+    return ErreurMetier(403, "acces_refuse", "Accès refusé")
+
+
+# Le public est client et/ou prestataire selon ses capacités, pas selon son rôle : voir
+# app/modules/comptes/capacites.py. Le personnel n'a aucune de ces capacités.
+def exiger_client(utilisateur: UtilisateurCourant, db: DbSession) -> Utilisateur:
+    if not capacites.est_client(db, utilisateur):
+        raise _refuser()
+    return utilisateur
+
+
+def exiger_client_ou_interne(utilisateur: UtilisateurCourant, db: DbSession) -> Utilisateur:
+    if not (capacites.est_interne(utilisateur) or capacites.est_client(db, utilisateur)):
+        raise _refuser()
+    return utilisateur
+
+
+def exiger_prestataire(utilisateur: UtilisateurCourant, db: DbSession) -> Utilisateur:
+    if not capacites.est_prestataire(db, utilisateur):
+        raise _refuser()
+    return utilisateur
+
+
+def exiger_public(utilisateur: UtilisateurCourant) -> Utilisateur:
+    """Un compte du public (client ou prestataire), jamais le personnel."""
+    if capacites.est_interne(utilisateur):
+        raise _refuser()
+    return utilisateur
+
+
 Admin = Annotated[Utilisateur, Depends(exiger_role(Role.ADMIN))]
 # Personnel BARA'CHAP : l'administrateur peut tout ce que peut l'opérateur.
 Interne = Annotated[Utilisateur, Depends(exiger_role(Role.OPERATEUR, Role.ADMIN))]
-Client = Annotated[Utilisateur, Depends(exiger_role(Role.CLIENT))]
-ClientOuInterne = Annotated[
-    Utilisateur, Depends(exiger_role(Role.CLIENT, Role.OPERATEUR, Role.ADMIN))
-]
-ReparateurConnecte = Annotated[Utilisateur, Depends(exiger_role(Role.REPARATEUR))]
+Client = Annotated[Utilisateur, Depends(exiger_client)]
+ClientOuInterne = Annotated[Utilisateur, Depends(exiger_client_ou_interne)]
+ReparateurConnecte = Annotated[Utilisateur, Depends(exiger_prestataire)]
+Public = Annotated[Utilisateur, Depends(exiger_public)]

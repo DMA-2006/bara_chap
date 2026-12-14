@@ -4,7 +4,7 @@ test("un visiteur arrive sur l'accueil, installable en PWA", async ({ page }) =>
   await page.goto('/')
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Une panne dans vos locaux')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Exposez-le')
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1)
 
   await page.getByRole('link', { name: 'Se connecter' }).first().click()
@@ -88,5 +88,6 @@ test('un client se connecte et arrive dans son espace', async ({ page }) => {
   await page.getByRole('button', { name: 'Se connecter' }).click()
 
   await expect(page).toHaveURL(/\/client$/)
-  await expect(page.getByRole('heading', { name: 'Mes demandes' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour')
+  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
 })

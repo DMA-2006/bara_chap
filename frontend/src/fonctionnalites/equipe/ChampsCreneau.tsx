@@ -1,5 +1,9 @@
+import { CaretDown } from '@phosphor-icons/react'
+
 import { Champ } from '@/composants/ui/champ'
+import { classesLibelle, classesSaisie } from '@/composants/ui/saisie'
 import { DUREES, type SaisieCreneau } from '@/lib/creneau'
+import { cn } from '@/lib/utils'
 
 /** Jour, heure d'arrivée et durée, à l'heure d'Abidjan. */
 export function ChampsCreneau({
@@ -24,22 +28,28 @@ export function ChampsCreneau({
         value={valeur.heure}
         onChange={(e) => surChangement({ ...valeur, heure: e.target.value })}
       />
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium" htmlFor="duree-creneau">
+      <div className="space-y-2">
+        <label className={classesLibelle} htmlFor="duree-creneau">
           Durée prévue
         </label>
-        <select
-          id="duree-creneau"
-          className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
-          value={valeur.dureeHeures}
-          onChange={(e) => surChangement({ ...valeur, dureeHeures: Number(e.target.value) })}
-        >
-          {DUREES.map((d) => (
-            <option key={d.heures} value={d.heures}>
-              {d.libelle}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            id="duree-creneau"
+            className={cn(classesSaisie, 'h-12 appearance-none pr-11')}
+            value={valeur.dureeHeures}
+            onChange={(e) => surChangement({ ...valeur, dureeHeures: Number(e.target.value) })}
+          >
+            {DUREES.map((d) => (
+              <option key={d.heures} value={d.heures}>
+                {d.libelle}
+              </option>
+            ))}
+          </select>
+          <CaretDown
+            className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+        </div>
       </div>
     </div>
   )

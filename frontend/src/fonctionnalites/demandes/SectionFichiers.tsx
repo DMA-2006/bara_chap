@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { Images, ImageSquare } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { envoyerFichiers, FICHIERS_MAX, peutAjouterFichiers, requetePieces, type Statut } from '@/api/demandes'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, Rubrique } from '@/composants/ui/carte'
 import type { Envoi } from '@/lib/file-envoi'
 
 import { ChoixFichiers } from './ChoixFichiers'
@@ -29,44 +31,51 @@ export function SectionFichiers({ demandeId, statut, envois }: { demandeId: stri
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">Photos et notes vocales</h2>
-      {deLaDemande.length === 0 && envois.length === 0 && (
-        <p className="text-sm text-muted-foreground">Aucun fichier joint.</p>
-      )}
-      {photosRecues.length > 0 && (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {photosRecues.map((piece) => (
-            <li key={piece.id}>
-              <VignettePiece piece={piece} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {vocauxRecus.map((piece) => (
-        <VignettePiece key={piece.id} piece={piece} />
-      ))}
-      <EnvoisEnAttente envois={envois} />
-
-      {peutAjouterFichiers(statut) &&
-        places > 0 &&
-        (ajout ? (
-          <div className="space-y-3 rounded-lg border bg-background p-4">
-            <ChoixFichiers photos={photos} surPhotos={setPhotos} vocal={vocal} surVocal={setVocal} places={places} />
-            <div className="flex gap-2">
-              <Bouton onClick={() => void envoyer()} disabled={photos.length === 0 && !vocal}>
-                Envoyer
-              </Bouton>
-              <Bouton variante="discret" onClick={() => setAjout(false)}>
-                Annuler
-              </Bouton>
-            </div>
+    <Rubrique titre="Photos et notes vocales">
+      <Carte className="space-y-4">
+        {deLaDemande.length === 0 && envois.length === 0 && (
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <Images className="size-[18px]" aria-hidden />
+            </span>
+            <p className="text-sm text-muted-foreground">Aucun fichier joint.</p>
           </div>
-        ) : (
-          <Bouton variante="contour" onClick={() => setAjout(true)}>
-            Ajouter des fichiers
-          </Bouton>
+        )}
+        {photosRecues.length > 0 && (
+          <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+            {photosRecues.map((piece) => (
+              <li key={piece.id}>
+                <VignettePiece piece={piece} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {vocauxRecus.map((piece) => (
+          <VignettePiece key={piece.id} piece={piece} />
         ))}
-    </section>
+        <EnvoisEnAttente envois={envois} />
+
+        {peutAjouterFichiers(statut) &&
+          places > 0 &&
+          (ajout ? (
+            <div className="space-y-3">
+              <ChoixFichiers photos={photos} surPhotos={setPhotos} vocal={vocal} surVocal={setVocal} places={places} />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Bouton onClick={() => void envoyer()} disabled={photos.length === 0 && !vocal}>
+                  Envoyer
+                </Bouton>
+                <Bouton variante="discret" onClick={() => setAjout(false)}>
+                  Annuler
+                </Bouton>
+              </div>
+            </div>
+          ) : (
+            <Bouton variante="doux" className="w-full sm:w-auto" onClick={() => setAjout(true)}>
+              <ImageSquare className="size-4" aria-hidden />
+              Ajouter des fichiers
+            </Bouton>
+          ))}
+      </Carte>
+    </Rubrique>
   )
 }

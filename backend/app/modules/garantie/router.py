@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import DbSession
 from app.modules.auth.dependencies import ClientOuInterne, Interne
-from app.modules.comptes.models import Role
+from app.modules.comptes.capacites import est_interne
 from app.modules.garantie import service
 from app.modules.garantie.models import RetourGarantie, StatutRetour
 from app.modules.garantie.schemas import (
@@ -67,12 +67,12 @@ def signaler(
     retour, cree = service.signaler(db, demande_id, utilisateur, donnees.description)
     if not cree:
         response.status_code = status.HTTP_200_OK
-    return _vue(db, retour, utilisateur.role != Role.CLIENT)
+    return _vue(db, retour, est_interne(utilisateur))
 
 
 @router.get("", response_model=list[VueRetour])
 def lister(demande_id: uuid.UUID, utilisateur: ClientOuInterne, db: DbSession):
-    interne = utilisateur.role != Role.CLIENT
+    interne = est_interne(utilisateur)
     return [_vue(db, r, interne) for r in service.lister(db, demande_id, utilisateur)]
 
 

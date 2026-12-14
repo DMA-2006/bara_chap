@@ -20,10 +20,15 @@ export function InviteMiseAJour() {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-lg border bg-card p-3 shadow-lg"
+      className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-encre p-2.5 pl-4 text-white shadow-flottant ring-1 ring-white/10 lg:bottom-6"
     >
       <p className="flex-1 text-sm">Une nouvelle version est disponible.</p>
-      <Bouton taille="petite" variante="discret" onClick={() => setMiseAJourPrete(false)}>
+      <Bouton
+        taille="petite"
+        variante="discret"
+        className="text-white hover:bg-white/10"
+        onClick={() => setMiseAJourPrete(false)}
+      >
         Plus tard
       </Bouton>
       <Bouton taille="petite" onClick={() => void updateServiceWorker(true)}>

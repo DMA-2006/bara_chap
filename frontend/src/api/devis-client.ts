@@ -32,10 +32,12 @@ export const requetePaiementsClient = (demandeId: string) =>
       )) as PaiementClient[],
   })
 
-export function accepterDevis(demandeId: string, devisId: string) {
+/** `codeSecret` : exigé par le back seulement si le compte en a un (`MonCompte.a_code_secret`). */
+export function accepterDevis(demandeId: string, devisId: string, codeSecret?: string) {
   return exiger(
     api.POST('/api/v1/demandes/{demande_id}/devis/{devis_id}/accepter', {
       params: { path: { demande_id: demandeId, devis_id: devisId } },
+      body: codeSecret ? { code_secret: codeSecret } : null,
     }),
   )
 }

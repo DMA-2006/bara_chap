@@ -1,29 +1,64 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
 
-/* Jetons de couleur au format shadcn/ui : `npx shadcn add <composant>` les réutilise. */
+/*
+ * Jetons de couleur au format shadcn/ui : `npx shadcn add <composant>` les réutilise.
+ *
+ * Direction v5 : « app iOS fun aux couleurs du logo ». Fond blanc cassé chaud (façon
+ * systemGroupedBackground), cartes blanches très arrondies (22 px) à bordure fine et ombre douce,
+ * rouge vif du logo pour l'action, dégradé signature `bg-marque` (rouge → corail → mandarine) pour
+ * UN grand bloc par écran, et des couleurs d'état douces (fond teinté + texte foncé).
+ *
+ * Contrastes vérifiés (WCAG) : texte blanc sur `primary` 4,8:1 ; `muted-foreground` sur le fond
+ * 5,3:1 et sur `muted` 4,9:1 ; textes d'état foncés sur leur fond doux ≥ 4,5:1 ; texte blanc sur
+ * `bg-marque` ≥ 3:1 partout (grands chiffres) et ≥ 4,5:1 dans le coin haut gauche (libellés).
+ */
 :root {
-  --radius: 0.875rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.23 0.012 40);
-  --muted: oklch(0.962 0.012 80);
-  --muted-foreground: oklch(0.52 0.02 50);
-  --border: oklch(0.91 0.014 75);
-  --input: oklch(0.89 0.016 75);
-  --ring: oklch(0.58 0.21 27);
-  --primary: oklch(0.56 0.21 27);
-  --primary-foreground: oklch(0.985 0.012 85);
-  --destructive: oklch(0.577 0.245 27.3);
-  --destructive-foreground: oklch(0.985 0 0);
-  --card: oklch(1 0 0);
-  /* Le fond crème du logo, derrière les cartes blanches. */
-  --creme: oklch(0.972 0.02 85);
-  --card-foreground: oklch(0.23 0.012 40);
+  --radius: 1rem;
+  --background: #faf7f5;
+  --foreground: #1c1a19;
+  --muted: #f2eeeb;
+  --muted-foreground: #6e6560;
+  --border: #ebe5e1;
+  --input: #f2eeeb;
+  --ring: #e21b23;
+  /* Le rouge du logo. */
+  --primary: #e21b23;
+  --primary-foreground: #ffffff;
+  /* Fond teinté de rouge (pastilles, éléments choisis) et rouge foncé lisible dessus. */
+  --primary-doux: #fdeceb;
+  --primary-fonce: #b3121a;
+  --destructive: #d70015;
+  --destructive-foreground: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #1c1a19;
+  /* Neutre chaud très clair, pour les zones secondaires. */
+  --creme: #f6f1ee;
+  /* L'encre des cartes sombres : un brun-noir chaud plutôt qu'un bleu nuit. */
+  --encre: #1f1a18;
+  /* États (pastilles douces : fond `…/12`, texte `…-fonce`). */
+  --succes: #1f9d55;
+  --succes-fonce: #146c3b;
+  --info: #0a84ff;
+  --info-fonce: #0b5cb3;
+  --attention: #ffb800;
+  --attention-fonce: #8a5300;
+  --erreur-fonce: #b42318;
+  /* Le dégradé signature. */
+  --marque-1: #e0141e;
+  --marque-2: #f03a2a;
+  --marque-3: #fa6a22;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
+  /* v5 : des coins plus généreux, façon iOS. `rounded-2xl` = la carte (22 px). */
+  --radius-xl: 14px;
+  --radius-2xl: 22px;
+  --radius-3xl: 28px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
@@ -33,20 +68,177 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-doux: var(--primary-doux);
+  --color-primary-fonce: var(--primary-fonce);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-card: var(--card);
-  --color-creme: var(--creme);
   --color-card-foreground: var(--card-foreground);
+  --color-creme: var(--creme);
+  --color-encre: var(--encre);
+  --color-succes: var(--succes);
+  --color-succes-fonce: var(--succes-fonce);
+  --color-info: var(--info);
+  --color-info-fonce: var(--info-fonce);
+  --color-attention: var(--attention);
+  --color-attention-fonce: var(--attention-fonce);
+  --color-erreur-fonce: var(--erreur-fonce);
+  --color-marque-1: var(--marque-1);
+  --color-marque-2: var(--marque-2);
+  --color-marque-3: var(--marque-3);
+  /* Carte : filet chaud très fin + ombre douce et large. */
+  --shadow-carte: 0 0 0 1px rgb(60 30 20 / 0.05), 0 1px 2px rgb(60 30 20 / 0.04), 0 6px 20px -10px rgb(60 30 20 / 0.1);
+  --shadow-flottant: 0 0 0 1px rgb(60 30 20 / 0.05), 0 18px 44px -16px rgb(60 30 20 / 0.3);
+  --shadow-rouge: 0 10px 24px -8px rgb(226 27 35 / 0.55);
+  --animate-apparition: apparition 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ressort: ressort 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-fondu: fondu 0.25s ease-out both;
+  --animate-montee: montee 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-flotte: flotte 3.2s ease-in-out infinite;
+}
+
+@keyframes apparition {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ressort {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fondu {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Une feuille (bottom sheet) qui monte du bas. */
+@keyframes montee {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+/* La mascotte qui flotte doucement. */
+@keyframes flotte {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+/* Les barres de `GraphiqueBarres` qui poussent. */
+@keyframes pousse {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: none;
+  }
+}
+/* La coche de `CocheAnimee` : le cercle puis le trait se dessinent. */
+@keyframes dessin {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Le dégradé signature : un seul grand bloc par écran (widget héros, bouton central, radar). */
+@utility bg-marque {
+  background-color: var(--marque-1);
+  background-image:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.14), transparent 55%),
+    linear-gradient(135deg, var(--marque-1) 0%, var(--marque-2) 55%, var(--marque-3) 100%);
+}
+/* Le même, en texte (un mot mis en valeur dans un grand titre). */
+@utility texte-marque {
+  background-image: linear-gradient(120deg, var(--marque-1), var(--marque-3));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+/* Apparition échelonnée : `echelon` sur le parent, chaque enfant direct arrive l'un après l'autre. */
+@utility echelon {
+  & > * {
+    animation: apparition 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(n + 6) {
+    animation-delay: 200ms;
+  }
+}
+
+/* Marges pour l'encoche et la barre de geste des téléphones (PWA installée). */
+@utility pt-sur {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-sur {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @layer base {
   * {
     border-color: var(--color-border);
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+  }
+  ::selection {
+    background-color: var(--color-primary-doux);
+  }
+  /* Le fond derrière une feuille (<dialog>) : sombre et flouté. */
+  dialog::backdrop {
+    background-color: rgb(28 20 16 / 0.42);
+    backdrop-filter: blur(2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

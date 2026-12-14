@@ -1,6 +1,7 @@
-import { Camera } from 'lucide-react'
+import { Camera } from '@phosphor-icons/react'
 import { type ReactNode, useId } from 'react'
 
+import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { cn } from '@/lib/utils'
 
 /**
@@ -29,7 +30,7 @@ export function BoutonPhotos({
         accept="image/*"
         capture="environment"
         multiple={multiple}
-        className="sr-only"
+        className="peer sr-only"
         disabled={desactive}
         onChange={(e) => {
           const photos = Array.from(e.target.files ?? [])
@@ -40,8 +41,8 @@ export function BoutonPhotos({
       <label
         htmlFor={id}
         className={cn(
-          'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold focus-within:ring-2',
-          variante === 'principal' ? 'bg-primary text-primary-foreground' : 'border bg-background hover:bg-muted',
+          variantesBouton({ variante }),
+          'cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
           desactive && 'pointer-events-none opacity-50',
         )}
       >

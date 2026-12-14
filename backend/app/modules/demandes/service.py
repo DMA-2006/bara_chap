@@ -7,7 +7,8 @@ from app.core.database import verrouiller
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
 from app.modules.comptes import service as comptes
-from app.modules.comptes.models import MembreEntreprise, Role, Utilisateur
+from app.modules.comptes.capacites import est_interne, role_client
+from app.modules.comptes.models import MembreEntreprise, Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes.models import (
     SEQUENCE_REFERENCE,
@@ -56,11 +57,10 @@ def demande_accessible(db: Session, demande_id: uuid.UUID, utilisateur: Utilisat
     demande = db.get(Demande, demande_id)
     if demande is None:
         raise _introuvable()
-    if utilisateur.role in (Role.OPERATEUR, Role.ADMIN):
+    if est_interne(utilisateur):
         return demande
-    if utilisateur.role == Role.CLIENT and db.get(
-        MembreEntreprise, (utilisateur.id, demande.entreprise_id)
-    ):
+    # Un compte public n'y accède que comme client : membre de l'entreprise de la demande.
+    if db.get(MembreEntreprise, (utilisateur.id, demande.entreprise_id)):
         return demande
     raise _introuvable()
 
@@ -106,7 +106,7 @@ def lister(
     decalage: int,
 ) -> list[Demande]:
     requete = select(Demande).order_by(Demande.cree_le.desc(), Demande.id)
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         requete = requete.where(
             Demande.entreprise_id == comptes.entreprise_de(db, utilisateur.id).id
         )
@@ -133,7 +133,7 @@ def prendre_en_charge(db: Session, demande_id: uuid.UUID, operateur: Utilisateur
 def _initiative(
     demande: Demande, utilisateur: Utilisateur, du_client: bool | None, visite_faite: bool
 ) -> Initiative:
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         return Initiative.CLIENT
     # Après l'affectation ou la visite de diagnostic, la réponse change ce que le client
     # paie : pas de valeur supposée.
@@ -183,7 +183,7 @@ def annuler(
         db,
         demande_id,
         Statut.ANNULEE,
-        etats.acteur_de(utilisateur.role),
+        etats.acteur_de(role_client(utilisateur)),
         utilisateur.id,
         motif,
     )

@@ -5,11 +5,10 @@
  * ensuite par BARA'CHAP. Il peut le corriger tant que la consultation est ouverte, ou renoncer.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { Microphone } from '@phosphor-icons/react'
 import { useState } from 'react'
 
-import { METIERS, URGENCES } from '@/api/demandes'
+import { METIERS } from '@/api/demandes'
 import { messageErreur } from '@/api/erreurs'
 import {
   CLE_REPARATEUR,
@@ -19,9 +18,14 @@ import {
   requeteOffreRecue,
   STATUTS_OFFRE_RECUE,
 } from '@/api/reparateur'
+import { PastilleUrgence } from '@/composants/PastilleUrgence'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, Rubrique } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
+import { EnTetePage } from '@/composants/ui/en-tete-page'
+import { Chargement } from '@/composants/ui/etat'
+import { TuileMetier } from '@/composants/TuileMetier'
 import { FilMessages } from '@/fonctionnalites/demandes/FilMessages'
 import { VignettePiece } from '@/fonctionnalites/demandes/VignettePiece'
 import { formaterDateHeure, formaterFcfa } from '@/lib/formats'
@@ -68,8 +72,8 @@ function FormulairePrix({ offre }: { offre: OffreRecue }) {
   const dejaPropose = offre.statut === 'proposee'
 
   return (
-    <section className="space-y-4 rounded-lg border bg-background p-4">
-      <h2 className="font-semibold">{dejaPropose ? 'Votre prix (vous pouvez le corriger)' : 'Votre prix'}</h2>
+    <Carte className="space-y-5 ring-2 ring-primary/15">
+      <h2 className="text-xl font-bold">{dejaPropose ? 'Votre prix (vous pouvez le corriger)' : 'Votre prix'}</h2>
       <Champ
         libelle="Main-d’œuvre (F CFA)"
         inputMode="numeric"
@@ -91,7 +95,7 @@ function FormulairePrix({ offre }: { offre: OffreRecue }) {
           {DELAIS.map((choix) => (
             <label
               key={choix.heures}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-doux has-[:checked]:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
             >
               <input
                 type="radio"
@@ -106,27 +110,37 @@ function FormulairePrix({ offre }: { offre: OffreRecue }) {
         </div>
       </fieldset>
       {prixMainOeuvre !== undefined && prixMateriaux !== undefined && (
-        <p className="text-sm">
-          Total : <strong>{formaterFcfa(prixMainOeuvre + prixMateriaux)}</strong>
+        <p className="flex items-baseline justify-between gap-3 rounded-2xl bg-encre px-5 py-4 text-white">
+          <span className="text-sm text-white/70">Total : </span>
+          <strong className="text-2xl font-extrabold tabular-nums">
+            {formaterFcfa(prixMainOeuvre + prixMateriaux)}
+          </strong>
         </p>
       )}
       {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
       {envoi.isSuccess && !envoi.isPending && (
         <Alerte ton="info">Prix envoyé. BARA’CHAP prépare le devis du client et vous tient au courant.</Alerte>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Bouton
+          taille="grande"
+          className="w-full sm:w-auto"
           onClick={() => envoi.mutate()}
           disabled={prixMainOeuvre === undefined || prixMateriaux === undefined || envoi.isPending}
         >
           {envoi.isPending ? 'Envoi…' : dejaPropose ? 'Corriger mon prix' : 'Envoyer mon prix'}
         </Bouton>
-        <Bouton variante="discret" onClick={() => renoncement.mutate()} disabled={renoncement.isPending}>
+        <Bouton
+          variante="discret"
+          className="w-full sm:w-auto"
+          onClick={() => renoncement.mutate()}
+          disabled={renoncement.isPending}
+        >
           Je ne peux pas
         </Bouton>
       </div>
       {renoncement.isError && <Alerte>{messageErreur(renoncement.error)}</Alerte>}
-    </section>
+    </Carte>
   )
 }
 
@@ -134,19 +148,19 @@ export function ConsultationRecue({ offreId }: { offreId: string }) {
   const { data: offre, isPending, error } = useQuery(requeteOffreRecue(offreId))
   const messages = useEnvois().filter((e) => e.nature === 'message' && e.demande_id === offre?.demande_id)
 
-  const retour = (
-    <Link
-      to="/reparateur"
-      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" aria-hidden /> Accueil
-    </Link>
-  )
-  if (isPending) return <p className="text-sm text-muted-foreground">Chargement…</p>
+  const retour = { to: '/reparateur', libelle: 'Accueil' } as const
+  if (isPending) {
+    return (
+      <div className="space-y-6">
+        <EnTetePage titre="Demande de prix" retour={retour} />
+        <Chargement lignes={3} />
+      </div>
+    )
+  }
   if (!offre) {
     return (
-      <div className="space-y-4">
-        {retour}
+      <div className="space-y-6">
+        <EnTetePage titre="Demande de prix" retour={retour} />
         <Alerte>{messageErreur(error)}</Alerte>
       </div>
     )
@@ -156,28 +170,37 @@ export function ConsultationRecue({ offreId }: { offreId: string }) {
   const vocaux = offre.pieces.filter((p) => p.type === 'vocal')
   return (
     <article className="space-y-6">
-      <header className="space-y-2">
-        {retour}
-        <h1 className="text-xl font-semibold">
-          {METIERS[offre.categorie]} à {COMMUNES[offre.commune]}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {offre.reference} · {URGENCES[offre.urgence].libelle} · {STATUTS_OFFRE_RECUE[offre.statut]} · demandé le{' '}
-          {formaterDateHeure(offre.sollicitee_le)}
-        </p>
-      </header>
+      <EnTetePage
+        retour={retour}
+        etiquette={
+          <div className="flex flex-wrap gap-1.5">
+            <span className="inline-flex items-center rounded-full bg-attention/18 px-2.5 py-1 text-xs font-semibold text-attention-fonce">
+              {STATUTS_OFFRE_RECUE[offre.statut]}
+            </span>
+            <PastilleUrgence urgence={offre.urgence} toujours />
+          </div>
+        }
+        titre={`${METIERS[offre.categorie]} à ${COMMUNES[offre.commune]}`}
+        sousTitre={
+          <>
+            {offre.reference} · demandé le {formaterDateHeure(offre.sollicitee_le)}
+          </>
+        }
+      />
 
       {offre.description && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">Le travail</h2>
-          <p className="whitespace-pre-wrap text-sm">{offre.description}</p>
-        </section>
+        <Carte className="flex items-start gap-3.5">
+          <TuileMetier metier={offre.categorie} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-[17px] font-bold">Le travail</h2>
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{offre.description}</p>
+          </div>
+        </Carte>
       )}
       {offre.pieces.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">Photos et notes du client</h2>
+        <Rubrique titre="Photos et notes du client">
           {photos.length > 0 && (
-            <ul className="grid grid-cols-3 gap-2">
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 [&_.aspect-square]:rounded-2xl [&_.aspect-square]:border-0">
               {photos.map((piece) => (
                 <li key={piece.id}>
                   <VignettePiece piece={piece} />
@@ -186,19 +209,31 @@ export function ConsultationRecue({ offreId }: { offreId: string }) {
             </ul>
           )}
           {vocaux.map((piece) => (
-            <VignettePiece key={piece.id} piece={piece} />
+            <div key={piece.id} className="flex items-center gap-3 rounded-3xl bg-card p-3 shadow-carte">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary-doux text-primary">
+                <Microphone className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <VignettePiece piece={piece} />
+              </div>
+            </div>
           ))}
-        </section>
+        </Rubrique>
       )}
 
       {offre.peut_repondre ? (
         <FormulairePrix key={offre.repondu_le ?? 'nouveau'} offre={offre} />
       ) : (
         offre.prix_main_oeuvre !== null && (
-          <p className="text-sm">
-            Votre prix : {formaterFcfa(offre.prix_main_oeuvre + (offre.prix_materiaux ?? 0))} (main-d’œuvre{' '}
-            {formaterFcfa(offre.prix_main_oeuvre)}, matériaux {formaterFcfa(offre.prix_materiaux ?? 0)})
-          </p>
+          <Carte className="bg-encre text-white">
+            <p className="text-sm text-white/70">Votre prix : </p>
+            <p className="text-2xl font-extrabold tabular-nums">
+              {formaterFcfa(offre.prix_main_oeuvre + (offre.prix_materiaux ?? 0))}
+            </p>
+            <p className="mt-1 text-sm text-white/70">
+              (main-d’œuvre {formaterFcfa(offre.prix_main_oeuvre)}, matériaux {formaterFcfa(offre.prix_materiaux ?? 0)})
+            </p>
+          </Carte>
         )
       )}
 

@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.core.horloge import maintenant
 from app.core.types import Courriel, MotDePasse, Telephone, texte
+from app.modules.auth.code_secret import CodeSecret
 from app.modules.referentiel import Commune, Metier
 from app.modules.reparateurs.models import ObjetConsulte, StatutReparateur, TypePreuve
 
@@ -74,6 +75,8 @@ class CandidatureModification(BaseModel):
     numero_paiement: Telephone | None = None
     reference_nom: texte(120) | None = None
     reference_telephone: Telephone | None = None
+    # Exigé pour changer le numéro de paiement, si le compte a un code secret.
+    code_secret: CodeSecret | None = None
 
 
 class Refus(BaseModel):

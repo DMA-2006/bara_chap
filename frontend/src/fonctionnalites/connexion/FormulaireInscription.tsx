@@ -1,205 +1,171 @@
 /**
- * Création de compte, en trois étapes :
+ * Création de compte, en étapes courtes (une question à la fois, comme Wave) :
  *
- * 1. adresse e-mail → POST /auth/code (un code à 6 chiffres part par e-mail) ;
- * 2. code → POST /auth/verifier : l'adresse est vérifiée (jeton_inscription) ;
- * 3. fiche et mot de passe → POST /auth/inscription ou /auth/inscription-reparateur.
+ * 1. Particulier ou Entreprise ;
+ * 2. trouver des prestataires et/ou proposer ses services ;
+ * 3. nom, téléphone, e-mail, mot de passe ;
+ * 4. commune (+ quartier pour un client, + nom d'une entreprise cliente) ;
+ * 5. pour un prestataire : services et communes, puis Mobile Money et référence ;
+ * 6. code secret à 4 chiffres, confirmé ;
+ * 7. le code reçu par e-mail : POST /auth/code (en arrivant sur l'étape), POST /auth/verifier,
+ *    puis POST /auth/creer-compte ; enfin l'écran de bienvenue.
  *
- * Si l'adresse a déjà un compte, l'étape 2 connecte directement.
+ * Le jeton d'inscription n'est consommé que si le compte est créé : après un refus, on corrige
+ * l'étape en cause et on recrée le compte sans nouveau code (tant que l'adresse ne change pas).
+ * Si l'adresse a déjà un compte, le code vaut connexion.
  */
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { Building2, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
-import { api, exiger } from '@/api/client'
-import { messageErreur } from '@/api/erreurs'
-import { Alerte } from '@/composants/ui/alerte'
-import { Bouton } from '@/composants/ui/bouton'
-import { Champ } from '@/composants/ui/champ'
-import { cn } from '@/lib/utils'
-import { champCourriel } from '@/lib/validation'
+import { ErreurApi, messageErreur } from '@/api/erreurs'
+import { creerCompte, verifierCode } from '@/api/inscription'
+import { ouvrirSession } from '@/lib/session'
 
-import { champCode, useEnvoiCode } from './code'
-import { CodeEnvoye, RenvoiCode } from './code-par-courriel'
-import { InscriptionClient } from './InscriptionClient'
-import { InscriptionReparateur } from './InscriptionReparateur'
+import { Progression } from './CadreEtape'
+import { useEnvoiCode } from './code'
+import { EcranBienvenue, EtapeCodeSecret, EtapeVerification } from './EtapesFinales'
+import {
+  EtapeIdentite,
+  EtapeLieu,
+  EtapeObjectifs,
+  EtapePaiement,
+  EtapeProfil,
+  EtapeServices,
+} from './EtapesInscription'
+import {
+  corpsCreation,
+  etapeACorriger,
+  etapesDuParcours,
+  type NomEtape,
+  type PropsEtape,
+  type Saisie,
+  saisieInitiale,
+} from './parcours-inscription'
 
-export type Profil = 'client' | 'reparateur'
+const ETAPES_SIMPLES = {
+  profil: EtapeProfil,
+  objectifs: EtapeObjectifs,
+  identite: EtapeIdentite,
+  lieu: EtapeLieu,
+  services: EtapeServices,
+  paiement: EtapePaiement,
+  code_secret: EtapeCodeSecret,
+} satisfies Record<Exclude<NomEtape, 'verification'>, (props: PropsEtape) => unknown>
 
-type Etape = { nom: 'courriel' } | { nom: 'code'; email: string } | { nom: 'fiche'; jeton: string }
-
-const ETAPES = ['Adresse e-mail', 'Vérification', 'Votre compte'] as const
-const RANG: Readonly<Record<Etape['nom'], number>> = { courriel: 0, code: 1, fiche: 2 }
+type Fin = { connexion: string } | { inscrit: string }
 
 export function FormulaireInscription({
-  profil,
-  onProfil,
+  prestataire = false,
   onConnecte,
 }: {
-  profil: Profil
-  onProfil: (profil: Profil) => void
+  /** Pré-coche « Proposer mes services » (lien « Proposer mes services » de l'accueil). */
+  prestataire?: boolean
   onConnecte: (jeton: string) => Promise<void>
 }) {
-  const [etape, setEtape] = useState<Etape>({ nom: 'courriel' })
+  const [saisie, setSaisie] = useState(() => saisieInitiale({ prestataire }))
+  const [etape, setEtape] = useState<NomEtape>('profil')
+  /** Adresse dont le code a déjà été demandé, et jeton d'inscription une fois le code vérifié. */
+  const [codeDemandePour, setCodeDemandePour] = useState<string | null>(null)
+  const [verifiee, setVerifiee] = useState<{ email: string; jeton: string } | null>(null)
+  const [inscrit, setInscrit] = useState<string | null>(null)
+
+  const envoi = useEnvoiCode()
+  const ouverture = useMutation({ mutationFn: (jeton: string) => onConnecte(jeton) })
+  const finalisation = useMutation({
+    mutationFn: async (code: string | null): Promise<Fin> => {
+      let jeton = verifiee?.email === saisie.email ? verifiee.jeton : null
+      if (jeton === null) {
+        const reponse = await verifierCode(saisie.email, code ?? '')
+        // Adresse déjà inscrite : le code vaut connexion.
+        if (!('jeton_inscription' in reponse)) return { connexion: reponse.jeton }
+        jeton = reponse.jeton_inscription
+        setVerifiee({ email: saisie.email, jeton })
+      }
+      const compte = await creerCompte(corpsCreation(saisie, jeton))
+      await ouvrirSession(compte.jeton)
+      return { inscrit: compte.jeton }
+    },
+    onSuccess: async (fin) => {
+      if ('connexion' in fin) await onConnecte(fin.connexion)
+      else setInscrit(fin.inscrit)
+    },
+    onError: (erreur) => {
+      // Jeton expiré ou déjà utilisé : il faut un nouveau code.
+      if (erreur instanceof ErreurApi && erreur.code === 'inscription_expiree') setVerifiee(null)
+    },
+  })
+
+  const etapes = etapesDuParcours(saisie)
+  const rang = etapes.indexOf(etape)
+
+  if (inscrit !== null) {
+    return (
+      <EcranBienvenue saisie={saisie} enCours={ouverture.isPending} onContinuer={() => ouverture.mutate(inscrit)} />
+    )
+  }
+
+  const demanderCode = (email: string) => {
+    setCodeDemandePour(email)
+    envoi.mutate(email)
+  }
+
+  const aller = (suivante: NomEtape) => {
+    finalisation.reset()
+    setEtape(suivante)
+  }
+
+  const onSuivant = (partiel: Partial<Saisie>) => {
+    const suite = { ...saisie, ...partiel }
+    setSaisie(suite)
+    const liste = etapesDuParcours(suite)
+    const prochaine = liste[liste.indexOf(etape) + 1] ?? 'verification'
+    const dejaVerifiee = verifiee?.email === suite.email
+    if (prochaine === 'verification' && !dejaVerifiee && codeDemandePour !== suite.email) demanderCode(suite.email)
+    aller(prochaine)
+  }
+
+  const onRetour = (partiel: Partial<Saisie>) => {
+    setSaisie({ ...saisie, ...partiel })
+    aller(etapes[Math.max(rang - 1, 0)] ?? 'profil')
+  }
+
+  const aCorriger = finalisation.isError ? etapeACorriger(finalisation.error) : null
 
   return (
-    <div className="space-y-6">
-      <Progression rang={RANG[etape.nom]} />
-      {etape.nom === 'courriel' && (
-        <>
-          <ChoixProfil profil={profil} onProfil={onProfil} />
-          <EtapeCourriel onCodeEnvoye={(email) => setEtape({ nom: 'code', email })} />
-        </>
-      )}
-      {etape.nom === 'code' && (
-        <EtapeCode
-          email={etape.email}
-          onVerifiee={(jeton) => setEtape({ nom: 'fiche', jeton })}
-          onConnecte={onConnecte}
-          onChangerAdresse={() => setEtape({ nom: 'courriel' })}
+    <div className="space-y-7">
+      <Progression rang={rang} total={etapes.length} />
+      {etape === 'verification' ? (
+        <EtapeVerification
+          email={saisie.email}
+          adresseVerifiee={verifiee?.email === saisie.email}
+          envoi={{
+            enCours: envoi.isPending,
+            erreur: envoi.isError ? messageErreur(envoi.error) : null,
+            relancer: () => demanderCode(saisie.email),
+          }}
+          finalisation={{
+            enCours: finalisation.isPending,
+            erreur: finalisation.isError ? messageErreur(finalisation.error) : null,
+          }}
+          onValider={(code) => finalisation.mutate(code)}
+          onModifierEmail={() => aller('identite')}
+          onCorriger={aCorriger ? () => aller(aCorriger) : undefined}
+          onRetour={() => onRetour({})}
+        />
+      ) : (
+        <EtapeCourante
+          key={etape}
+          etape={etape}
+          saisie={saisie}
+          onSuivant={onSuivant}
+          onRetour={rang > 0 ? onRetour : undefined}
         />
       )}
-      {etape.nom === 'fiche' &&
-        (profil === 'client' ? (
-          <InscriptionClient jetonInscription={etape.jeton} onConnecte={onConnecte} />
-        ) : (
-          <InscriptionReparateur jetonInscription={etape.jeton} onConnecte={onConnecte} />
-        ))}
     </div>
   )
 }
 
-function Progression({ rang }: { rang: number }) {
-  return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="Étapes de l’inscription">
-      {ETAPES.map((libelle, i) => (
-        <li key={libelle} aria-current={i === rang ? 'step' : undefined} className="space-y-1.5">
-          <span className={cn('block h-1.5 rounded-full', i <= rang ? 'bg-primary' : 'bg-muted')} />
-          <span className={cn('block text-xs', i === rang ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-            {libelle}
-          </span>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
-const PROFILS = [
-  { valeur: 'client', titre: 'Entreprise', detail: 'Je signale des pannes', Icone: Building2 },
-  { valeur: 'reparateur', titre: 'Réparateur', detail: 'Je fais des chantiers', Icone: Wrench },
-] as const
-
-function ChoixProfil({ profil, onProfil }: { profil: Profil; onProfil: (profil: Profil) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Vous êtes" className="grid grid-cols-2 gap-3">
-      {PROFILS.map(({ valeur, titre, detail, Icone }) => {
-        const choisi = profil === valeur
-        return (
-          <button
-            key={valeur}
-            type="button"
-            role="radio"
-            aria-checked={choisi}
-            onClick={() => onProfil(valeur)}
-            className={cn(
-              'flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              choisi ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40',
-            )}
-          >
-            <span
-              className={cn(
-                'flex size-9 items-center justify-center rounded-full',
-                choisi ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-              )}
-            >
-              <Icone className="size-4" aria-hidden />
-            </span>
-            <span className="font-semibold">{titre}</span>
-            <span className="text-xs text-muted-foreground">{detail}</span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-const schemaCourriel = z.object({ email: champCourriel })
-
-function EtapeCourriel({ onCodeEnvoye }: { onCodeEnvoye: (email: string) => void }) {
-  const formulaire = useForm({ resolver: zodResolver(schemaCourriel), defaultValues: { email: '' } })
-  const envoi = useEnvoiCode()
-
-  const soumettre = formulaire.handleSubmit(async ({ email }) => {
-    await envoi.mutateAsync(email)
-    onCodeEnvoye(email)
-  })
-
-  return (
-    <form onSubmit={(e) => void soumettre(e).catch(() => {})} noValidate className="space-y-4">
-      <Champ
-        libelle="Adresse e-mail"
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        aide="Nous y envoyons un code pour vérifier qu’elle est bien à vous."
-        erreur={formulaire.formState.errors.email?.message}
-        {...formulaire.register('email')}
-      />
-      {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
-      <Bouton type="submit" className="w-full" disabled={envoi.isPending}>
-        {envoi.isPending ? 'Envoi…' : 'Continuer'}
-      </Bouton>
-    </form>
-  )
-}
-
-const schemaCode = z.object({ code: champCode })
-
-function EtapeCode({
-  email,
-  onVerifiee,
-  onConnecte,
-  onChangerAdresse,
-}: {
-  email: string
-  onVerifiee: (jetonInscription: string) => void
-  onConnecte: (jeton: string) => Promise<void>
-  onChangerAdresse: () => void
-}) {
-  const formulaire = useForm({ resolver: zodResolver(schemaCode), defaultValues: { code: '' } })
-  const verification = useMutation({
-    mutationFn: (code: string) => exiger(api.POST('/api/v1/auth/verifier', { body: { email, code } })),
-  })
-
-  const soumettre = formulaire.handleSubmit(async ({ code }) => {
-    const reponse = await verification.mutateAsync(code)
-    // Adresse déjà inscrite : le code vaut connexion.
-    if ('jeton_inscription' in reponse) onVerifiee(reponse.jeton_inscription)
-    else await onConnecte(reponse.jeton)
-  })
-
-  return (
-    <form onSubmit={(e) => void soumettre(e).catch(() => {})} noValidate className="space-y-4">
-      <CodeEnvoye email={email} />
-      <Champ
-        libelle="Code reçu"
-        autoComplete="one-time-code"
-        inputMode="numeric"
-        maxLength={6}
-        erreur={formulaire.formState.errors.code?.message}
-        {...formulaire.register('code')}
-      />
-      {verification.isError && <Alerte>{messageErreur(verification.error)}</Alerte>}
-      <Bouton type="submit" className="w-full" disabled={verification.isPending}>
-        {verification.isPending ? 'Vérification…' : 'Vérifier'}
-      </Bouton>
-      <RenvoiCode email={email} />
-      <Bouton variante="discret" className="w-full" onClick={onChangerAdresse}>
-        Changer d’adresse e-mail
-      </Bouton>
-    </form>
-  )
+function EtapeCourante({ etape, ...props }: PropsEtape & { etape: Exclude<NomEtape, 'verification'> }) {
+  const Etape = ETAPES_SIMPLES[etape]
+  return <Etape {...props} />
 }

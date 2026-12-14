@@ -1,36 +1,46 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 
 import { type Metier, METIERS } from '@/api/demandes'
+import { Alerte } from '@/composants/ui/alerte'
+import { GrandTitre } from '@/composants/ui/grand-titre'
 import { FormulaireDemande } from '@/fonctionnalites/demandes/FormulaireDemande'
 
+type Recherche = { categorie?: Metier; description?: string; pour?: string }
+
 export const Route = createFileRoute('/_connecte/client/demandes/nouvelle')({
-  // ?categorie=plomberie : le métier choisi sur la page d'accueil.
-  validateSearch: (search: Record<string, unknown>): { categorie?: Metier } =>
-    typeof search.categorie === 'string' && search.categorie in METIERS
-      ? { categorie: search.categorie as Metier }
-      : {},
+  // ?categorie=plomberie : le service choisi sur l'accueil ou le profil d'un prestataire ;
+  // ?description=… : ce qui a été tapé dans « Décrivez votre besoin… » ;
+  // ?pour=Koné Plomberie : le prestataire depuis lequel on arrive (affichage seulement).
+  validateSearch: (search: Record<string, unknown>): Recherche => {
+    const recherche: Recherche = {}
+    if (typeof search.categorie === 'string' && search.categorie in METIERS) {
+      recherche.categorie = search.categorie as Metier
+    }
+    if (typeof search.description === 'string' && search.description.trim()) {
+      recherche.description = search.description.slice(0, 2000)
+    }
+    if (typeof search.pour === 'string' && search.pour.trim()) recherche.pour = search.pour.slice(0, 120)
+    return recherche
+  },
   component: PageNouvelleDemande,
 })
 
 function PageNouvelleDemande() {
   const { moi } = Route.useRouteContext()
   const router = useRouter()
-  const { categorie } = Route.useSearch()
+  const { categorie, description, pour } = Route.useSearch()
   return (
-    <section className="space-y-6">
-      <header className="space-y-2">
-        <Link
-          to="/client"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden /> Mes demandes
-        </Link>
-        <h1 className="text-xl font-semibold">Nouvelle demande</h1>
-      </header>
+    <section className="mx-auto max-w-3xl space-y-5">
+      <GrandTitre retour={{ to: '/client', libelle: 'Accueil' }} titre="Exposer un besoin" />
+      {pour && (
+        <Alerte ton="info">
+          Votre besoin sera proposé aux pros de ce service près de chez vous, dont <strong>{pour}</strong>.
+        </Alerte>
+      )}
       <FormulaireDemande
         moi={moi}
         categorieInitiale={categorie}
+        descriptionInitiale={description}
         surEnvoyee={() => void router.navigate({ to: '/client' })}
       />
     </section>

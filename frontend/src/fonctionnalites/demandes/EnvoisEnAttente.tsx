@@ -1,6 +1,7 @@
-import { Clock, TriangleAlert, X } from 'lucide-react'
+import { Clock, Warning, X } from '@phosphor-icons/react'
 
 import { abandonnerEnvoi, type Envoi } from '@/lib/file-envoi'
+import { cn } from '@/lib/utils'
 
 /** Envois de ce téléphone qui ne sont pas encore arrivés, ou que le serveur a refusés. */
 export function EnvoisEnAttente({ envois }: { envois: Envoi[] }) {
@@ -12,15 +13,18 @@ export function EnvoisEnAttente({ envois }: { envois: Envoi[] }) {
         return (
           <li
             key={envoi.cle_envoi}
-            className="flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-sm"
+            className={cn(
+              'flex items-start gap-3 rounded-2xl border-2 border-dashed px-4 py-3 text-sm',
+              refuse ? 'border-destructive/30 bg-destructive/5' : 'border-primary/20 bg-primary-doux/40',
+            )}
           >
             {refuse ? (
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+              <Warning className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
             ) : (
-              <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             )}
-            <div className="flex-1">
-              <p>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">
                 {envoi.libelle} · {refuse ? 'refusé' : 'en attente d’envoi'}
               </p>
               {refuse && <p className="text-destructive">{envoi.erreur?.message}</p>}
@@ -30,7 +34,7 @@ export function EnvoisEnAttente({ envois }: { envois: Envoi[] }) {
                 type="button"
                 onClick={() => void abandonnerEnvoi(envoi.cle_envoi)}
                 aria-label={`Retirer : ${envoi.libelle}`}
-                className="rounded p-1 hover:bg-muted"
+                className="rounded-full p-1.5 hover:bg-card"
               >
                 <X className="size-4" aria-hidden />
               </button>

@@ -93,21 +93,32 @@ test('un client crée une demande sans réseau ; elle part au retour du réseau'
   const { recus, reseau } = await simulerBack(page)
   await connecter(page)
   await page.goto('/client')
-  await expect(page.getByText('Aucune demande pour l’instant')).toBeVisible()
+  await expect(page.getByText('Aucune demande en cours')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Nouvelle demande' }).click()
+  // Le gros bouton rond de la barre d'onglets, puis une question par écran.
+  await page.getByRole('link', { name: 'Exposer', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Quel service ?' })).toBeVisible()
   await page.getByText('Plomberie', { exact: true }).click()
   await page.getByLabel('Que se passe-t-il ?').fill(DEMANDE.description)
-  await page.getByText('Urgente', { exact: true }).click()
   await page.getByLabel('Ajouter des photos').setInputFiles({ name: 'fuite.png', mimeType: 'image/png', buffer: PNG })
   await expect(page.getByRole('button', { name: 'Retirer la photo' })).toBeVisible()
-  await page.getByRole('button', { name: 'Utiliser ma position actuelle' }).click()
-  await expect(page.getByText('Position enregistrée')).toBeVisible()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+
+  // Où ? : l'épingle se pose sur la carte intégrée, la commune est détectée.
+  await page.getByRole('button', { name: 'Ma position' }).click()
+  await expect(page.getByRole('button', { name: /Copier/ })).toBeVisible()
+  await page.getByLabel('Quartier').fill('Riviera 2')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+
+  await page.getByText('Urgente', { exact: true }).click()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByRole('heading', { name: 'On vérifie ?' })).toBeVisible()
 
   // Le réseau tombe juste avant l'envoi.
   reseau.coupe = true
   await context.setOffline(true)
   await page.getByRole('button', { name: 'Envoyer la demande' }).click()
+  await expect(page.getByText('C’est noté !')).toBeVisible()
 
   await expect(page).toHaveURL(/\/client$/)
   await expect(page.getByText('Demande : Plomberie')).toBeVisible()
@@ -125,5 +136,5 @@ test('un client crée une demande sans réseau ; elle part au retour du réseau'
     'POST /api/v1/demandes/d-1/pieces-jointes',
     'PUT /api/v1/demandes/d-1/localisation',
   ])
-  expect(JSON.parse(recus[2]!.corps)).toMatchObject({ latitude: 5.359952, longitude: -3.971585 })
+  expect(JSON.parse(recus[2]!.corps)).toMatchObject({ latitude: 5.359952, longitude: -3.971585, adresse: 'Riviera 2' })
 })

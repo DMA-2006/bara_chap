@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.capacites import est_interne
+from app.modules.comptes.models import Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes import service as demandes
 from app.modules.demandes.etats import Acteur
@@ -232,7 +233,7 @@ def lister(db: Session, demande_id: uuid.UUID, utilisateur: Utilisateur) -> list
         .where(Paiement.demande_id == demande_id)
         .order_by(Paiement.cree_le, Paiement.id)
     )
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         # Jamais ce que BARA'CHAP verse au réparateur (RG7).
         requete = requete.where(
             Paiement.objet.not_in(OBJETS_AU_REPARATEUR),

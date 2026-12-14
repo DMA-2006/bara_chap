@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
 from app.modules.comptes import service as comptes
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.capacites import est_interne
+from app.modules.comptes.models import Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes import service as demandes
 from app.modules.demandes.etats import Acteur
@@ -118,7 +119,7 @@ def lister(
 ) -> list[Facture]:
     """Le client voit les factures de son entreprise, le personnel les voit toutes."""
     requete = select(Facture).order_by(Facture.annee.desc(), Facture.rang.desc())
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         entreprise = comptes.entreprise_de(db, utilisateur.id)
         requete = requete.join(Demande, Demande.id == Facture.demande_id).where(
             Demande.entreprise_id == entreprise.id

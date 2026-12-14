@@ -1,10 +1,12 @@
 /** Échanges entre le client et BARA'CHAP sur une demande. */
 import { useQuery } from '@tanstack/react-query'
-import { Clock, Send } from 'lucide-react'
+import { ChatCircle, Clock, PaperPlaneTilt } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { envoyerMessage, type Message, requeteMessages } from '@/api/demandes'
 import { Bouton } from '@/composants/ui/bouton'
+import { Rubrique } from '@/composants/ui/carte'
+import { EtatVide } from '@/composants/ui/etat'
 import { abandonnerEnvoi, type Envoi } from '@/lib/file-envoi'
 import { formaterDateHeure } from '@/lib/formats'
 import { cn } from '@/lib/utils'
@@ -23,18 +25,20 @@ function Bulle({ message }: { message: Message }) {
     <li className={cn('flex flex-col gap-1', message.de_moi ? 'items-end' : 'items-start')}>
       <div
         className={cn(
-          'max-w-[85%] space-y-2 rounded-lg px-3 py-2 text-sm',
-          message.de_moi ? 'bg-primary text-primary-foreground' : 'bg-muted',
+          'max-w-[85%] space-y-2 rounded-3xl px-4 py-2.5 text-[15px] leading-relaxed sm:max-w-[75%]',
+          message.de_moi
+            ? 'rounded-br-md bg-primary text-primary-foreground shadow-rouge'
+            : 'rounded-bl-md bg-card shadow-carte',
         )}
       >
         {message.contenu && <p className="whitespace-pre-wrap break-words">{message.contenu}</p>}
         {message.piece_jointe && (
-          <div className="w-48">
+          <div className="w-48 max-w-full">
             <VignettePiece piece={message.piece_jointe} />
           </div>
         )}
       </div>
-      <span className="text-xs text-muted-foreground">
+      <span className="px-2 text-[11px] text-muted-foreground">
         {message.de_moi ? 'Vous' : (EMETTEURS[message.emetteur] ?? message.emetteur)} ·{' '}
         {formaterDateHeure(message.cree_le)}
       </span>
@@ -47,14 +51,23 @@ function BulleEnAttente({ envoi }: { envoi: Envoi }) {
   const refuse = envoi.etat === 'refuse'
   return (
     <li className="flex flex-col items-end gap-1">
-      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary/60 px-3 py-2 text-sm text-primary-foreground">
+      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-md bg-primary/60 px-4 py-2.5 text-[15px] leading-relaxed text-primary-foreground sm:max-w-[75%]">
         {contenu}
       </p>
-      <span className={cn('flex items-center gap-1 text-xs', refuse ? 'text-destructive' : 'text-muted-foreground')}>
+      <span
+        className={cn(
+          'flex items-center gap-1 px-2 text-[11px]',
+          refuse ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
         {refuse ? (
           <>
             Non envoyé : {envoi.erreur?.message}
-            <button type="button" className="underline" onClick={() => void abandonnerEnvoi(envoi.cle_envoi)}>
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => void abandonnerEnvoi(envoi.cle_envoi)}
+            >
               Retirer
             </button>
           </>
@@ -90,10 +103,17 @@ export function FilMessages({
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">{titre}</h2>
-      {messages.length === 0 && envois.length === 0 && <p className="text-sm text-muted-foreground">{invitation}</p>}
-      <ul className="space-y-3" aria-live="polite">
+    <Rubrique titre={titre}>
+      {messages.length === 0 && envois.length === 0 && (
+        <EtatVide
+          icone={ChatCircle}
+          illustration="speech-balloon"
+          titre="Aucun message"
+          texte={invitation}
+          className="py-7"
+        />
+      )}
+      <ul className="space-y-3 empty:hidden" aria-live="polite">
         {messages.map((message) => (
           <Bulle key={message.id} message={message} />
         ))}
@@ -102,7 +122,7 @@ export function FilMessages({
         ))}
       </ul>
       <form
-        className="flex items-end gap-2"
+        className="flex items-end gap-2 rounded-[1.75rem] bg-card p-2 shadow-carte focus-within:ring-2 focus-within:ring-primary/20"
         onSubmit={(e) => {
           e.preventDefault()
           void envoyer()
@@ -116,14 +136,20 @@ export function FilMessages({
           value={texte}
           onChange={(e) => setTexte(e.target.value)}
           maxLength={2000}
-          rows={2}
+          rows={1}
           placeholder="Votre message…"
-          className="min-h-11 flex-1 rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 text-base placeholder:text-muted-foreground/70 focus-visible:outline-none"
         />
-        <Bouton type="submit" aria-label="Envoyer le message" disabled={!texte.trim()}>
-          <Send className="size-4" aria-hidden />
+        <Bouton
+          type="submit"
+          taille="icone"
+          aria-label="Envoyer le message"
+          disabled={!texte.trim()}
+          className="size-11 shrink-0"
+        >
+          <PaperPlaneTilt className="size-[18px]" aria-hidden />
         </Bouton>
       </form>
-    </section>
+    </Rubrique>
   )
 }

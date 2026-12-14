@@ -25,7 +25,7 @@ from app.modules.auth.models import CodeOtp, SessionUtilisateur
 from app.modules.auth.schemas import Inscription, Reinitialisation
 from app.modules.auth.sessions import ouvrir_session
 from app.modules.comptes import service as comptes
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.models import Role, TypeClient, Utilisateur
 from app.modules.reparateurs.models import Reparateur
 from app.modules.reparateurs.schemas import InscriptionReparateur
 
@@ -313,6 +313,8 @@ def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str
         db, ligne.email, donnees.telephone, donnees.nom, Role.CLIENT
     )
     utilisateur.mot_de_passe = hacher_mot_de_passe(donnees.mot_de_passe)
+    # Ancien parcours, gardé pour compatibilité : il n'inscrit que des entreprises.
+    utilisateur.type_compte = TypeClient.ENTREPRISE
     comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)
     ligne.empreinte_inscription = None
     jeton = ouvrir_session(db, utilisateur.id)

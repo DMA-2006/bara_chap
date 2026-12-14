@@ -1,6 +1,6 @@
 # BARA'CHAP — backend
 
-API FastAPI de BARA'CHAP : réparations et petits travaux à Abidjan. La référence
+API FastAPI de BARA'CHAP : réparations et petits travaux partout en Côte d'Ivoire. La référence
 fonctionnelle est le cahier des charges v2.
 
 ## Prérequis
@@ -10,7 +10,7 @@ fonctionnelle est le cahier des charges v2.
 
 ## Démarrer
 
-Toutes les commandes se lancent depuis la racine du projet.
+Toutes les commandes se lancent depuis le dossier `backend/` du dépôt (le front est dans `frontend/`).
 
 ```powershell
 Copy-Item .env.example .env        # la première fois, puis remplir SECRET_KEY et CLE_CHIFFREMENT
@@ -45,10 +45,24 @@ existant sans mot de passe, ou bloqué : `uv run python -m app.cli definir-mot-d
 
 Tout le monde se connecte avec son **adresse e-mail** et son **mot de passe**. Les codes à
 6 chiffres envoyés par e-mail (SMTP) servent à vérifier l'adresse à l'inscription et à choisir
-un nouveau mot de passe. Sans serveur SMTP configuré, le code s'affiche dans le terminal du
-serveur en développement (ou dans la boîte Mailpit, <http://127.0.0.1:8026>, si `.env` la
-désigne), et l'envoi est refusé en production. Le téléphone n'identifie personne : c'est un
-contact demandé à l'inscription, non vérifié. Le réglage du serveur SMTP est dans
+un nouveau mot de passe. Le téléphone n'identifie personne : c'est un contact demandé à
+l'inscription, non vérifié.
+
+**Compte d'envoi des e-mails.** L'administrateur le règle dans l'application (Équipe → E-mails),
+sans toucher au `.env` :
+
+- `GET /api/v1/admin/courriel` : le réglage en cours (`source` : `administration`, `serveur` ou
+  `aucune`). Le mot de passe n'est jamais renvoyé.
+- `PUT /api/v1/admin/courriel` : Gmail (adresse + mot de passe d'application), Brevo (identifiant +
+  clé SMTP + adresse d'expédition) ou un autre serveur. La connexion est **vérifiée avant
+  l'enregistrement** (`400 identifiants_refuses`, `502 serveur_injoignable`). Un mot de passe vide
+  garde celui déjà enregistré.
+- `POST /api/v1/admin/courriel/test` : envoie un e-mail d'essai.
+
+Le mot de passe est chiffré en base (AES-GCM, clé `CLE_CHIFFREMENT`). Ordre de priorité : le
+réglage de l'application, puis les variables `SMTP_*` du `.env`, puis, en développement
+seulement, l'affichage du code dans le terminal (ou la boîte Mailpit si `.env` la désigne). En
+production sans aucun réglage, l'envoi est refusé. Voir aussi
 [docs/mise-en-production.md](docs/mise-en-production.md).
 
 **Inscription**
@@ -56,8 +70,11 @@ contact demandé à l'inscription, non vérifié. Le réglage du serveur SMTP es
 1. `POST /api/v1/auth/code` avec `{"email": "awa@exemple.ci"}`.
 2. `POST /api/v1/auth/verifier` avec l'adresse et le code : un `jeton_inscription` (ou
    directement un `jeton` si l'adresse a déjà un compte).
-3. `POST /api/v1/auth/inscription` avec le `jeton_inscription`, le nom, le **téléphone**, le
-   **mot de passe** et l'entreprise du client (ou `/auth/inscription-reparateur`).
+3. `POST /api/v1/auth/creer-compte` avec le `jeton_inscription` : **particulier** ou
+   **entreprise**, nom, téléphone, mot de passe, **code secret** à 4 chiffres, ce que la personne
+   veut (`client` : trouver des prestataires, `prestataire` : proposer ses services, ou les deux),
+   commune et quartier. Voir « Comptes » plus bas. Les anciennes routes
+   `/auth/inscription` (client entreprise) et `/auth/inscription-reparateur` restent en service.
 
 **Connexion** : `POST /api/v1/auth/connexion` avec `{"email", "mot_de_passe"}`. Même réponse
 d'erreur (401 `identifiants_invalides`) que l'adresse existe ou non.
@@ -82,11 +99,58 @@ Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utilis
 Les erreurs métier ont la forme `{"detail": "message", "code": "identifiant_stable"}`.
 Les frontends doivent se fier au `code`.
 
+## Comptes : particulier ou entreprise, client et/ou prestataire
+
+**Type de compte.** Un **particulier** ne saisit ni nom d'entreprise ni contact de facturation :
+ils sont déduits (son nom, puis « nom, adresse e-mail »). Une **entreprise** donne son nom. Le type
+est gardé sur le compte (`type_compte`) et sur l'entreprise cliente (`type_client`) ; les clients
+inscrits avant sont des entreprises.
+
+**Capacités.** Un compte du public est **client** (il a une entreprise, éventuellement à son seul
+nom : il publie des besoins), **prestataire** (il a une fiche de réparateur : il propose ses
+services), ou les deux. Les droits suivent ces capacités, plus le seul rôle : `role` distingue le
+personnel (opérateur, administrateur), qui n'a aucune capacité, et ne dit pour le public que la
+première capacité choisie (`client` quand la personne choisit les deux). Sur ses propres demandes,
+un compte double agit en client ; ailleurs, en prestataire.
+
+| Action | Qui | Route (préfixe `/api/v1`) |
+|---|---|---|
+| S'inscrire (après `/auth/code` et `/auth/verifier`) | Public | `POST /auth/creer-compte` |
+| Devenir client / prestataire | Compte du public | `POST /moi/client`, `POST /moi/prestataire` |
+| Voir son compte et ses capacités | Tous | `GET /moi` (`est_client`, `est_prestataire`, `type_compte`, `a_code_secret`, `a_photo`, `photo_url`) |
+| Modifier son nom, son téléphone | Tous | `PATCH /moi` |
+| Changer sa photo de profil | Tous | `PUT /moi/photo` |
+| Voir la photo de profil d'un compte | Tout compte connecté | `GET /utilisateurs/{id}/photo` |
+| Choisir ou changer son code secret (avec son mot de passe) | Tous | `PUT /moi/code-secret` |
+| Changer son numéro Mobile Money | Prestataire | `PUT /moi/numero-paiement` |
+
+- Un prestataire nouveau, par l'inscription ou par `POST /moi/prestataire`, suit le parcours des
+  candidats (ci-dessous) : fiche `en_attente`, documents, envoi, examen.
+- La photo de profil d'un candidat dont le dossier est entre ses mains (`en_attente`, `refuse`)
+  devient aussi sa photo du visage. Après l'envoi, la photo vérifiée par BARA'CHAP ne change plus
+  par cette route. Chaque usage garde son propre fichier.
+
+**Code secret** (comme Wave). Quatre chiffres, empreinte scrypt comme le mot de passe. Il est
+demandé, dans le champ `code_secret` du corps, pour **accepter un devis** et **changer le numéro
+Mobile Money** (`PUT /moi/numero-paiement`, ou `numero_paiement` dans `PATCH /moi/inscription`).
+Un compte sans code secret (compte ancien) n'est pas bloqué : le code n'est exigé que s'il existe.
+
+| Règle | Valeur |
+|---|---|
+| Code absent | 403 `code_secret_requis` |
+| Code faux | 403 `code_secret_invalide` (« encore N essais ») |
+| 5 erreurs à la suite | Actions sensibles bloquées 15 min : 429 `code_secret_bloque`, `Retry-After` (`CODE_SECRET_MAX_ECHECS`, `CODE_SECRET_BLOCAGE_MINUTES`) |
+| Changer le code | `PUT /moi/code-secret` avec le mot de passe ; un mot de passe faux compte comme un échec de connexion |
+
 ## Qui peut faire quoi
+
+« Client » et « Réparateur » désignent ici des **capacités** : un compte qui a les deux cumule
+les deux colonnes.
 
 | Action | Client | Réparateur | Opérateur | Admin |
 |---|---|---|---|---|
-| Voir son compte (`/moi`) | Oui | Oui | Oui | Oui |
+| Voir son compte (`/moi`), modifier son profil, sa photo, son code secret | Oui | Oui | Oui | Oui |
+| Ajouter l'autre capacité (client ou prestataire) | Oui | Oui | | |
 | Modifier sa propre entreprise | Oui | | | |
 | Consulter entreprises et réparateurs | | | Oui | Oui |
 | Créer, modifier, valider, refuser, suspendre | | | | Oui |
@@ -183,6 +247,67 @@ Le réparateur s'inscrit lui-même ; l'administrateur peut aussi créer sa fiche
 - Le chiffrement ne protège ni d'un compte administrateur volé, ni d'un serveur compromis.
   La base (référence, numéros) et les fichiers des demandes ne sont pas chiffrés par
   l'application : chiffrer les sauvegardes. Elles gardent ce qui a été effacé depuis.
+
+## Profils & marché : annuaire, opportunités, tableaux de bord
+
+Détail des corps et des réponses : contrat d'API v2 (section « Agent B »).
+
+| Action | Qui | Route (préfixe `/api/v1`) |
+|---|---|---|
+| Lire, modifier son profil public (description ≤ 600, horaires, disponible, métiers, communes) | Prestataire | `GET`, `PATCH /moi/prestataire` |
+| Ajouter, retirer une photo de réalisation (12 au plus, légende ≤ 140) | Prestataire | `POST /moi/realisations`, `DELETE /moi/realisations/{id}` |
+| Chercher un prestataire (`q`, `metier`, `commune`, `disponible`, `lat`, `lng`, `rayon_km`) | Tout compte connecté | `GET /prestataires` |
+| Voir un profil, sa photo, ses réalisations | Tout compte connecté | `GET /prestataires/{id}`, `.../photo`, `.../realisations/{photo_id}` |
+| Voir les besoins à prendre, dire « Je suis intéressé » ou se retirer | Prestataire validé | `GET /moi/opportunites`, `POST`/`DELETE /moi/opportunites/{demande_id}/interet` |
+| Voir les prestataires intéressés par une demande | Personnel | `GET /demandes/{id}/interets` |
+| Son tableau de bord (6 derniers mois) | Tout compte connecté | `GET /moi/activite` |
+| Tableau de bord de l'équipe | Personnel | `GET /admin/activite` |
+
+- **Annuaire** : seulement les prestataires validés dont le compte est actif ; les disponibles d'abord, puis les
+  plus expérimentés (missions validées). Recherche sans casse ni accents sur le nom, la description, les métiers et
+  les communes. Le téléphone y est public (bouton Appeler) ; jamais l'e-mail, le numéro de paiement, la pièce
+  d'identité, la référence ni la notation interne. Un profil hors annuaire n'est visible que de son titulaire et du
+  personnel.
+- **Badges** calculés : `email_confirme` (inscription en ligne), `photo`, `telephone`, `reference`, `valide`.
+- **Horaires** : plages `{jour: lun…dim, debut: "HH:MM", fin: "HH:MM"}`, 14 au plus, sans chevauchement le même jour.
+- **Métiers** : une fois le dossier envoyé ou validé, le prestataire peut en retirer mais pas en ajouter
+  (`metiers_a_faire_valider`) : un nouveau métier se fait vérifier par BARA'CHAP.
+- **Opportunités** : demandes `NOUVELLE` ou `EN_QUALIFICATION` dont le métier et la commune correspondent au
+  prestataire, les plus proches d'abord (voir « Géolocalisation »). Il lit la référence, le métier, la commune,
+  l'urgence, la distance arrondie et la description, où les numéros de téléphone et adresses e-mail sont
+  masqués ; jamais le client, l'adresse, la position ni le contact sur place.
+  L'intérêt se signale une fois (le redire ne change rien) ; l'équipe consulte ensuite le prestataire par le flux
+  habituel des offres.
+- **Tableaux de bord** : volet client si le compte appartient à une entreprise (demandes, devis acceptés), volet
+  prestataire s'il a une fiche (missions affectées, main-d'œuvre des missions validées). Les deux à la fois sont
+  possibles. Équipe : demandes créées, interventions validées, devis acceptés, et les compteurs « prestataires à
+  examiner » et « demandes à traiter ».
+
+## Géolocalisation
+
+Détail : contrat d'API v2 (section « Agent G — Géolocalisation »). Aucun service externe ni clé : la
+commune la plus proche et les distances (formule de Haversine) se calculent avec la table locale des
+centres des communes (`CENTRES` dans `app/modules/referentiel.py`, valeurs publiques approximatives).
+
+| Action | Qui | Route (préfixe `/api/v1`) |
+|---|---|---|
+| Commune la plus proche d'un point (`lat`, `lng`) | Public, sans connexion | `GET /geo/commune` |
+| Donner sa position de base (`latitude`, `longitude`, `precision_m?`) | Prestataire | `PUT /moi/position` |
+| Chercher autour d'un point (`lat`, `lng`, `rayon_km` ≤ 100) | Tout compte connecté | `GET /prestataires` |
+| Distance jusqu'à un prestataire (`lat`, `lng`) | Tout compte connecté | `GET /prestataires/{id}` |
+
+- `GET /geo/commune` sert à l'inscription : elle est publique, soumise à la limite de débit générale
+  (`LIMITE_REQUETES_PAR_MINUTE`, par adresse). 422 si les coordonnées manquent ou sont hors bornes.
+- **Position du prestataire** : refusée hors du rectangle de la Côte d'Ivoire (422 `position_hors_pays`).
+  Il la retrouve, exacte, dans `GET /moi/prestataire` (`position`). Elle n'est **jamais publiée telle
+  quelle** : l'annuaire donne `position_approx` arrondie à 3 décimales (≈ 110 m) et une distance à
+  0,1 km, calculée depuis cette position arrondie. Sans position, il est placé au centre de sa première
+  commune (`distance_approx: true`).
+- **Annuaire** : avec `lat` et `lng`, les plus proches d'abord, puis les critères habituels ; `rayon_km`
+  écarte les plus éloignés. `lat` sans `lng` (ou `rayon_km` sans les deux) : 422.
+- **Opportunités** : `distance_km` depuis la position du prestataire (sinon le centre de sa première
+  commune) jusqu'au besoin, dont la position est arrondie à 2 décimales (≈ 1,1 km) ou remplacée par le
+  centre de sa commune ; tri du plus proche au plus loin, puis du plus récent. Ni adresse ni coordonnées.
 
 ## Demandes, messages et fichiers
 
@@ -339,8 +464,10 @@ Un dossier qui s'arrête au diagnostic n'a **pas de facture** : à voir avec un 
   Google Maps gratuite et sans clé. La position vient du téléphone du client.
 - **Zone** : une position hors de la Côte d'Ivoire est refusée (`position_hors_pays`) : valeurs
   d'exemple de Swagger, latitude et longitude inversées, autre pays. C'est un rectangle autour
-  du pays (`app/modules/referentiel.py`), pas la frontière exacte. Un client loin d'Abidjan est
-  accepté : c'est à l'équipe d'en tenir compte.
+  du pays (`app/modules/referentiel.py`), pas la frontière exacte.
+- **Communes** : les 13 communes du district d'Abidjan et les principales villes de l'intérieur
+  (Bouaké, Yamoussoukro, San-Pédro, Korhogo, Daloa, Man…), dans `Commune`
+  (`app/modules/referentiel.py`). Ajouter une ville ne demande pas de migration.
 
 ### Travail en plus (RG5)
 
@@ -484,7 +611,7 @@ Un retour non honoré peut donner lieu à une retenue.
 
 - Un **e-mail** à **J+3** puis à **J+7** de la facture, au client qui a déclaré la panne (ou un
   autre compte actif de son entreprise), avec le montant restant et la date du blocage. Il part
-  par le même serveur SMTP que les codes de connexion.
+  par le même compte d'envoi que les codes de connexion.
 - Seulement du lundi au samedi de 8 h à 18 h.
 - Chaque relance part une fois. Après une interruption, seule la plus avancée est envoyée. Un
   envoi raté est retenté au passage suivant.
@@ -644,6 +771,10 @@ app/
     auth/          codes de connexion par e-mail, sessions, contrôle des droits
     comptes/       utilisateurs et entreprises
     reparateurs/   inscription, fiches, documents et validation des réparateurs
+    annuaire/      profil public des prestataires, réalisations, recherche
+    opportunites/  besoins publiés proposés aux prestataires, intérêts
+    activite/      tableaux de bord (six derniers mois)
+    geo/           commune la plus proche, distances, positions publiques arrondies
     parametres/    valeurs des règles de gestion
     demandes/      demandes, transitions de statut, journal
     echanges/      messages et fichiers
@@ -696,6 +827,6 @@ Chaque domaine métier a son dossier : modèles, schémas, règles (`service.py`
 Les transitions de statut sont décrites dans
 [docs/transitions-statut.md](docs/transitions-statut.md).
 
-Restent hors de ces lots : le serveur SMTP (à choisir) et, prévus en version 2 par le cahier, le
+Restent hors de ces lots, prévus en version 2 par le cahier, le
 paiement Mobile Money intégré, les factures PDF, les notifications et la notation des
 réparateurs.

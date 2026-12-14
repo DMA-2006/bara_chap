@@ -7,9 +7,19 @@
  * demande, car le back note chaque ouverture.
  */
 import { type QueryKey, useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
-import { ArrowLeft, UserRound } from 'lucide-react'
+import {
+  CalendarCheck,
+  CalendarDots,
+  MapPin,
+  Phone,
+  Power,
+  SealCheck,
+  ShieldCheck,
+  Signature,
+  User,
+  Wallet,
+  Wrench,
+} from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { METIERS } from '@/api/demandes'
@@ -27,19 +37,28 @@ import {
   requetePhoto,
   requetePieceIdentite,
   requetePreuve,
+  requeteProfilPrestataire,
   suspendreReparateur,
   validerReparateur,
 } from '@/api/reseau-reparateurs'
 import type { Role } from '@/api/types'
+import { CarteIntegree } from '@/composants/carte/CarteIntegree'
+import { TuileIcone } from '@/composants/TuileIcone'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, ListeCarte, Rubrique } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
+import { EnTetePage } from '@/composants/ui/en-tete-page'
+import { Chargement } from '@/composants/ui/etat'
+import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
 import { useAdresseLocale } from '@/lib/apercu'
 import { formaterDate, formaterDateHeure, formaterTelephone } from '@/lib/formats'
 import { COMMUNES } from '@/lib/validation'
 
+import { LigneInfo } from '../LigneInfo'
 import { BadgeReparateur } from './BadgeReparateur'
+import { ProfilPublic } from './ProfilPublic'
 
 /** Abidjan est à UTC+0 : la date du jour s'écrit en UTC. */
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
@@ -47,15 +66,6 @@ const aujourdhui = () => new Date().toISOString().slice(0, 10)
 function useRelire() {
   const clientRequetes = useQueryClient()
   return () => clientRequetes.invalidateQueries({ queryKey: CLE_RESEAU })
-}
-
-function Ligne({ terme, children }: { terme: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[10rem_1fr] gap-2 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{terme}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </div>
-  )
 }
 
 type RequeteImage = UseQueryOptions<Blob, Error, Blob, QueryKey>
@@ -74,8 +84,8 @@ function ImageSurDemande({ libelle, requete }: { libelle: string; requete: Reque
   }
   if (error) return <Alerte>{messageErreur(error)}</Alerte>
   return (
-    <figure className="space-y-1">
-      <div className="aspect-[4/3] overflow-hidden rounded-md border bg-muted">
+    <figure className="space-y-1.5">
+      <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
         {adresse ? (
           <a href={adresse} target="_blank" rel="noreferrer" aria-label={`Agrandir : ${libelle}`}>
             <img src={adresse} alt={libelle} className="size-full object-contain" />
@@ -93,13 +103,13 @@ function Photo({ reparateur }: { reparateur: ReparateurInterne }) {
   const { data } = useQuery({ ...requetePhoto(reparateur.id), enabled: reparateur.a_une_photo })
   const adresse = useAdresseLocale(data)
   return (
-    <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted">
+    <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-doux shadow-carte ring-4 ring-card sm:size-24">
       {adresse ? (
         <img src={adresse} alt={`Photo de ${reparateur.nom}`} className="size-full object-cover" />
       ) : (
-        <UserRound className="size-8 text-muted-foreground" aria-label="Pas de photo" />
+        <User className="size-9 text-primary" aria-label="Pas de photo" />
       )}
-    </div>
+    </span>
   )
 }
 
@@ -119,8 +129,8 @@ function Verifications({ dossier }: { dossier: DossierCandidat }) {
   const futur = (date: string) => (date > aujourdhui() ? 'Une date passée ou aujourd’hui' : undefined)
 
   return (
-    <div className="space-y-3">
-      <h3 className="font-medium">Vérifications</h3>
+    <div className="space-y-4">
+      <h3 className="font-bold">Vérifications</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <Champ
           libelle="Contrat signé le"
@@ -191,10 +201,12 @@ function Decision({ dossier }: { dossier: DossierCandidat }) {
   const erreur = validation.error ?? refus.error ?? suspension.error
 
   return (
-    <div className="space-y-3">
-      <h3 className="font-medium">Décision</h3>
+    <div className="space-y-4 border-t pt-6">
+      <h3 className="font-bold">Décision</h3>
       {validable && manque.length > 0 && (
-        <p className="text-sm text-amber-900">Pour valider, il manque : {manque.join(', ')}.</p>
+        <p className="rounded-2xl bg-attention/18 px-4 py-3 text-sm font-medium text-attention-fonce">
+          Pour valider, il manque : {manque.join(', ')}.
+        </p>
       )}
       {erreur && <Alerte>{messageErreur(erreur)}</Alerte>}
 
@@ -240,7 +252,7 @@ function Decision({ dossier }: { dossier: DossierCandidat }) {
       )}
 
       {etape === 'suspension' && (
-        <div className="space-y-3 rounded-md bg-muted/60 p-3">
+        <div className="space-y-3 rounded-2xl bg-muted/60 p-4">
           <p className="text-sm">
             Suspendu, il ne reçoit plus de consultation ni de nouvelle mission. Vous pourrez le réactiver.
           </p>
@@ -261,130 +273,221 @@ function Decision({ dossier }: { dossier: DossierCandidat }) {
 /** Le dossier de candidature : réservé à l'administrateur, son ouverture est notée. */
 function DossierAdmin({ reparateurId }: { reparateurId: string }) {
   const { data: dossier, error } = useQuery(requeteDossierCandidat(reparateurId))
-  if (!dossier) return error ? <Alerte>{messageErreur(error)}</Alerte> : null
+  if (!dossier) return error ? <Alerte>{messageErreur(error)}</Alerte> : <Chargement lignes={2} />
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-lg border bg-background p-4">
-        <h2 className="font-semibold">Dossier de candidature</h2>
-        {dossier.motif_refus && (
-          <Alerte ton="info">Motif du dernier refus, lu par le candidat : {dossier.motif_refus}</Alerte>
-        )}
-        {dossier.statut === 'en_attente' && dossier.manques.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            Pas encore envoyé. Il manque au candidat : {dossier.manques.join(', ')}.
-          </p>
-        )}
-        <dl className="divide-y">
-          <Ligne terme="Référence à appeler">
-            {dossier.reference_nom ? (
-              <>
-                {dossier.reference_nom}
-                {dossier.reference_telephone && (
-                  <>
-                    {' · '}
-                    <a className="text-primary underline" href={`tel:${dossier.reference_telephone}`}>
-                      {formaterTelephone(dossier.reference_telephone)}
-                    </a>
-                  </>
-                )}
-              </>
-            ) : (
-              <span className="text-muted-foreground">Aucune</span>
-            )}
-          </Ligne>
-        </dl>
-
-        <p className="text-xs text-muted-foreground">
-          La pièce d’identité et les preuves s’ouvrent à la demande : chaque ouverture est notée.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {dossier.a_une_piece_identite ? (
-            <ImageSurDemande libelle="Pièce d’identité" requete={requetePieceIdentite(dossier.id)} />
-          ) : (
-            <p className="text-sm text-muted-foreground">Pas de pièce d’identité.</p>
+    <div className="space-y-7">
+      <Rubrique titre="Dossier de candidature">
+        <Carte className="space-y-5">
+          {dossier.motif_refus && (
+            <Alerte ton="info">Motif du dernier refus, lu par le candidat : {dossier.motif_refus}</Alerte>
           )}
-          {dossier.preuves.map((preuve) => (
-            <ImageSurDemande
-              key={preuve.id}
-              libelle={`${TYPES_PREUVE[preuve.type]} (${formaterDateHeure(preuve.cree_le)})`}
-              requete={requetePreuve(dossier.id, preuve.id)}
-            />
-          ))}
-        </div>
-        {dossier.preuves.length === 0 && <p className="text-sm text-muted-foreground">Aucune preuve de métier.</p>}
-      </section>
+          {dossier.statut === 'en_attente' && dossier.manques.length > 0 && (
+            <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
+              Pas encore envoyé. Il manque au candidat : {dossier.manques.join(', ')}.
+            </p>
+          )}
+          <div className="flex items-center gap-3.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <Phone className="size-[18px]" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">Référence à appeler</p>
+              <p className="text-sm font-semibold">
+                {dossier.reference_nom ? (
+                  <>
+                    {dossier.reference_nom}
+                    {dossier.reference_telephone && (
+                      <>
+                        {' · '}
+                        <a
+                          className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                          href={`tel:${dossier.reference_telephone}`}
+                        >
+                          {formaterTelephone(dossier.reference_telephone)}
+                        </a>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span className="font-normal text-muted-foreground">Aucune</span>
+                )}
+              </p>
+            </div>
+          </div>
 
-      <section className="space-y-6 rounded-lg border bg-background p-4">
+          <div className="space-y-3 border-t pt-5">
+            <p className="text-xs text-muted-foreground">
+              La pièce d’identité et les preuves s’ouvrent à la demande : chaque ouverture est notée.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {dossier.a_une_piece_identite ? (
+                <ImageSurDemande libelle="Pièce d’identité" requete={requetePieceIdentite(dossier.id)} />
+              ) : (
+                <p className="text-sm text-muted-foreground">Pas de pièce d’identité.</p>
+              )}
+              {dossier.preuves.map((preuve) => (
+                <ImageSurDemande
+                  key={preuve.id}
+                  libelle={`${TYPES_PREUVE[preuve.type]} (${formaterDateHeure(preuve.cree_le)})`}
+                  requete={requetePreuve(dossier.id, preuve.id)}
+                />
+              ))}
+            </div>
+            {dossier.preuves.length === 0 && <p className="text-sm text-muted-foreground">Aucune preuve de métier.</p>}
+          </div>
+        </Carte>
+      </Rubrique>
+
+      <Carte className="space-y-6">
         <Verifications key={`${dossier.contrat_signe_le}-${dossier.identite_verifiee_le}`} dossier={dossier} />
         <Decision dossier={dossier} />
-      </section>
+      </Carte>
     </div>
+  )
+}
+
+/**
+ * Où travaille le réparateur : sa position publiée (arrondie à ≈ 110 m, ou le centre de sa
+ * première commune) en zone sur une carte intégrée. Jamais sa position exacte.
+ */
+function ZoneReparateur({ reparateurId }: { reparateurId: string }) {
+  const { data: profil } = useQuery(requeteProfilPrestataire(reparateurId))
+  const point = profil?.position_approx
+  if (!point) return null
+  return (
+    <section aria-labelledby="zone-reparateur" className="overflow-hidden rounded-2xl bg-card shadow-carte">
+      <CarteIntegree
+        marqueurs={[
+          {
+            id: 'zone',
+            genre: 'zone',
+            point,
+            rayon_m: profil.distance_approx ? 1500 : 300,
+            couleur: '#5E5CE6',
+            libelle: 'Zone du réparateur (approximative)',
+          },
+        ]}
+        centre={point}
+        zoom={profil.distance_approx ? 13 : 15}
+        hauteur={200}
+        libelle="Carte de la zone du réparateur"
+      />
+      <div className="flex items-start gap-3 p-4">
+        <TuileIcone icone={MapPin} teinte="indigo" />
+        <div>
+          <h2 id="zone-reparateur" className="text-[15px] font-bold">
+            Sa zone
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
+            {profil.distance_approx
+              ? 'Pas de position donnée : centre de sa commune.'
+              : 'Position approximative, à environ 100 m.'}
+          </p>
+        </div>
+      </div>
+    </section>
   )
 }
 
 export function FicheReparateur({ reparateurId, role }: { reparateurId: string; role: Role }) {
   const { data: reparateur, error } = useQuery(requeteReparateur(reparateurId))
-  const retour = (
-    <Link
-      to="/equipe/reparateurs"
-      search={reparateur ? { statut: reparateur.statut } : {}}
-      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" aria-hidden /> Réparateurs
-    </Link>
-  )
+  const retour = {
+    to: '/equipe/reparateurs',
+    search: reparateur ? { statut: reparateur.statut } : {},
+    libelle: 'Réparateurs',
+  } as const
   if (!reparateur) {
     return (
-      <div className="space-y-4">
-        {retour}
-        {error ? <Alerte>{messageErreur(error)}</Alerte> : <p className="text-sm text-muted-foreground">Chargement…</p>}
+      <div className="space-y-6">
+        <EnTetePage titre="Réparateur" retour={retour} />
+        {error ? <Alerte>{messageErreur(error)}</Alerte> : <Chargement lignes={3} />}
       </div>
     )
   }
 
   return (
-    <article className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="space-y-6">
-        <header className="space-y-3">
-          {retour}
-          <div className="flex items-center gap-4">
+    <article className="space-y-6">
+      <EnTetePage
+        retour={retour}
+        titre={
+          <span className="flex items-center gap-4">
             <Photo reparateur={reparateur} />
-            <div className="space-y-1">
-              <h1 className="text-xl font-semibold">{reparateur.nom}</h1>
+            <span className="min-w-0 space-y-1.5">
+              <span className="block">{reparateur.nom}</span>
               <BadgeReparateur statut={reparateur.statut} />
-            </div>
-          </div>
-        </header>
-        <dl className="divide-y rounded-lg border bg-background px-4 py-2">
-          <Ligne terme="Téléphone">
-            <a className="text-primary underline" href={`tel:${reparateur.telephone}`}>
-              {formaterTelephone(reparateur.telephone)}
-            </a>
-          </Ligne>
-          <Ligne terme="Numéro de paiement">{formaterTelephone(reparateur.numero_paiement)}</Ligne>
-          <Ligne terme="Métiers">{reparateur.metiers.map((m) => METIERS[m]).join(', ')}</Ligne>
-          <Ligne terme="Communes">{reparateur.communes.map((c) => COMMUNES[c]).join(', ')}</Ligne>
-          {reparateur.inscrit_le && <Ligne terme="Inscrit le">{formaterDateHeure(reparateur.inscrit_le)}</Ligne>}
-          {reparateur.envoye_le && <Ligne terme="Dossier envoyé le">{formaterDateHeure(reparateur.envoye_le)}</Ligne>}
-          <Ligne terme="Contrat signé le">
-            {reparateur.contrat_signe_le ? formaterDate(reparateur.contrat_signe_le) : '—'}
-          </Ligne>
-          <Ligne terme="Identité vérifiée le">
-            {reparateur.identite_verifiee_le ? formaterDate(reparateur.identite_verifiee_le) : '—'}
-          </Ligne>
-          {!reparateur.actif && <Ligne terme="Compte">Désactivé</Ligne>}
-        </dl>
-      </div>
+            </span>
+          </span>
+        }
+        actions={
+          <a
+            href={`tel:${reparateur.telephone}`}
+            className={variantesBouton({ variante: 'principal', taille: 'petite' })}
+          >
+            <Phone className="size-4" weight="fill" aria-hidden /> Appeler
+          </a>
+        }
+      />
 
-      <div>
-        {role === 'admin' ? (
-          <DossierAdmin reparateurId={reparateurId} />
-        ) : (
-          <p className="rounded-lg border border-dashed bg-background p-6 text-sm text-muted-foreground">
-            Seul un administrateur examine les candidatures et décide de valider, refuser ou suspendre.
-          </p>
-        )}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <aside className="space-y-3 lg:sticky lg:top-6 lg:order-2">
+          <h2 className="px-1 text-[17px] font-bold">Informations</h2>
+          <ListeCarte>
+            <LigneInfo icone={Phone} teinte="vert" libelle="Téléphone">
+              <a
+                className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                href={`tel:${reparateur.telephone}`}
+              >
+                {formaterTelephone(reparateur.telephone)}
+              </a>
+            </LigneInfo>
+            <LigneInfo icone={Wallet} teinte="indigo" libelle="Numéro de paiement">
+              {formaterTelephone(reparateur.numero_paiement)}
+            </LigneInfo>
+            <LigneInfo icone={Wrench} teinte="orange" libelle="Métiers">
+              {reparateur.metiers.map((m) => METIERS[m]).join(', ')}
+            </LigneInfo>
+            <LigneInfo icone={MapPin} teinte="rouge" libelle="Communes">
+              {reparateur.communes.map((c) => COMMUNES[c]).join(', ')}
+            </LigneInfo>
+            {reparateur.inscrit_le && (
+              <LigneInfo icone={CalendarDots} teinte="bleu" libelle="Inscrit le">
+                {formaterDateHeure(reparateur.inscrit_le)}
+              </LigneInfo>
+            )}
+            {reparateur.envoye_le && (
+              <LigneInfo icone={CalendarCheck} teinte="cyan" libelle="Dossier envoyé le">
+                {formaterDateHeure(reparateur.envoye_le)}
+              </LigneInfo>
+            )}
+            <LigneInfo icone={Signature} teinte="violet" libelle="Contrat signé le">
+              {reparateur.contrat_signe_le ? formaterDate(reparateur.contrat_signe_le) : '—'}
+            </LigneInfo>
+            <LigneInfo icone={ShieldCheck} teinte="menthe" libelle="Identité vérifiée le">
+              {reparateur.identite_verifiee_le ? formaterDate(reparateur.identite_verifiee_le) : '—'}
+            </LigneInfo>
+            {!reparateur.actif && (
+              <LigneInfo icone={Power} libelle="Compte">
+                Désactivé
+              </LigneInfo>
+            )}
+          </ListeCarte>
+          <ZoneReparateur reparateurId={reparateurId} />
+        </aside>
+
+        <div className="min-w-0 space-y-7 lg:order-1">
+          <ProfilPublic prestataireId={reparateurId} />
+          {role === 'admin' ? (
+            <DossierAdmin reparateurId={reparateurId} />
+          ) : (
+            <Carte className="flex items-start gap-3.5">
+              <TuileIcone icone={SealCheck} teinte="indigo" />
+              <p className="text-sm text-muted-foreground">
+                Seul un administrateur examine les candidatures et décide de valider, refuser ou suspendre.
+              </p>
+            </Carte>
+          )}
+        </div>
       </div>
     </article>
   )

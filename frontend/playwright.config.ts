@@ -15,6 +15,14 @@ export default defineConfig({
     locale: 'fr-CI',
     timezoneId: 'Africa/Abidjan',
     trace: 'retain-on-failure',
+    // Le guidage (écran de bienvenue, astuces) est coupé dans les parcours : seul
+    // e2e/guidage.spec.ts le remet (voir src/fonctionnalites/guidage/memoire.ts).
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'barachap:guidage:desactive', value: '1' }] },
+      ],
+    },
   },
   // Un Android d'entrée de gamme : c'est l'appareil des réparateurs.
   projects: [{ name: 'android', use: { ...devices['Pixel 5'] } }],

@@ -17,6 +17,11 @@ class Role(StrEnum):
     ADMIN = "admin"
 
 
+class TypeClient(StrEnum):
+    PARTICULIER = "particulier"
+    ENTREPRISE = "entreprise"
+
+
 class Utilisateur(Base):
     __tablename__ = "utilisateur"
 
@@ -36,6 +41,14 @@ class Utilisateur(Base):
     # Mots de passe erronés à la suite ; au-delà du seuil, le compte est bloqué un moment.
     echecs_connexion: Mapped[int] = mapped_column(default=0, server_default="0")
     bloque_jusqu_au: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Particulier ou entreprise, choisi à l'inscription. Vide pour le personnel et les
+    # comptes plus anciens.
+    type_compte: Mapped[TypeClient | None] = mapped_column(colonne_enum(TypeClient, "type_compte"))
+    photo_cle: Mapped[str | None] = mapped_column(String(200))
+    # Code secret à 4 chiffres (empreinte scrypt), demandé pour les actions sensibles.
+    code_secret: Mapped[str | None] = mapped_column(String(200))
+    echecs_code_secret: Mapped[int] = mapped_column(default=0, server_default="0")
+    code_secret_bloque_jusqu_au: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Entreprise(Base):
@@ -43,6 +56,11 @@ class Entreprise(Base):
     __table_args__ = (CheckConstraint("plafond_encours >= 0", name="plafond_positif"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    type_client: Mapped[TypeClient] = mapped_column(
+        colonne_enum(TypeClient, "type_client"),
+        default=TypeClient.ENTREPRISE,
+        server_default=TypeClient.ENTREPRISE.value,
+    )
     nom: Mapped[str] = mapped_column(String(160))
     commune: Mapped[str] = mapped_column(String(30))
     adresse: Mapped[str] = mapped_column(String(300))

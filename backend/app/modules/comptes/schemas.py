@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.types import Courriel, Telephone, texte
-from app.modules.comptes.models import Role
+from app.modules.comptes.models import Role, TypeClient
 from app.modules.referentiel import Commune
 
 
@@ -65,6 +65,8 @@ class EntrepriseClient(_Lecture):
     """Ce que voit le client de sa propre entreprise."""
 
     id: uuid.UUID
+    # Pour un particulier, le nom est celui de la personne.
+    type_client: TypeClient
     nom: str
     commune: Commune
     adresse: str

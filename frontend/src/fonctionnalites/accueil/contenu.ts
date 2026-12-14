@@ -1,74 +1,56 @@
-/** Les textes de la page d'accueil, séparés de la mise en page. */
-import {
-  BadgeCheck,
-  Camera,
-  ClipboardCheck,
-  FileText,
-  type LucideIcon,
-  MessageSquareText,
-  ShieldCheck,
-  Wrench,
-} from 'lucide-react'
+/** Les textes et couleurs de la page d'accueil, séparés de la mise en page. Très peu de mots. */
+import { CheckCircle, Crosshair, type Icon, Megaphone, Password, ShieldCheck, Wallet } from '@phosphor-icons/react'
 
-import type { Metier } from '@/api/demandes'
+import { type Metier, METIERS } from '@/api/demandes'
 
-export const DESCRIPTIONS_METIERS: Readonly<Record<Metier, { texte: string; exemples: string }>> = {
-  plomberie: {
-    texte: 'Fuites, canalisations bouchées, sanitaires et chauffe-eau.',
-    exemples: 'Fuite · WC · Évier · Chauffe-eau',
-  },
-  climatisation: {
-    texte: 'Entretien, recharge de gaz, pannes et installation de splits.',
-    exemples: 'Entretien · Gaz · Split · Bruit',
-  },
-  electricite: {
-    texte: 'Coupures, disjoncteurs, prises, éclairage et tableaux.',
-    exemples: 'Coupure · Prise · Tableau · Éclairage',
-  },
+export const TOUS_LES_METIERS = Object.keys(METIERS) as Metier[]
+
+/**
+ * La couleur vive de chaque service, façon Réglages iOS (pictogramme blanc sur carré coloré).
+ * Palette du guide v5 ; quelques teintes sont un peu assombries pour que le blanc reste lisible.
+ */
+export const COULEUR_SERVICE: Readonly<Record<Metier, string>> = {
+  plomberie: '#0A84FF',
+  electricite: '#F5A300',
+  climatisation: '#32ADE6',
+  menuiserie: '#A2845E',
+  maconnerie: '#FF7A00',
+  peinture: '#FF2D55',
+  carrelage: '#00B5AD',
+  soudure: '#FF453A',
+  serrurerie: '#5E5CE6',
+  vitrerie: '#30B0C7',
+  electromenager: '#AF52DE',
+  informatique: '#3A6FF8',
+  videosurveillance: '#636366',
+  groupe_electrogene: '#34C759',
+  nettoyage: '#8E8CF5',
+  jardinage: '#28B84C',
+  demenagement: '#C69C6D',
+  autre: '#8E8E93',
 }
 
-export const ETAPES: readonly { titre: string; texte: string; icone: LucideIcon }[] = [
-  {
-    titre: 'Décrivez la panne',
-    texte: 'Quelques photos ou une note vocale, depuis votre téléphone.',
-    icone: Camera,
-  },
-  {
-    titre: 'Recevez un devis',
-    texte: 'Nous consultons nos réparateurs et vous envoyons un prix ferme.',
-    icone: FileText,
-  },
-  {
-    titre: 'Un pro intervient',
-    texte: 'Après votre accord, un réparateur vérifié vient sur place.',
-    icone: Wrench,
-  },
-  {
-    titre: 'Validez le travail',
-    texte: 'Photos avant et après à l’appui. Vous validez, la facture suit.',
-    icone: ClipboardCheck,
-  },
+type Bloc = { icone: Icon; couleur: string; titre: string; texte: string }
+
+/** Le parcours en trois temps : un pictogramme et quelques mots. */
+export const ETAPES: readonly Bloc[] = [
+  { icone: Megaphone, couleur: '#FF5A3C', titre: 'Exposez votre besoin', texte: 'Quelques mots, une photo.' },
+  { icone: Crosshair, couleur: '#0A84FF', titre: 'Le radar trouve un pro', texte: 'Vérifié, près de chez vous.' },
+  { icone: CheckCircle, couleur: '#34C759', titre: 'C’est réparé', texte: 'Vous validez, c’est fini.' },
 ]
 
-export const GARANTIES: readonly { icone: LucideIcon; titre: string; texte: string }[] = [
-  {
-    icone: BadgeCheck,
-    titre: 'Réparateurs vérifiés',
-    texte: 'Identité contrôlée, références appelées, contrat signé.',
-  },
-  {
-    icone: FileText,
-    titre: 'Prix annoncé à l’avance',
-    texte: 'Le devis est fixé et accepté avant le début des travaux.',
-  },
-  {
-    icone: MessageSquareText,
-    titre: 'Un suivi à chaque étape',
-    texte: 'Devis, rendez-vous, preuves en photos : tout est dans votre espace.',
-  },
-  {
-    icone: ShieldCheck,
-    titre: 'Garantie 30 jours',
-    texte: 'La panne revient ? Le réparateur repasse, sans frais.',
-  },
+/** La confiance en trois pastilles. */
+export const CONFIANCE: readonly Bloc[] = [
+  { icone: ShieldCheck, couleur: '#34C759', titre: 'Pros vérifiés', texte: 'Validés par l’équipe' },
+  { icone: Password, couleur: '#5E5CE6', titre: 'Code secret', texte: 'Votre compte protégé' },
+  { icone: Wallet, couleur: '#FF8A1F', titre: 'Mobile Money', texte: 'Pas d’espèces' },
+]
+
+/** Les pros qui « apparaissent » sur l'aperçu du radar : service et position en % du cadran. */
+export const POINTS_RADAR: readonly { metier: Metier; x: number; y: number }[] = [
+  { metier: 'plomberie', x: 24, y: 30 },
+  { metier: 'electricite', x: 77, y: 22 },
+  { metier: 'climatisation', x: 85, y: 62 },
+  { metier: 'peinture', x: 16, y: 68 },
+  { metier: 'informatique', x: 60, y: 86 },
 ]

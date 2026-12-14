@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
+from app.modules.comptes.capacites import role_client
 from app.modules.comptes.models import Utilisateur
 from app.modules.demandes import etats
 from app.modules.demandes import service as demandes
@@ -47,7 +48,8 @@ def ouvrir(db: Session, demande_id: uuid.UUID, auteur: Utilisateur, motif: str) 
     """Par le client, ou par le personnel pour le client ou le réparateur."""
     demandes.demande_accessible(db, demande_id, auteur)
     demande = etats.verrouiller_demande(db, demande_id)
-    _ouvrir(db, demande, etats.acteur_de(auteur.role), auteur.id, motif)
+    _ouvrir(db, demande, etats.acteur_de(role_client(auteur)), auteur.id, motif)
+
     db.commit()
     return demande
 

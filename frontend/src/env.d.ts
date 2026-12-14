@@ -1,6 +1,10 @@
 interface ImportMetaEnv {
   /** Adresse du back si elle diffère de celle du front. Vide : même origine. */
   readonly VITE_API_URL?: string
+  /** Numéro de l'assistance (Appeler / WhatsApp dans la feuille « Aide »). Vide : pas de numéro. */
+  readonly VITE_CONTACT_TELEPHONE?: string
+  /** Gabarit des tuiles des cartes intégrées ({z}/{x}/{y}). Vide : OpenStreetMap. */
+  readonly VITE_TUILES_URL?: string
 }
 
 interface ImportMeta {

@@ -92,8 +92,8 @@ def test_un_telephone_peut_servir_a_deux_comptes(client, admin) -> None:
     "changements",
     [
         {"metiers": []},
-        {"metiers": ["maconnerie"]},
-        {"communes": ["bouake"]},
+        {"metiers": ["astrologie"]},
+        {"communes": ["paris"]},
         {"contrat_signe_le": "2999-01-01"},
         {"statut": "valide"},
         {"score_interne": 100},

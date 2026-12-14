@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.database import DbSession
 from app.core.pagination import Pagination
 from app.modules.auth.dependencies import Admin, Client, ClientOuInterne, Interne
-from app.modules.comptes.models import Role, Utilisateur
+from app.modules.comptes.capacites import est_interne
+from app.modules.comptes.models import Utilisateur
 from app.modules.demandes import service
 from app.modules.demandes.models import Demande, Statut
 from app.modules.demandes.schemas import (
@@ -30,7 +31,7 @@ VueDemande = DemandeInterne | DemandeClient
 
 
 def vues(db: Session, demandes: list[Demande], utilisateur: Utilisateur) -> list[VueDemande]:
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         return [DemandeClient.model_validate(demande) for demande in demandes]
     accords = devis.accords(db, [demande.id for demande in demandes])
     lues = []
@@ -102,7 +103,7 @@ def _vue_annulation(db: Session, demande_id: uuid.UUID, utilisateur: Utilisateur
         a_rembourser=solde.trop_percu,
         decidee_le=annulation.decidee_le,
     )
-    if utilisateur.role == Role.CLIENT:
+    if not est_interne(utilisateur):
         return AnnulationClient(**champs)
     return AnnulationInterne(
         **champs,

@@ -66,8 +66,8 @@ def test_la_meme_cle_chez_deux_clients(creer_compte, creer_demande) -> None:
         {"statut": "VALIDEE"},
         {"entreprise_id": str(uuid.uuid4())},
         {"description": "  "},
-        {"categorie": "maconnerie"},
-        {"commune": "bouake"},
+        {"categorie": "astrologie"},
+        {"commune": "paris"},
         {"cle_envoi": "abc"},
     ],
 )

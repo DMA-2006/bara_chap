@@ -7,7 +7,14 @@ import { messageErreur } from '@/api/erreurs'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
+import { Pastille, type TonPastille } from '@/composants/ui/pastille'
 import { formaterDateHeure, formaterFcfa } from '@/lib/formats'
+
+const TONS: Partial<Record<Devis['statut'], TonPastille>> = {
+  envoye: 'attention',
+  accepte: 'succes',
+  refuse: 'erreur',
+}
 
 function RetirerDevis({ demandeId, devis }: { demandeId: string; devis: Devis }) {
   const clientRequetes = useQueryClient()
@@ -26,7 +33,7 @@ function RetirerDevis({ demandeId, devis }: { demandeId: string; devis: Devis })
     )
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 border-t pt-3">
       <ZoneTexte
         libelle="Motif du retrait"
         rows={2}
@@ -55,23 +62,28 @@ function RetirerDevis({ demandeId, devis }: { demandeId: string; devis: Devis })
 export function HistoriqueDevis({ demandeId, devis }: { demandeId: string; devis: Devis[] }) {
   if (devis.length === 0) return null
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-3">
       {[...devis].reverse().map((d) => (
-        <li key={d.id} className="space-y-2 rounded-lg border bg-background p-3 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">
-              {formaterFcfa(d.prix_client)} · {d.reparateur_nom}
-            </span>
-            <span className="text-xs text-muted-foreground">{STATUTS_DEVIS[d.statut]}</span>
+        <li key={d.id} className="space-y-3 rounded-3xl bg-card p-4 text-sm shadow-carte sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-2xl font-extrabold tabular-nums tracking-tight">{formaterFcfa(d.prix_client)}</p>
+              <p className="font-semibold text-muted-foreground">{d.reparateur_nom}</p>
+            </div>
+            <Pastille ton={TONS[d.statut] ?? 'neutre'}>{STATUTS_DEVIS[d.statut]}</Pastille>
           </div>
           <p className="text-muted-foreground">
             Marge {formaterFcfa(d.marge)} ({pourcentage(d.taux_marge)}) · acompte {formaterFcfa(d.acompte)} · envoyé le{' '}
             {formaterDateHeure(d.cree_le)}
             {d.statut === 'envoye' && ` · expire le ${formaterDateHeure(d.expire_le)}`}
           </p>
-          {d.derogation_motif && <p>Dérogation : {d.derogation_motif}</p>}
-          {d.refus_motif && <p>Motif du refus : {d.refus_motif}</p>}
-          {d.retrait_motif && <p>Motif du retrait : {d.retrait_motif}</p>}
+          {(d.derogation_motif || d.refus_motif || d.retrait_motif) && (
+            <div className="space-y-1 rounded-2xl bg-muted/60 px-3.5 py-2.5">
+              {d.derogation_motif && <p>Dérogation : {d.derogation_motif}</p>}
+              {d.refus_motif && <p>Motif du refus : {d.refus_motif}</p>}
+              {d.retrait_motif && <p>Motif du retrait : {d.retrait_motif}</p>}
+            </div>
+          )}
           {d.statut === 'envoye' && <RetirerDevis demandeId={demandeId} devis={d} />}
         </li>
       ))}

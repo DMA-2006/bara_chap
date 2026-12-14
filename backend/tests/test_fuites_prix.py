@@ -31,6 +31,16 @@ PRIX_DU_CLIENT = {PRIX_CLIENT, 35_045}  # prix et acompte
 CALCULS_INTERNES = {2628, 40_925, 57_219, 61_943}
 
 # Morceaux de noms de champs qui ne doivent jamais apparaître.
+# Décision produit (v2) : le téléphone d'un prestataire validé est public dans l'annuaire et
+# sur son profil public (boutons Appeler / WhatsApp). Seules ces deux routes en sont exemptées ;
+# partout ailleurs (intervention, devis, opportunités…) il reste interdit à la cliente.
+ANNUAIRE = re.compile(r"^GET /api/v1/prestataires(/[0-9a-f-]+)?$")
+# La position (arrondie) d'un prestataire est publique dans l'annuaire, et la sienne exacte lui
+# est montrée sur son profil : « latitude » n'y désigne jamais le lieu d'une demande. Le lieu
+# d'une demande, lui, est cherché par ses valeurs (voir nombres_secrets).
+POSITIONS_DE_PRESTATAIRES = re.compile(
+    r"^GET /api/v1/(prestataires(/[0-9a-f-]+)?|moi/prestataire)$"
+)
 CHAMPS_INTERDITS_CLIENT = ("cout", "marge", "frais", "offre", "main_oeuvre", "materiaux", "deroga")
 CHAMPS_INTERDITS_REPARATEUR = (
     "prix_client",
@@ -95,6 +105,10 @@ class Partie:
         # Textes interdits, comme une adresse, et ceux effectivement reçus.
         self.secrets: set[str] = set()
         self.textes: set[str] = set()
+        # Secrets volontairement publics dans l'annuaire, et là seulement : voir ANNUAIRE.
+        self.publics_annuaire: set[str] = set()
+        # Coordonnées exactes qui ne doivent jamais lui parvenir (lieu, position d'un autre).
+        self.nombres_secrets: set[float] = set()
 
     def examiner(self, origine: str, reponse) -> None:
         if not reponse.headers.get("content-type", "").startswith("application/json"):
@@ -103,12 +117,19 @@ class Partie:
         fuites = montants_presents(corps, self.interdits)
         assert not fuites, f"{self.nom} voit {fuites} via {origine}"
         chaines = [v for genre, v in parcourir(corps) if genre == "valeur" and isinstance(v, str)]
-        bavardages = {s for s in self.secrets for chaine in chaines if s in chaine}
+        secrets = self.secrets - self.publics_annuaire if ANNUAIRE.match(origine) else self.secrets
+        bavardages = {s for s in secrets for chaine in chaines if s in chaine}
         assert not bavardages, f"{self.nom} lit {bavardages} via {origine}"
+        nombres = {v for genre, v in parcourir(corps) if genre == "valeur" and type(v) is float}
+        coordonnees = nombres & self.nombres_secrets
+        assert not coordonnees, f"{self.nom} lit les coordonnées {coordonnees} via {origine}"
         self.textes.update(chaines)
         if reponse.is_success:
             noms = {valeur for genre, valeur in parcourir(corps) if genre == "champ"}
-            exposes = {n for n in noms for interdit in self.champs if interdit in n}
+            champs = self.champs
+            if POSITIONS_DE_PRESTATAIRES.match(origine):
+                champs = tuple(c for c in champs if c != "latitude")
+            exposes = {n for n in noms for interdit in champs if interdit in n}
             assert not exposes, f"{self.nom} reçoit les champs {exposes} via {origine}"
         self.vus |= montants_presents(corps, self.attendus)
 
@@ -214,6 +235,9 @@ def test_aucun_prix_ne_traverse(enquete: Enquete, issue: str) -> None:
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [str(uuid.uuid4())],
         "preuve_id": [str(uuid.uuid4())],
+        # Annuaire : les trois prestataires du dossier, et une photo de réalisation inconnue.
+        "prestataire_id": [str(p.compte.utilisateur.id) for p in enquete.parties[1:]],
+        "photo_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # consultation en cours
@@ -276,6 +300,9 @@ TEXTES_DU_LIEU = {
     # Le lien contient la position.
     "https://www.google.com/maps/dir/?api=1&destination=5.318770%2C-4.012990",
 }
+COORDONNEES_DU_LIEU = (LIEU_SECRET["latitude"], LIEU_SECRET["longitude"])
+# Position exacte du réparateur retenu : l'annuaire n'en montre qu'un arrondi.
+ATELIER_DU_PREMIER = (5.3487654, -4.0712345)
 # Champs que le réparateur affecté, et lui seul, a le droit de recevoir.
 CHAMPS_DU_LIEU = ("entreprise", "adresse", "latitude", "lien_carte", "contact")
 
@@ -290,14 +317,29 @@ class EnqueteTerrain(Enquete):
         self.premier.attendus = self.premier.attendus | set(COMPLEMENT)
         for partie in (self.premier, self.second, self.renonce):
             partie.secrets = TEXTES_DU_LIEU | {REFERENCE}
+            partie.nombres_secrets = set(COORDONNEES_DU_LIEU)
         # La cliente connaît son lieu, pas le téléphone ni l'adresse e-mail des réparateurs.
         reparateurs = (self.premier, self.second, self.renonce)
         self.cliente.secrets = {p.compte.utilisateur.telephone for p in reparateurs} | {
             p.compte.utilisateur.email for p in reparateurs
         }
+        # Tous validés : leur téléphone figure dans l'annuaire (mais jamais leur adresse e-mail).
+        self.cliente.publics_annuaire = {p.compte.utilisateur.telephone for p in reparateurs}
+
+    def placer_le_premier(self) -> None:
+        """Le réparateur retenu donne sa position exacte : personne d'autre ne la lit."""
+        reponse = self.d.http.put(
+            "/api/v1/moi/position",
+            json=dict(zip(("latitude", "longitude"), ATELIER_DU_PREMIER, strict=True)),
+            headers=self.premier.compte.headers,
+        )
+        assert reponse.status_code == 200, reponse.text
+        for partie in (self.cliente, self.second, self.renonce):
+            partie.nombres_secrets |= set(ATELIER_DU_PREMIER)
 
     def ouvrir_le_lieu(self) -> None:
         self.premier.secrets = {REFERENCE}
+        self.premier.nombres_secrets = set()
         self.premier.champs = tuple(
             c for c in CHAMPS_INTERDITS_REPARATEUR if c not in CHAMPS_DU_LIEU
         )
@@ -305,12 +347,14 @@ class EnqueteTerrain(Enquete):
 
     def refermer_le_lieu(self) -> None:
         self.premier.secrets = TEXTES_DU_LIEU | {REFERENCE}
+        self.premier.nombres_secrets = set(COORDONNEES_DU_LIEU)
         self.premier.champs = CHAMPS_INTERDITS_REPARATEUR
 
 
 @pytest.mark.parametrize("issue", ["validation", "remplacement"])
 def test_rien_ne_traverse_sur_le_terrain(terrain: DossierTerrain, issue: str) -> None:
     enquete, d = EnqueteTerrain(terrain), terrain
+    enquete.placer_le_premier()
     d.prendre_en_charge()
     offres = {}
     for partie in (enquete.premier, enquete.second, enquete.renonce):
@@ -336,6 +380,9 @@ def test_rien_ne_traverse_sur_le_terrain(terrain: DossierTerrain, issue: str) ->
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [str(uuid.uuid4())],
         "preuve_id": [str(uuid.uuid4())],
+        # Annuaire : les trois prestataires du dossier, et une photo de réalisation inconnue.
+        "prestataire_id": [str(p.compte.utilisateur.id) for p in enquete.parties[1:]],
+        "photo_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # payé, pas encore affecté : le lieu reste caché à tous
@@ -461,6 +508,9 @@ def test_rien_ne_traverse_avec_largent(terrain: DossierTerrain) -> None:
         "intervention_id": [mission],
         "diagnostic_id": [str(uuid.uuid4())],
         "preuve_id": [str(uuid.uuid4())],
+        # Annuaire : les trois prestataires du dossier, et une photo de réalisation inconnue.
+        "prestataire_id": [str(p.compte.utilisateur.id) for p in enquete.parties[1:]],
+        "photo_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.tout_lire()  # facturée, en partie payée
@@ -541,6 +591,9 @@ def test_rien_ne_traverse_avec_le_diagnostic(terrain: DossierTerrain) -> None:
         "intervention_id": [str(uuid.uuid4())],
         "diagnostic_id": [visite],
         "preuve_id": [str(uuid.uuid4())],
+        # Annuaire : les trois prestataires du dossier, et une photo de réalisation inconnue.
+        "prestataire_id": [str(p.compte.utilisateur.id) for p in enquete.parties[1:]],
+        "photo_id": [str(uuid.uuid4())],
         "cle": ["marge_min_taux"],
     }
     enquete.ouvrir_le_lieu()

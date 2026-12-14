@@ -12,7 +12,7 @@ export const OBJETS_PAIEMENT: Readonly<Record<Schema<'Objet'>, string>> = {
 export const MOYENS_PAIEMENT: Readonly<Record<Schema<'Moyen'>, string>> = {
   wave: 'Wave',
   orange_money: 'Orange Money',
-  mtn_money: 'MTN Money',
+  mtn_money: 'MTN MoMo',
   moov_money: 'Moov Money',
   especes: 'Espèces',
   virement: 'Virement',

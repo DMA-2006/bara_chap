@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response, status
 
 from app.core.database import DbSession
 from app.modules.auth.dependencies import Admin, ClientOuInterne
-from app.modules.comptes.models import Role
+from app.modules.comptes.capacites import est_interne
 from app.modules.paiements import service
 from app.modules.paiements.schemas import Motif, PaiementClient, PaiementInterne, PaiementSaisie
 
@@ -45,5 +45,5 @@ def annuler(
 
 @router.get("", response_model=list[PaiementInterne | PaiementClient])
 def lister(demande_id: uuid.UUID, utilisateur: ClientOuInterne, db: DbSession):
-    modele = PaiementClient if utilisateur.role == Role.CLIENT else PaiementInterne
+    modele = PaiementInterne if est_interne(utilisateur) else PaiementClient
     return [modele.model_validate(p) for p in service.lister(db, demande_id, utilisateur)]

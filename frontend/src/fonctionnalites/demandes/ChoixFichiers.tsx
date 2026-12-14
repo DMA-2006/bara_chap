@@ -1,15 +1,18 @@
 /**
- * Photos (appareil photo ou galerie) et note vocale à joindre à une demande.
+ * Photos (appareil photo ou galerie) et note vocale à joindre à une demande : deux grosses
+ * tuiles colorées, puis les vignettes et le lecteur.
  * Les photos sont réduites dans le téléphone avant l'envoi.
  */
-import { Camera, Mic, Square, Trash2 } from 'lucide-react'
+import { Camera, Microphone, Stop, Trash } from '@phosphor-icons/react'
 import { useId, useState } from 'react'
 
+import { TuileIcone } from '@/composants/TuileIcone'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { useAdresseLocale } from '@/lib/apercu'
 import { DUREE_MAX_SECONDES, useEnregistreur } from '@/lib/enregistreur'
 import { compresserPhoto } from '@/lib/photo'
+import { cn } from '@/lib/utils'
 
 const MESSAGES_MICRO = {
   refuse: 'Micro refusé. Autorisez-le dans les réglages du navigateur.',
@@ -24,15 +27,15 @@ function duree(secondes: number): string {
 function Vignette({ photo, surRetrait }: { photo: File; surRetrait: () => void }) {
   const adresse = useAdresseLocale(photo)
   return (
-    <li className="relative aspect-square overflow-hidden rounded-md border bg-muted">
+    <li className="relative aspect-square overflow-hidden rounded-2xl bg-muted shadow-carte">
       {adresse && <img src={adresse} alt="" className="size-full object-cover" />}
       <button
         type="button"
         onClick={surRetrait}
         aria-label="Retirer la photo"
-        className="absolute right-1 top-1 rounded-full bg-background/90 p-1.5 shadow"
+        className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/70"
       >
-        <Trash2 className="size-4" aria-hidden />
+        <Trash className="size-4" aria-hidden />
       </button>
     </li>
   )
@@ -41,10 +44,10 @@ function Vignette({ photo, surRetrait }: { photo: File; surRetrait: () => void }
 function LecteurVocal({ note, surRetrait }: { note: Blob; surRetrait: () => void }) {
   const adresse = useAdresseLocale(note)
   return (
-    <div className="flex items-center gap-2">
-      {adresse && <audio controls src={adresse} className="h-10 flex-1" />}
+    <div className="flex items-center gap-2 rounded-full bg-muted/70 p-1 pl-2">
+      {adresse && <audio controls src={adresse} className="h-10 min-w-0 flex-1" />}
       <Bouton variante="discret" taille="petite" onClick={surRetrait} aria-label="Retirer la note vocale">
-        <Trash2 className="size-4" aria-hidden />
+        <Trash className="size-4" aria-hidden />
       </Bouton>
     </div>
   )
@@ -81,32 +84,20 @@ export function ChoixFichiers({ photos, surPhotos, vocal, surVocal, places }: Ch
     }
   }
 
+  const tuile =
+    'flex min-h-[104px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center text-[14px] font-bold shadow-carte transition-transform duration-150 active:scale-[0.97] aria-disabled:pointer-events-none aria-disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-medium">Photos et note vocale</legend>
-      <p className="text-sm text-muted-foreground">
-        Montrez la panne : l’appareil, l’endroit, une plaque signalétique. Une note vocale aide aussi.
-      </p>
+      <legend className="sr-only">Photos et note vocale</legend>
 
-      {photos.length > 0 && (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {photos.map((photo, rang) => (
-            <Vignette
-              key={`${photo.name}-${photo.lastModified}-${rang}`}
-              photo={photo}
-              surRetrait={() => surPhotos(photos.filter((_, i) => i !== rang))}
-            />
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <label
           htmlFor={idPhotos}
           aria-disabled={restantes <= 0 || preparation}
-          className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border bg-background px-4 text-sm font-medium hover:bg-muted aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          className={cn(tuile, 'has-focus-visible:ring-2 has-focus-visible:ring-ring')}
         >
-          <Camera className="size-4" aria-hidden />
+          <TuileIcone icone={Camera} teinte="bleu" taille="md" />
           {preparation ? 'Préparation…' : 'Ajouter des photos'}
         </label>
         <input
@@ -122,19 +113,38 @@ export function ChoixFichiers({ photos, surPhotos, vocal, surVocal, places }: Ch
           }}
         />
 
-        {!vocal && micro.etat !== 'indisponible' && micro.etat !== 'enregistrement' && (
-          <Bouton variante="contour" onClick={() => void micro.demarrer()} disabled={restantes <= 0}>
-            <Mic className="size-4" aria-hidden />
-            Enregistrer une note vocale
-          </Bouton>
-        )}
-        {micro.etat === 'enregistrement' && (
-          <Bouton variante="danger" onClick={micro.arreter}>
-            <Square className="size-4" aria-hidden />
+        {micro.etat === 'enregistrement' ? (
+          <button type="button" onClick={micro.arreter} className={cn(tuile, 'bg-destructive text-white')}>
+            <span className="flex size-12 animate-pulse items-center justify-center rounded-[14px] bg-white/20">
+              <Stop className="size-6" weight="fill" aria-hidden />
+            </span>
             Arrêter · {duree(micro.secondes)} / {duree(DUREE_MAX_SECONDES)}
-          </Bouton>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void micro.demarrer()}
+            disabled={Boolean(vocal) || micro.etat === 'indisponible' || restantes <= 0}
+            aria-disabled={Boolean(vocal) || micro.etat === 'indisponible' || restantes <= 0}
+            className={tuile}
+          >
+            <TuileIcone icone={Microphone} teinte="violet" taille="md" />
+            Note vocale
+          </button>
         )}
       </div>
+
+      {photos.length > 0 && (
+        <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+          {photos.map((photo, rang) => (
+            <Vignette
+              key={`${photo.name}-${photo.lastModified}-${rang}`}
+              photo={photo}
+              surRetrait={() => surPhotos(photos.filter((_, i) => i !== rang))}
+            />
+          ))}
+        </ul>
+      )}
 
       {vocal && <LecteurVocal note={vocal} surRetrait={() => surVocal(undefined)} />}
       {(micro.etat === 'refuse' || micro.etat === 'trop_long') && <Alerte>{MESSAGES_MICRO[micro.etat]}</Alerte>}

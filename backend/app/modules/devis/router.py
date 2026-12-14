@@ -4,8 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.database import DbSession
+from app.modules.auth import code_secret
+from app.modules.auth.code_secret import ConfirmationParCode
 from app.modules.auth.dependencies import Client, ClientOuInterne, Interne
-from app.modules.comptes.models import Role
+from app.modules.comptes.capacites import est_interne
 from app.modules.demandes.schemas import DemandeInterne
 from app.modules.devis import service
 from app.modules.devis.marge import MONTANT_MAX
@@ -46,12 +48,20 @@ def envoyer(demande_id: uuid.UUID, donnees: DevisCreation, interne: Interne, db:
 
 @router.get("/devis", response_model=list[DevisInterne | DevisClient])
 def lister(demande_id: uuid.UUID, utilisateur: ClientOuInterne, db: DbSession):
-    modele = DevisClient if utilisateur.role == Role.CLIENT else DevisInterne
+    modele = DevisInterne if est_interne(utilisateur) else DevisClient
     return [modele.model_validate(d) for d in service.lister(db, demande_id, utilisateur)]
 
 
 @router.post("/devis/{devis_id}/accepter", response_model=DevisClient)
-def accepter(demande_id: uuid.UUID, devis_id: uuid.UUID, client: Client, db: DbSession):
+def accepter(
+    demande_id: uuid.UUID,
+    devis_id: uuid.UUID,
+    client: Client,
+    db: DbSession,
+    donnees: ConfirmationParCode | None = None,
+):
+    """Le code secret est exigé si le client en a défini un."""
+    code_secret.verifier(db, client, donnees.code_secret if donnees else None)
     return service.accepter(db, demande_id, devis_id, client)
 
 

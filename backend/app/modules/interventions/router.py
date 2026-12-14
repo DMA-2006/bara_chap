@@ -15,7 +15,7 @@ from app.modules.auth.dependencies import (
     Interne,
     ReparateurConnecte,
 )
-from app.modules.comptes.models import Role
+from app.modules.comptes.capacites import est_interne
 from app.modules.demandes.models import Statut
 from app.modules.echanges.models import Phase, PieceJointe
 from app.modules.echanges.schemas import PieceLue, PieceResume
@@ -222,7 +222,7 @@ def lister(demande_id: uuid.UUID, interne: Interne, db: DbSession):
 )
 def courante(demande_id: uuid.UUID, utilisateur: ClientOuInterne, db: DbSession):
     intervention = service.courante(db, demande_id, utilisateur)
-    return _vue(db, intervention, interne=utilisateur.role != Role.CLIENT)
+    return _vue(db, intervention, interne=est_interne(utilisateur))
 
 
 @router.get(

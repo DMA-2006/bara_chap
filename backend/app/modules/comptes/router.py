@@ -6,8 +6,8 @@ from pydantic import BaseModel
 from app.core.database import DbSession
 from app.core.pagination import Pagination
 from app.modules.auth.dependencies import Admin, Client, Interne, UtilisateurCourant
-from app.modules.comptes import service
-from app.modules.comptes.models import Role
+from app.modules.comptes import capacites, service
+from app.modules.comptes.models import Role, TypeClient
 from app.modules.comptes.schemas import (
     EntrepriseClient,
     EntrepriseInterne,
@@ -27,16 +27,33 @@ class MonCompte(BaseModel):
     utilisateur: UtilisateurLu
     entreprise: EntrepriseClient | None = None
     reparateur: ReparateurSoi | None = None
+    # Capacités du compte public : client (publie des besoins), prestataire, ou les deux.
+    est_client: bool = False
+    est_prestataire: bool = False
+    # Particulier ou entreprise ; vide pour le personnel et les anciens réparateurs.
+    type_compte: TypeClient | None = None
+    a_code_secret: bool = False
+    a_photo: bool = False
+    # Chemin de la photo de profil, à lire avec le jeton (en-tête Authorization).
+    photo_url: str | None = None
 
 
 @router.get("/moi", response_model=MonCompte, tags=["mon compte"])
 def mon_compte(utilisateur: UtilisateurCourant, db: DbSession):
-    compte = MonCompte(utilisateur=UtilisateurLu.model_validate(utilisateur))
-    if utilisateur.role == Role.CLIENT:
+    compte = MonCompte(
+        utilisateur=UtilisateurLu.model_validate(utilisateur),
+        est_client=capacites.est_client(db, utilisateur),
+        est_prestataire=capacites.est_prestataire(db, utilisateur),
+        type_compte=utilisateur.type_compte,
+        a_code_secret=utilisateur.code_secret is not None,
+        a_photo=utilisateur.photo_cle is not None,
+        photo_url=f"/api/v1/utilisateurs/{utilisateur.id}/photo" if utilisateur.photo_cle else None,
+    )
+    if compte.est_client:
         compte.entreprise = EntrepriseClient.model_validate(
             service.entreprise_de(db, utilisateur.id)
         )
-    elif utilisateur.role == Role.REPARATEUR:
+    if compte.est_prestataire:
         compte.reparateur = ReparateurSoi.model_validate(reparateurs.trouver(db, utilisateur.id))
     return compte
 

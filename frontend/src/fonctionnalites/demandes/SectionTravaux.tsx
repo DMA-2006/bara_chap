@@ -6,7 +6,7 @@
  * litige que BARA'CHAP tranche ; après validation, c'est la garantie qui prend le relais.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, ShieldCheck, UserRound } from 'lucide-react'
+import { CalendarDots, Phone, SealCheck, ShieldCheck, User, WhatsappLogo } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { CLE_DEMANDES, type Statut } from '@/api/demandes'
@@ -25,9 +25,14 @@ import {
 } from '@/api/travaux-client'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, Rubrique } from '@/composants/ui/carte'
+import { Chargement } from '@/composants/ui/etat'
+import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
+import { telephoneAssistance } from '@/fonctionnalites/guidage/contenu'
 import { useAdresseLocale } from '@/lib/apercu'
 import { formaterCreneau, formaterDateHeure } from '@/lib/formats'
+import { cn } from '@/lib/utils'
 
 import { VignettePiece } from './VignettePiece'
 
@@ -40,12 +45,44 @@ function PhotoReparateur({ demandeId, presente }: { demandeId: string; presente:
   const { data } = useQuery({ ...requetePhotoReparateur(demandeId), enabled: presente })
   const adresse = useAdresseLocale(data)
   return (
-    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted">
+    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-4 ring-primary-doux">
       {adresse ? (
         <img src={adresse} alt="Photo du réparateur" className="size-full object-cover" />
       ) : (
-        <UserRound className="size-7 text-muted-foreground" aria-hidden />
+        <User className="size-7 text-muted-foreground" aria-hidden />
       )}
+    </div>
+  )
+}
+
+/**
+ * Les boutons de contact du pro affecté. Le back ne donne jamais son numéro au client
+ * (InterventionClient : « ni téléphone ni coût ») : on passe par l'assistance BARA'CHAP, qui
+ * joint le pro. Sans numéro d'assistance configuré, rien n'est affiché.
+ */
+function ContactPro({ nom }: { nom: string }) {
+  const telephone = telephoneAssistance()
+  if (!telephone) return null
+  const message = encodeURIComponent(`Bonjour BARA’CHAP, au sujet de l’intervention de ${nom}.`)
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <p className="col-span-2 text-[13px] text-muted-foreground">Une question ? BARA’CHAP joint le pro pour vous.</p>
+      <a
+        href={`tel:${telephone}`}
+        aria-label="Appeler BARA’CHAP"
+        className={variantesBouton({ variante: 'doux', taille: 'normale' })}
+      >
+        <Phone className="size-5" weight="fill" aria-hidden /> Appeler
+      </a>
+      <a
+        href={`https://wa.me/${telephone.replace(/^\+/, '')}?text=${message}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Écrire à BARA’CHAP sur WhatsApp"
+        className={cn(variantesBouton({ variante: 'contour', taille: 'normale' }), 'text-succes-fonce')}
+      >
+        <WhatsappLogo className="size-5" weight="fill" aria-hidden /> WhatsApp
+      </a>
     </div>
   )
 }
@@ -53,22 +90,28 @@ function PhotoReparateur({ demandeId, presente }: { demandeId: string; presente:
 /** Qui vient et quand : la photo sert à reconnaître la personne attendue. */
 function QuiVient({ demandeId, intervention }: { demandeId: string; intervention: InterventionClient }) {
   return (
-    <div className="flex items-center gap-4 rounded-lg border bg-background p-4">
-      <PhotoReparateur demandeId={demandeId} presente={intervention.a_une_photo} />
-      <div className="space-y-1">
-        <p className="font-semibold">{intervention.reparateur_nom}</p>
-        <p className="flex items-center gap-1.5 text-sm">
-          <CalendarClock className="size-4 text-muted-foreground" aria-hidden />
-          {formaterCreneau(intervention.creneau_debut, intervention.creneau_fin)}
-        </p>
-        {intervention.debut_le && (
-          <p className="text-xs text-muted-foreground">
-            Arrivé le {formaterDateHeure(intervention.debut_le)}
-            {intervention.fin_le && ` · terminé le ${formaterDateHeure(intervention.fin_le)}`}
+    <Carte className="space-y-4">
+      <div className="flex items-center gap-4">
+        <PhotoReparateur demandeId={demandeId} presente={intervention.a_une_photo} />
+        <div className="min-w-0 space-y-1">
+          <p className="flex items-center gap-1.5 text-[17px] font-bold">
+            {intervention.reparateur_nom}
+            <SealCheck className="size-5 shrink-0 text-info" weight="fill" aria-label="Pro vérifié" />
           </p>
-        )}
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <CalendarDots className="size-4 shrink-0 text-primary" weight="fill" aria-hidden />
+            {formaterCreneau(intervention.creneau_debut, intervention.creneau_fin)}
+          </p>
+          {intervention.debut_le && (
+            <p className="text-xs text-muted-foreground">
+              Arrivé le {formaterDateHeure(intervention.debut_le)}
+              {intervention.fin_le && ` · terminé le ${formaterDateHeure(intervention.fin_le)}`}
+            </p>
+          )}
+        </div>
       </div>
-    </div>
+      <ContactPro nom={intervention.reparateur_nom} />
+    </Carte>
   )
 }
 
@@ -76,8 +119,8 @@ function Photos({ titre, pieces }: { titre: string; pieces: InterventionClient['
   if (pieces.length === 0) return null
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-medium">{titre}</h3>
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{titre}</h3>
+      <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
         {pieces.map((piece) => (
           <li key={piece.id}>
             <VignettePiece piece={piece} />
@@ -104,7 +147,7 @@ function SignalerProbleme({ demandeId, surAnnulation }: { demandeId: string; sur
         onChange={(e) => setMotif(e.target.value)}
       />
       {signalement.isError && <Alerte>{messageErreur(signalement.error)}</Alerte>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Bouton
           variante="danger"
           onClick={() => signalement.mutate()}
@@ -127,9 +170,9 @@ function AValider({ demandeId, intervention }: { demandeId: string; intervention
   const validation = useMutation({ mutationFn: () => validerTravaux(demandeId), onSuccess: relire })
 
   return (
-    <div className="space-y-4 rounded-lg border-2 border-primary bg-background p-4">
+    <Carte className="space-y-5 ring-2 ring-primary">
       <div className="space-y-1">
-        <h3 className="font-semibold">Le travail est-il bien fait ?</h3>
+        <h3 className="text-lg font-extrabold">Le travail est-il bien fait ?</h3>
         <p className="text-sm text-muted-foreground">
           Vérifiez sur place et sur les photos du réparateur.
           {intervention.validation_auto_le &&
@@ -140,21 +183,23 @@ function AValider({ demandeId, intervention }: { demandeId: string; intervention
       <Photos titre="Après" pieces={intervention.photos_apres} />
 
       {etape === 'choix' && (
-        <div className="flex flex-wrap gap-2">
-          <Bouton onClick={() => setEtape('accord')}>Valider les travaux</Bouton>
-          <Bouton variante="contour" onClick={() => setEtape('probleme')}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Bouton taille="grande" className="sm:flex-1" onClick={() => setEtape('accord')}>
+            Valider les travaux
+          </Bouton>
+          <Bouton taille="grande" variante="contour" className="sm:flex-1" onClick={() => setEtape('probleme')}>
             Signaler un problème
           </Bouton>
         </div>
       )}
       {etape === 'accord' && (
-        <div className="space-y-3 rounded-md bg-muted/60 p-3">
+        <div className="space-y-3 rounded-2xl bg-muted/60 p-4">
           <p className="text-sm">
             En validant, vous confirmez que le travail est fait. La garantie commence et le réparateur est payé. Une
             panne qui revient ensuite se signale au titre de la garantie.
           </p>
           {validation.isError && <Alerte>{messageErreur(validation.error)}</Alerte>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Bouton onClick={() => validation.mutate()} disabled={validation.isPending}>
               {validation.isPending ? 'Validation…' : 'Je valide les travaux'}
             </Bouton>
@@ -165,7 +210,7 @@ function AValider({ demandeId, intervention }: { demandeId: string; intervention
         </div>
       )}
       {etape === 'probleme' && <SignalerProbleme demandeId={demandeId} surAnnulation={() => setEtape('choix')} />}
-    </div>
+    </Carte>
   )
 }
 
@@ -173,11 +218,11 @@ function AValider({ demandeId, intervention }: { demandeId: string; intervention
 function ProblemeAvantFin({ demandeId }: { demandeId: string }) {
   const [ouvert, setOuvert] = useState(false)
   return ouvert ? (
-    <div className="rounded-lg border bg-background p-4">
+    <Carte>
       <SignalerProbleme demandeId={demandeId} surAnnulation={() => setOuvert(false)} />
-    </div>
+    </Carte>
   ) : (
-    <Bouton taille="petite" variante="discret" onClick={() => setOuvert(true)}>
+    <Bouton taille="petite" variante="discret" className="text-muted-foreground" onClick={() => setOuvert(true)}>
       Signaler un problème
     </Bouton>
   )
@@ -210,12 +255,14 @@ function Garantie({ demandeId, intervention }: { demandeId: string; intervention
   const enCours = retours.some((r) => r.statut === 'signale' || r.statut === 'planifie')
 
   return (
-    <div className="space-y-3 rounded-lg border bg-background p-4">
-      <div className="flex items-start gap-3">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />
-        <div className="space-y-1 text-sm">
+    <Carte className="space-y-4">
+      <div className="flex items-start gap-3.5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <ShieldCheck className="size-6" aria-hidden />
+        </span>
+        <div className="space-y-1 pt-0.5 text-sm">
           {intervention.validee_le && (
-            <p>
+            <p className="font-semibold">
               Travaux validés le {formaterDateHeure(intervention.validee_le)}
               {intervention.mode_validation && ` ${VALIDATIONS[intervention.mode_validation]}`}.
             </p>
@@ -232,8 +279,8 @@ function Garantie({ demandeId, intervention }: { demandeId: string; intervention
       {retours.length > 0 && (
         <ul className="space-y-2">
           {retours.map((r) => (
-            <li key={r.id} className="rounded-md bg-muted/60 p-3 text-sm">
-              <p className="font-medium">{STATUTS_RETOUR[r.statut]}</p>
+            <li key={r.id} className="space-y-1 rounded-2xl bg-muted/60 p-4 text-sm">
+              <p className="font-semibold">{STATUTS_RETOUR[r.statut]}</p>
               <p className="whitespace-pre-wrap">{r.description}</p>
               <p className="text-xs text-muted-foreground">
                 Signalée le {formaterDateHeure(r.signale_le)}
@@ -259,7 +306,7 @@ function Garantie({ demandeId, intervention }: { demandeId: string; intervention
               onChange={(e) => setDescription(e.target.value)}
             />
             {signalement.isError && <Alerte>{messageErreur(signalement.error)}</Alerte>}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Bouton onClick={() => signalement.mutate()} disabled={!description.trim() || signalement.isPending}>
                 Signaler la panne
               </Bouton>
@@ -273,7 +320,7 @@ function Garantie({ demandeId, intervention }: { demandeId: string; intervention
             La panne est revenue
           </Bouton>
         ))}
-    </div>
+    </Carte>
   )
 }
 
@@ -281,11 +328,10 @@ export function SectionTravaux({ demandeId, statut }: { demandeId: string; statu
   const avecTravaux = STATUTS_AVEC_TRAVAUX.has(statut)
   const { data: intervention, error } = useQuery({ ...requeteIntervention(demandeId), enabled: avecTravaux })
   if (!avecTravaux) return null
-  if (!intervention) return error ? <Alerte>{messageErreur(error)}</Alerte> : null
+  if (!intervention) return error ? <Alerte>{messageErreur(error)}</Alerte> : <Chargement lignes={1} />
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">{statut === 'AFFECTEE' ? 'Votre réparateur' : 'Les travaux'}</h2>
+    <Rubrique titre={statut === 'AFFECTEE' ? 'Votre réparateur' : 'Les travaux'}>
       <QuiVient demandeId={demandeId} intervention={intervention} />
       {statut === 'PREUVES_ENVOYEES' && <AValider demandeId={demandeId} intervention={intervention} />}
       {(statut === 'AFFECTEE' || statut === 'EN_COURS') && <ProblemeAvantFin demandeId={demandeId} />}
@@ -295,9 +341,13 @@ export function SectionTravaux({ demandeId, statut }: { demandeId: string; statu
       {STATUTS_SOUS_GARANTIE.has(statut) && (
         <>
           <Garantie demandeId={demandeId} intervention={intervention} />
-          <Photos titre="Photos après les travaux" pieces={intervention.photos_apres} />
+          {intervention.photos_apres.length > 0 && (
+            <Carte>
+              <Photos titre="Photos après les travaux" pieces={intervention.photos_apres} />
+            </Carte>
+          )}
         </>
       )}
-    </section>
+    </Rubrique>
   )
 }

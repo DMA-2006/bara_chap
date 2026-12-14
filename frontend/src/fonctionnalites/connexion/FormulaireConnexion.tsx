@@ -13,6 +13,8 @@ import { Champ } from '@/composants/ui/champ'
 import { ChampMotDePasse } from '@/composants/ui/champ-mot-de-passe'
 import { champCourriel } from '@/lib/validation'
 
+import { classesGrandChamp } from './styles'
+
 const schema = z.object({
   email: champCourriel,
   // Pas de règle de forme : un mot de passe existant se saisit tel quel.
@@ -40,12 +42,14 @@ export function FormulaireConnexion({
   const erreurs = formulaire.formState.errors
 
   return (
-    <form onSubmit={(e) => void soumettre(e).catch(() => {})} noValidate className="space-y-4">
+    <form onSubmit={(e) => void soumettre(e).catch(() => {})} noValidate className="space-y-5">
       <Champ
         libelle="Adresse e-mail"
         type="email"
         autoComplete="email"
         inputMode="email"
+        placeholder="vous@exemple.ci"
+        className={classesGrandChamp}
         erreur={erreurs.email?.message}
         {...formulaire.register('email')}
       />
@@ -53,13 +57,14 @@ export function FormulaireConnexion({
         <ChampMotDePasse
           libelle="Mot de passe"
           autoComplete="current-password"
+          className={classesGrandChamp}
           erreur={erreurs.mot_de_passe?.message}
           {...formulaire.register('mot_de_passe')}
         />
         {lienMotDePasseOublie && <div className="text-right text-sm">{lienMotDePasseOublie}</div>}
       </div>
       {connexion.isError && <Alerte>{messageErreur(connexion.error)}</Alerte>}
-      <Bouton type="submit" className="w-full" disabled={connexion.isPending}>
+      <Bouton type="submit" taille="grande" className="w-full" disabled={connexion.isPending}>
         {connexion.isPending ? 'Connexion…' : 'Se connecter'}
       </Bouton>
     </form>

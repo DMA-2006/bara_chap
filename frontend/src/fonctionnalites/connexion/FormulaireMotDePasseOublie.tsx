@@ -18,6 +18,7 @@ import { champCourriel, champsNouveauMotDePasse, confirmationIdentique, ERREUR_C
 import { ChoixMotDePasse } from './ChoixMotDePasse'
 import { champCode, useEnvoiCode } from './code'
 import { CodeEnvoye, RenvoiCode } from './code-par-courriel'
+import { classesChampCode, classesGrandChamp } from './styles'
 
 export function FormulaireMotDePasseOublie({ onConnecte }: { onConnecte: (jeton: string) => Promise<void> }) {
   const [email, setEmail] = useState<string | null>(null)
@@ -40,19 +41,19 @@ function EtapeCourriel({ onCodeEnvoye }: { onCodeEnvoye: (email: string) => void
 
   return (
     <form onSubmit={(e) => void soumettre(e).catch(() => {})} noValidate className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Saisissez l’adresse de votre compte : nous vous envoyons un code pour choisir un nouveau mot de passe.
-      </p>
+      <p className="text-[15px] text-muted-foreground">L’adresse de votre compte : on vous y envoie un code.</p>
       <Champ
         libelle="Adresse e-mail"
         type="email"
         autoComplete="email"
         inputMode="email"
+        placeholder="vous@exemple.ci"
+        className={classesGrandChamp}
         erreur={formulaire.formState.errors.email?.message}
         {...formulaire.register('email')}
       />
       {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
-      <Bouton type="submit" className="w-full" disabled={envoi.isPending}>
+      <Bouton type="submit" taille="grande" className="w-full" disabled={envoi.isPending}>
         {envoi.isPending ? 'Envoi…' : 'Recevoir un code'}
       </Bouton>
     </form>
@@ -94,12 +95,14 @@ function EtapeNouveauMotDePasse({
         autoComplete="one-time-code"
         inputMode="numeric"
         maxLength={6}
+        placeholder="••••••"
+        className={classesChampCode}
         erreur={erreurs.code?.message}
         {...formulaire.register('code')}
       />
       <ChoixMotDePasse register={formulaire.register} erreurs={erreurs} libelle="Nouveau mot de passe" />
       {changement.isError && <Alerte>{messageErreur(changement.error)}</Alerte>}
-      <Bouton type="submit" className="w-full" disabled={changement.isPending}>
+      <Bouton type="submit" taille="grande" className="w-full" disabled={changement.isPending}>
         {changement.isPending ? 'Enregistrement…' : 'Enregistrer et me connecter'}
       </Bouton>
       <RenvoiCode email={email} />

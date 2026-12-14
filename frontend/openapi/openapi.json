@@ -331,6 +331,50 @@
       "HTTPBearer": []
      }
     ]
+   },
+   "patch": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Modifier Mon Profil",
+    "operationId": "modifier_mon_profil_api_v1_moi_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__auth__schemas_moi__ProfilModification"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UtilisateurLu"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/moi/entreprise": {
@@ -731,6 +775,389 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/auth/creer-compte": {
+   "post": {
+    "tags": [
+     "mon compte",
+     "connexion"
+    ],
+    "summary": "Creer Compte",
+    "description": "Inscription : particulier ou entreprise, client et/ou prestataire.\n\nAprès POST /auth/code puis POST /auth/verifier (qui donne le jeton_inscription).",
+    "operationId": "creer_compte_api_v1_auth_creer_compte_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreationCompte"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Connexion"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/photo": {
+   "put": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Changer Ma Photo",
+    "description": "Photo de profil (JPEG, PNG ou WebP), réécrite sans métadonnées.",
+    "operationId": "changer_ma_photo_api_v1_moi_photo_put",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_changer_ma_photo_api_v1_moi_photo_put"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UtilisateurLu"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/utilisateurs/{utilisateur_id}/photo": {
+   "get": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Voir Photo",
+    "operationId": "voir_photo_api_v1_utilisateurs__utilisateur_id__photo_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "utilisateur_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Utilisateur Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/code-secret": {
+   "put": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Changer Mon Code Secret",
+    "description": "Choisir ou changer son code secret à 4 chiffres, avec son mot de passe.",
+    "operationId": "changer_mon_code_secret_api_v1_moi_code_secret_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NouveauCodeSecret"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/client": {
+   "post": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Devenir Client",
+    "description": "Un prestataire peut aussi publier des besoins.",
+    "operationId": "devenir_client_api_v1_moi_client_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DevenirClient"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EntrepriseClient"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/prestataire": {
+   "get": {
+    "tags": [
+     "annuaire des prestataires",
+     "mon profil prestataire"
+    ],
+    "summary": "Mon Profil",
+    "description": "Mon profil public tel que les clients le voient, avec mon statut.",
+    "operationId": "mon_profil_api_v1_moi_prestataire_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MonProfilPrestataire"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Devenir Prestataire",
+    "description": "Un client peut aussi proposer ses services. Le dossier suit /moi/inscription.",
+    "operationId": "devenir_prestataire_api_v1_moi_prestataire_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DevenirPrestataire"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReparateurSoi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "annuaire des prestataires",
+     "mon profil prestataire"
+    ],
+    "summary": "Modifier Mon Profil",
+    "operationId": "modifier_mon_profil_api_v1_moi_prestataire_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__annuaire__schemas__ProfilModification"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MonProfilPrestataire"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/numero-paiement": {
+   "put": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Changer Mon Numero De Paiement",
+    "description": "Numéro Mobile Money où arrivent les gains. Code secret exigé s'il est défini.",
+    "operationId": "changer_mon_numero_de_paiement_api_v1_moi_numero_paiement_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NouveauNumeroPaiement"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReparateurSoi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/reparateurs": {
@@ -1911,6 +2338,124 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/admin/courriel": {
+   "get": {
+    "tags": [
+     "envoi des e-mails"
+    ],
+    "summary": "Lire",
+    "description": "Le compte qui envoie les e-mails. Le mot de passe n'est jamais renvoyé.",
+    "operationId": "lire_api_v1_admin_courriel_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReglageCourrielLu"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "envoi des e-mails"
+    ],
+    "summary": "Enregistrer",
+    "description": "Vérifie la connexion au serveur, puis enregistre (mot de passe chiffré).",
+    "operationId": "enregistrer_api_v1_admin_courriel_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReglageCourrielSaisie"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReglageCourrielLu"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/admin/courriel/test": {
+   "post": {
+    "tags": [
+     "envoi des e-mails"
+    ],
+    "summary": "Envoyer Un Essai",
+    "operationId": "envoyer_un_essai_api_v1_admin_courriel_test_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EssaiCourriel"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Message"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/demandes": {
@@ -4150,6 +4695,7 @@
      "devis"
     ],
     "summary": "Accepter",
+    "description": "Le code secret est exigé si le client en a défini un.",
     "operationId": "accepter_api_v1_demandes__demande_id__devis__devis_id__accepter_post",
     "security": [
      {
@@ -4178,6 +4724,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/ConfirmationParCode"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Donnees"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -6613,6 +7176,863 @@
      }
     ]
    }
+  },
+  "/api/v1/prestataires": {
+   "get": {
+    "tags": [
+     "annuaire des prestataires"
+    ],
+    "summary": "Rechercher",
+    "description": "Prestataires validés et actifs. Les disponibles d'abord, puis les plus expérimentés.\n\nAvec lat et lng : distance de chacun, du plus proche au plus loin ; rayon_km (100 au plus)\nécarte les plus éloignés. Les positions publiées sont arrondies (≈ 110 m).",
+    "operationId": "rechercher_api_v1_prestataires_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Nom, description…",
+       "title": "Q"
+      },
+      "description": "Nom, description…"
+     },
+     {
+      "name": "metier",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Metier"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Metier"
+      }
+     },
+     {
+      "name": "commune",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Commune"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Commune"
+      }
+     },
+     {
+      "name": "disponible",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Disponible"
+      }
+     },
+     {
+      "name": "lat",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 90,
+         "minimum": -90
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lat"
+      }
+     },
+     {
+      "name": "lng",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 180,
+         "minimum": -180
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lng"
+      }
+     },
+     {
+      "name": "rayon_km",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 100,
+         "exclusiveMinimum": 0,
+         "description": "Exige lat et lng"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rayon Km"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limite"
+      }
+     },
+     {
+      "name": "decalage",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Decalage"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PrestataireResume"
+         },
+         "title": "Response Rechercher Api V1 Prestataires Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/prestataires/{prestataire_id}": {
+   "get": {
+    "tags": [
+     "annuaire des prestataires"
+    ],
+    "summary": "Lire Profil",
+    "description": "Avec lat et lng : la distance jusqu'au prestataire.",
+    "operationId": "lire_profil_api_v1_prestataires__prestataire_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "prestataire_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Prestataire Id"
+      }
+     },
+     {
+      "name": "lat",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 90,
+         "minimum": -90
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lat"
+      }
+     },
+     {
+      "name": "lng",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 180,
+         "minimum": -180
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Lng"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrestataireProfil"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/prestataires/{prestataire_id}/photo": {
+   "get": {
+    "tags": [
+     "annuaire des prestataires"
+    ],
+    "summary": "Voir Photo",
+    "operationId": "voir_photo_api_v1_prestataires__prestataire_id__photo_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "prestataire_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Prestataire Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/prestataires/{prestataire_id}/realisations/{photo_id}": {
+   "get": {
+    "tags": [
+     "annuaire des prestataires"
+    ],
+    "summary": "Voir Realisation",
+    "operationId": "voir_realisation_api_v1_prestataires__prestataire_id__realisations__photo_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "prestataire_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Prestataire Id"
+      }
+     },
+     {
+      "name": "photo_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Photo Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/position": {
+   "put": {
+    "tags": [
+     "annuaire des prestataires",
+     "mon profil prestataire"
+    ],
+    "summary": "Changer Ma Position",
+    "description": "Ma position de base (atelier, domicile), en Côte d'Ivoire. L'annuaire n'en publie\nqu'une version arrondie (≈ 110 m).",
+    "operationId": "changer_ma_position_api_v1_moi_position_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NouvellePosition"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MaPosition"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/realisations": {
+   "post": {
+    "tags": [
+     "annuaire des prestataires",
+     "mon profil prestataire"
+    ],
+    "summary": "Ajouter Realisation",
+    "description": "Photo d'un travail déjà fait (JPEG, PNG, WebP), 12 au maximum.",
+    "operationId": "ajouter_realisation_api_v1_moi_realisations_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_ajouter_realisation_api_v1_moi_realisations_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Photo déjà reçue (même cle_envoi)"
+     },
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhotoLue"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/realisations/{photo_id}": {
+   "delete": {
+    "tags": [
+     "annuaire des prestataires",
+     "mon profil prestataire"
+    ],
+    "summary": "Retirer Realisation",
+    "operationId": "retirer_realisation_api_v1_moi_realisations__photo_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "photo_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Photo Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/opportunites": {
+   "get": {
+    "tags": [
+     "opportunités"
+    ],
+    "summary": "Lister",
+    "description": "Besoins encore à prendre, dans mes métiers et mes communes. Les plus proches d'abord\n(distance arrondie, jamais l'adresse), puis les plus récents.",
+    "operationId": "lister_api_v1_moi_opportunites_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "metier",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Metier"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Metier"
+      }
+     },
+     {
+      "name": "commune",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Commune"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Commune"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limite"
+      }
+     },
+     {
+      "name": "decalage",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Decalage"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Opportunite"
+         },
+         "title": "Response Lister Api V1 Moi Opportunites Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/opportunites/{demande_id}/interet": {
+   "post": {
+    "tags": [
+     "opportunités"
+    ],
+    "summary": "Marquer Interet",
+    "operationId": "marquer_interet_api_v1_moi_opportunites__demande_id__interet_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "demande_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Demande Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Intérêt déjà signalé"
+     },
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InteretLu"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "opportunités"
+    ],
+    "summary": "Retirer Interet",
+    "operationId": "retirer_interet_api_v1_moi_opportunites__demande_id__interet_delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "demande_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Demande Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/demandes/{demande_id}/interets": {
+   "get": {
+    "tags": [
+     "opportunités"
+    ],
+    "summary": "Lister Interets",
+    "description": "Prestataires qui se sont dits intéressés : l'équipe peut les consulter (offres).",
+    "operationId": "lister_interets_api_v1_demandes__demande_id__interets_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "demande_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Demande Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/InteretInterne"
+         },
+         "title": "Response Lister Interets Api V1 Demandes  Demande Id  Interets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/activite": {
+   "get": {
+    "tags": [
+     "tableaux de bord"
+    ],
+    "summary": "Mon Activite",
+    "description": "Six derniers mois : demandes et dépenses (client), missions et gains (prestataire).",
+    "operationId": "mon_activite_api_v1_moi_activite_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MonActivite"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/admin/activite": {
+   "get": {
+    "tags": [
+     "tableaux de bord"
+    ],
+    "summary": "Activite Equipe",
+    "description": "Six derniers mois de la plateforme, et ce qui attend l'équipe.",
+    "operationId": "activite_equipe_api_v1_admin_activite_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActiviteEquipe"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/geo/commune": {
+   "get": {
+    "tags": [
+     "géolocalisation"
+    ],
+    "summary": "Commune Proche",
+    "description": "La commune la plus proche d'un point GPS. Sans connexion (inscription), calcul local.",
+    "operationId": "commune_proche_api_v1_geo_commune_get",
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 90,
+       "minimum": -90,
+       "title": "Lat"
+      }
+     },
+     {
+      "name": "lng",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 180,
+       "minimum": -180,
+       "title": "Lng"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommuneProche"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -6712,6 +8132,105 @@
      "en_retard"
     ],
     "title": "APayer"
+   },
+   "ActiviteClient": {
+    "properties": {
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/MoisClient"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "demandes_en_cours": {
+      "type": "integer",
+      "title": "Demandes En Cours"
+     },
+     "demandes_terminees": {
+      "type": "integer",
+      "title": "Demandes Terminees"
+     },
+     "depenses_total": {
+      "type": "integer",
+      "title": "Depenses Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series",
+     "demandes_en_cours",
+     "demandes_terminees",
+     "depenses_total"
+    ],
+    "title": "ActiviteClient"
+   },
+   "ActiviteEquipe": {
+    "properties": {
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/MoisEquipe"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "prestataires_a_examiner": {
+      "type": "integer",
+      "title": "Prestataires A Examiner"
+     },
+     "demandes_a_traiter": {
+      "type": "integer",
+      "title": "Demandes A Traiter"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series",
+     "prestataires_a_examiner",
+     "demandes_a_traiter"
+    ],
+    "title": "ActiviteEquipe"
+   },
+   "ActivitePrestataire": {
+    "properties": {
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/MoisPrestataire"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "missions_en_cours": {
+      "type": "integer",
+      "title": "Missions En Cours"
+     },
+     "missions_terminees": {
+      "type": "integer",
+      "title": "Missions Terminees"
+     },
+     "gains_total": {
+      "type": "integer",
+      "title": "Gains Total"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series",
+     "missions_en_cours",
+     "missions_terminees",
+     "gains_total"
+    ],
+    "title": "ActivitePrestataire"
    },
    "Affectation": {
     "properties": {
@@ -7051,6 +8570,45 @@
     ],
     "title": "Body_ajouter_photo_api_v1_moi_interventions__intervention_id__photos_post"
    },
+   "Body_ajouter_realisation_api_v1_moi_realisations_post": {
+    "properties": {
+     "fichier": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "Fichier"
+     },
+     "legende": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 140
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Legende"
+     },
+     "cle_envoi": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cle Envoi"
+     }
+    },
+    "type": "object",
+    "required": [
+     "fichier"
+    ],
+    "title": "Body_ajouter_realisation_api_v1_moi_realisations_post"
+   },
    "Body_ajouter_une_preuve_api_v1_moi_inscription_preuves_post": {
     "properties": {
      "cle_envoi": {
@@ -7075,6 +8633,21 @@
      "fichier"
     ],
     "title": "Body_ajouter_une_preuve_api_v1_moi_inscription_preuves_post"
+   },
+   "Body_changer_ma_photo_api_v1_moi_photo_put": {
+    "properties": {
+     "fichier": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "Fichier"
+     }
+    },
+    "type": "object",
+    "required": [
+     "fichier"
+    ],
+    "title": "Body_changer_ma_photo_api_v1_moi_photo_put"
    },
    "Body_envoyer_fichier_api_v1_demandes__demande_id__messages_fichier_post": {
     "properties": {
@@ -7526,6 +9099,18 @@
        }
       ],
       "title": "Reference Telephone"
+     },
+     "code_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9]{4}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code Secret"
      }
     },
     "additionalProperties": false,
@@ -7573,10 +9158,97 @@
      "port_bouet",
      "songon",
      "treichville",
-     "yopougon"
+     "yopougon",
+     "abengourou",
+     "aboisso",
+     "adzope",
+     "agboville",
+     "assinie",
+     "bondoukou",
+     "bongouanou",
+     "bouafle",
+     "bouake",
+     "bouna",
+     "boundiali",
+     "dabou",
+     "daloa",
+     "danane",
+     "dimbokro",
+     "divo",
+     "duekoue",
+     "ferkessedougou",
+     "gagnoa",
+     "grand_bassam",
+     "grand_lahou",
+     "guiglo",
+     "issia",
+     "jacqueville",
+     "katiola",
+     "korhogo",
+     "lakota",
+     "man",
+     "mankono",
+     "odienne",
+     "oume",
+     "san_pedro",
+     "sassandra",
+     "seguela",
+     "sinfra",
+     "soubre",
+     "tiassale",
+     "touba",
+     "toumodi",
+     "yamoussoukro"
     ],
     "title": "Commune",
-    "description": "Communes du district d'Abidjan : rien hors d'Abidjan au lancement."
+    "description": "Où BARA'CHAP intervient : les communes du district d'Abidjan, puis les villes de\nl'intérieur du pays. Ajouter une ville ici ne demande aucune migration."
+   },
+   "CommuneProche": {
+    "properties": {
+     "commune": {
+      "$ref": "#/components/schemas/Commune"
+     },
+     "libelle": {
+      "type": "string",
+      "title": "Libelle",
+      "examples": [
+       "Cocody"
+      ]
+     },
+     "ville": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ville",
+      "description": "« Abidjan » pour les communes du district, null ailleurs",
+      "examples": [
+       "Abidjan"
+      ]
+     },
+     "distance_km": {
+      "type": "number",
+      "title": "Distance Km",
+      "description": "Jusqu'au centre de la commune, 1 décimale"
+     },
+     "dans_le_pays": {
+      "type": "boolean",
+      "title": "Dans Le Pays"
+     }
+    },
+    "type": "object",
+    "required": [
+     "commune",
+     "libelle",
+     "ville",
+     "distance_km",
+     "dans_le_pays"
+    ],
+    "title": "CommuneProche"
    },
    "ComplementReparateur": {
     "properties": {
@@ -7647,6 +9319,26 @@
      "prix_materiaux"
     ],
     "title": "ComplementSaisie"
+   },
+   "ConfirmationParCode": {
+    "properties": {
+     "code_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9]{4}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code Secret"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ConfirmationParCode",
+    "description": "Corps facultatif d'une action sensible."
    },
    "Connexion": {
     "properties": {
@@ -7757,6 +9449,169 @@
      "cree_le"
     ],
     "title": "ConsultationLue"
+   },
+   "CreationCompte": {
+    "properties": {
+     "metiers": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Metier"
+        },
+        "type": "array",
+        "minItems": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Metiers"
+     },
+     "communes": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Commune"
+        },
+        "type": "array",
+        "minItems": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Communes"
+     },
+     "numero_paiement": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Numero Paiement"
+     },
+     "reference_nom": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference Nom"
+     },
+     "reference_telephone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference Telephone"
+     },
+     "commune": {
+      "$ref": "#/components/schemas/Commune"
+     },
+     "adresse": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adresse"
+     },
+     "nom_entreprise": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom Entreprise"
+     },
+     "contact_facturation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Facturation"
+     },
+     "jeton_inscription": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Jeton Inscription"
+     },
+     "type_compte": {
+      "$ref": "#/components/schemas/TypeClient"
+     },
+     "nom": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Nom"
+     },
+     "telephone": {
+      "type": "string",
+      "title": "Telephone"
+     },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Mot De Passe"
+     },
+     "code_secret": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "title": "Code Secret"
+     },
+     "client": {
+      "type": "boolean",
+      "title": "Client",
+      "default": false
+     },
+     "prestataire": {
+      "type": "boolean",
+      "title": "Prestataire",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "commune",
+     "jeton_inscription",
+     "type_compte",
+     "nom",
+     "telephone",
+     "mot_de_passe",
+     "code_secret"
+    ],
+    "title": "CreationCompte"
    },
    "Creneau": {
     "properties": {
@@ -8053,6 +9908,124 @@
      "motif"
     ],
     "title": "Desaffectation"
+   },
+   "DevenirClient": {
+    "properties": {
+     "commune": {
+      "$ref": "#/components/schemas/Commune"
+     },
+     "adresse": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Adresse"
+     },
+     "nom_entreprise": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom Entreprise"
+     },
+     "contact_facturation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Facturation"
+     },
+     "type_client": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TypeClient"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "commune",
+     "adresse"
+    ],
+    "title": "DevenirClient"
+   },
+   "DevenirPrestataire": {
+    "properties": {
+     "metiers": {
+      "items": {
+       "$ref": "#/components/schemas/Metier"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Metiers"
+     },
+     "communes": {
+      "items": {
+       "$ref": "#/components/schemas/Commune"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Communes"
+     },
+     "numero_paiement": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Numero Paiement"
+     },
+     "reference_nom": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference Nom"
+     },
+     "reference_telephone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference Telephone"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "metiers",
+     "communes"
+    ],
+    "title": "DevenirPrestataire"
    },
    "DevisClient": {
     "properties": {
@@ -8682,6 +10655,9 @@
       "format": "uuid",
       "title": "Id"
      },
+     "type_client": {
+      "$ref": "#/components/schemas/TypeClient"
+     },
      "nom": {
       "type": "string",
       "title": "Nom"
@@ -8701,6 +10677,7 @@
     "type": "object",
     "required": [
      "id",
+     "type_client",
      "nom",
      "commune",
      "adresse",
@@ -8763,6 +10740,9 @@
       "format": "uuid",
       "title": "Id"
      },
+     "type_client": {
+      "$ref": "#/components/schemas/TypeClient"
+     },
      "nom": {
       "type": "string",
       "title": "Nom"
@@ -8798,6 +10778,7 @@
     "type": "object",
     "required": [
      "id",
+     "type_client",
      "nom",
      "commune",
      "adresse",
@@ -8932,6 +10913,19 @@
     "additionalProperties": false,
     "type": "object",
     "title": "EntrepriseModificationAdmin"
+   },
+   "EssaiCourriel": {
+    "properties": {
+     "destinataire": {
+      "type": "string",
+      "title": "Destinataire"
+     }
+    },
+    "type": "object",
+    "required": [
+     "destinataire"
+    ],
+    "title": "EssaiCourriel"
    },
    "EtatIntervention": {
     "type": "string",
@@ -9478,6 +11472,93 @@
      "jeton_inscription"
     ],
     "title": "InscriptionRequise"
+   },
+   "InteretInterne": {
+    "properties": {
+     "reparateur_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Reparateur Id"
+     },
+     "nom": {
+      "type": "string",
+      "title": "Nom"
+     },
+     "telephone": {
+      "type": "string",
+      "title": "Telephone"
+     },
+     "metiers": {
+      "items": {
+       "$ref": "#/components/schemas/Metier"
+      },
+      "type": "array",
+      "title": "Metiers"
+     },
+     "communes": {
+      "items": {
+       "$ref": "#/components/schemas/Commune"
+      },
+      "type": "array",
+      "title": "Communes"
+     },
+     "disponible": {
+      "type": "boolean",
+      "title": "Disponible"
+     },
+     "a_photo": {
+      "type": "boolean",
+      "title": "A Photo"
+     },
+     "en_regle": {
+      "type": "boolean",
+      "title": "En Regle"
+     },
+     "deja_consulte": {
+      "type": "boolean",
+      "title": "Deja Consulte"
+     },
+     "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Cree Le"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reparateur_id",
+     "nom",
+     "telephone",
+     "metiers",
+     "communes",
+     "disponible",
+     "a_photo",
+     "en_regle",
+     "deja_consulte",
+     "cree_le"
+    ],
+    "title": "InteretInterne",
+    "description": "Pour l'équipe : qui consulter sur la demande."
+   },
+   "InteretLu": {
+    "properties": {
+     "demande_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Demande Id"
+     },
+     "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Cree Le"
+     }
+    },
+    "type": "object",
+    "required": [
+     "demande_id",
+     "cree_le"
+    ],
+    "title": "InteretLu"
    },
    "InterventionClient": {
     "properties": {
@@ -10040,6 +12121,19 @@
     "title": "InterventionReparateur",
     "description": "La mission du réparateur affecté : le lieu et ses propres prix, rien du client."
    },
+   "Jour": {
+    "type": "string",
+    "enum": [
+     "lun",
+     "mar",
+     "mer",
+     "jeu",
+     "ven",
+     "sam",
+     "dim"
+    ],
+    "title": "Jour"
+   },
    "Lieu": {
     "properties": {
      "entreprise_nom": {
@@ -10333,6 +12427,53 @@
     ],
     "title": "LocalisationLue"
    },
+   "MaPosition": {
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     },
+     "precision_m": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Precision M"
+     },
+     "maj_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Maj Le"
+     },
+     "commune": {
+      "$ref": "#/components/schemas/Commune",
+      "description": "La commune dont le centre est le plus proche"
+     },
+     "libelle": {
+      "type": "string",
+      "title": "Libelle"
+     }
+    },
+    "type": "object",
+    "required": [
+     "latitude",
+     "longitude",
+     "precision_m",
+     "maj_le",
+     "commune",
+     "libelle"
+    ],
+    "title": "MaPosition",
+    "description": "Ma position de base, exacte : montrée à moi seul."
+   },
    "MaRetenue": {
     "properties": {
      "reference": {
@@ -10576,9 +12717,25 @@
     "enum": [
      "climatisation",
      "plomberie",
-     "electricite"
+     "electricite",
+     "menuiserie",
+     "maconnerie",
+     "peinture",
+     "carrelage",
+     "soudure",
+     "serrurerie",
+     "vitrerie",
+     "electromenager",
+     "informatique",
+     "videosurveillance",
+     "groupe_electrogene",
+     "nettoyage",
+     "jardinage",
+     "demenagement",
+     "autre"
     ],
-    "title": "Metier"
+    "title": "Metier",
+    "description": "Les services proposés. Stockés en texte : en ajouter un ne demande pas de migration."
    },
    "ModeValidation": {
     "type": "string",
@@ -10588,6 +12745,115 @@
      "arbitrage"
     ],
     "title": "ModeValidation"
+   },
+   "MoisClient": {
+    "properties": {
+     "mois": {
+      "type": "string",
+      "title": "Mois",
+      "examples": [
+       "2026-12"
+      ]
+     },
+     "demandes": {
+      "type": "integer",
+      "title": "Demandes"
+     },
+     "depenses": {
+      "type": "integer",
+      "title": "Depenses"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mois",
+     "demandes",
+     "depenses"
+    ],
+    "title": "MoisClient"
+   },
+   "MoisEquipe": {
+    "properties": {
+     "mois": {
+      "type": "string",
+      "title": "Mois",
+      "examples": [
+       "2026-12"
+      ]
+     },
+     "demandes_creees": {
+      "type": "integer",
+      "title": "Demandes Creees"
+     },
+     "interventions_terminees": {
+      "type": "integer",
+      "title": "Interventions Terminees"
+     },
+     "volume": {
+      "type": "integer",
+      "title": "Volume"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mois",
+     "demandes_creees",
+     "interventions_terminees",
+     "volume"
+    ],
+    "title": "MoisEquipe"
+   },
+   "MoisPrestataire": {
+    "properties": {
+     "mois": {
+      "type": "string",
+      "title": "Mois",
+      "examples": [
+       "2026-12"
+      ]
+     },
+     "missions": {
+      "type": "integer",
+      "title": "Missions"
+     },
+     "gains": {
+      "type": "integer",
+      "title": "Gains"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mois",
+     "missions",
+     "gains"
+    ],
+    "title": "MoisPrestataire"
+   },
+   "MonActivite": {
+    "properties": {
+     "client": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ActiviteClient"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prestataire": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ActivitePrestataire"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "MonActivite"
    },
    "MonCompte": {
     "properties": {
@@ -10613,6 +12879,47 @@
         "type": "null"
        }
       ]
+     },
+     "est_client": {
+      "type": "boolean",
+      "title": "Est Client",
+      "default": false
+     },
+     "est_prestataire": {
+      "type": "boolean",
+      "title": "Est Prestataire",
+      "default": false
+     },
+     "type_compte": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TypeClient"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "a_code_secret": {
+      "type": "boolean",
+      "title": "A Code Secret",
+      "default": false
+     },
+     "a_photo": {
+      "type": "boolean",
+      "title": "A Photo",
+      "default": false
+     },
+     "photo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Url"
      }
     },
     "type": "object",
@@ -10670,6 +12977,157 @@
     ],
     "title": "MonPaiement"
    },
+   "MonProfilPrestataire": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "nom": {
+      "type": "string",
+      "title": "Nom"
+     },
+     "metiers": {
+      "items": {
+       "$ref": "#/components/schemas/Metier"
+      },
+      "type": "array",
+      "title": "Metiers"
+     },
+     "communes": {
+      "items": {
+       "$ref": "#/components/schemas/Commune"
+      },
+      "type": "array",
+      "title": "Communes"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description",
+      "description": "Complète, 600 caractères au plus"
+     },
+     "disponible": {
+      "type": "boolean",
+      "title": "Disponible"
+     },
+     "horaires": {
+      "items": {
+       "$ref": "#/components/schemas/Plage"
+      },
+      "type": "array",
+      "title": "Horaires"
+     },
+     "telephone": {
+      "type": "string",
+      "title": "Telephone"
+     },
+     "a_photo": {
+      "type": "boolean",
+      "title": "A Photo"
+     },
+     "nb_missions_terminees": {
+      "type": "integer",
+      "title": "Nb Missions Terminees"
+     },
+     "membre_depuis": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Membre Depuis"
+     },
+     "badges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Badges",
+      "description": "Parmi email_confirme, photo, telephone, reference, valide"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km",
+      "description": "Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng"
+     },
+     "distance_approx": {
+      "type": "boolean",
+      "title": "Distance Approx",
+      "description": "Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune"
+     },
+     "position_approx": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionApprox"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte"
+     },
+     "realisations": {
+      "items": {
+       "$ref": "#/components/schemas/PhotoLue"
+      },
+      "type": "array",
+      "title": "Realisations"
+     },
+     "statut": {
+      "$ref": "#/components/schemas/StatutReparateur"
+     },
+     "visible_dans_annuaire": {
+      "type": "boolean",
+      "title": "Visible Dans Annuaire"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MaPosition"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Null tant qu'il n'a pas donné sa position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nom",
+     "metiers",
+     "communes",
+     "description",
+     "disponible",
+     "horaires",
+     "telephone",
+     "a_photo",
+     "nb_missions_terminees",
+     "membre_depuis",
+     "badges",
+     "distance_km",
+     "distance_approx",
+     "position_approx",
+     "realisations",
+     "statut",
+     "visible_dans_annuaire",
+     "position"
+    ],
+    "title": "MonProfilPrestataire"
+   },
    "Motif": {
     "properties": {
      "motif": {
@@ -10698,6 +13156,91 @@
      "cheque"
     ],
     "title": "Moyen"
+   },
+   "NouveauCodeSecret": {
+    "properties": {
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Mot De Passe"
+     },
+     "code_secret": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "title": "Code Secret"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "mot_de_passe",
+     "code_secret"
+    ],
+    "title": "NouveauCodeSecret"
+   },
+   "NouveauNumeroPaiement": {
+    "properties": {
+     "numero_paiement": {
+      "type": "string",
+      "title": "Numero Paiement"
+     },
+     "code_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9]{4}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code Secret"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "numero_paiement"
+    ],
+    "title": "NouveauNumeroPaiement"
+   },
+   "NouvellePosition": {
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "maximum": 90,
+      "minimum": -90,
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "maximum": 180,
+      "minimum": -180,
+      "title": "Longitude"
+     },
+     "precision_m": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000,
+        "minimum": 0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Precision M",
+      "description": "Précision annoncée par le téléphone, en mètres"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "latitude",
+     "longitude"
+    ],
+    "title": "NouvellePosition"
    },
    "Objet": {
     "type": "string",
@@ -10971,6 +13514,67 @@
     ],
     "title": "OffreReparateur",
     "description": "Ce qu'un réparateur voit : sa consultation et ses propres prix, rien du client."
+   },
+   "Opportunite": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "reference": {
+      "type": "string",
+      "title": "Reference"
+     },
+     "metier": {
+      "$ref": "#/components/schemas/Metier"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "commune": {
+      "$ref": "#/components/schemas/Commune"
+     },
+     "urgence": {
+      "$ref": "#/components/schemas/Urgence"
+     },
+     "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Cree Le"
+     },
+     "deja_interesse": {
+      "type": "boolean",
+      "title": "Deja Interesse"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km",
+      "description": "De ma position (sinon du centre de ma première commune) jusqu'au besoin (position arrondie à ≈ 1 km, sinon centre de sa commune), 1 décimale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "reference",
+     "metier",
+     "description",
+     "commune",
+     "urgence",
+     "cree_le",
+     "deja_interesse",
+     "distance_km"
+    ],
+    "title": "Opportunite",
+    "description": "Un besoin publié, vu par un prestataire : ni client, ni adresse, ni coordonnées."
    },
    "PaiementClient": {
     "properties": {
@@ -11312,6 +13916,38 @@
     ],
     "title": "Phase"
    },
+   "PhotoLue": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "legende": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Legende"
+     },
+     "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Cree Le"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "legende",
+     "cree_le"
+    ],
+    "title": "PhotoLue"
+   },
    "PieceLue": {
     "properties": {
      "id": {
@@ -11378,6 +14014,310 @@
     ],
     "title": "PieceResume"
    },
+   "Plage": {
+    "properties": {
+     "jour": {
+      "$ref": "#/components/schemas/Jour"
+     },
+     "debut": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "title": "Debut",
+      "examples": [
+       "08:00"
+      ]
+     },
+     "fin": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "title": "Fin",
+      "examples": [
+       "18:00"
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "jour",
+     "debut",
+     "fin"
+    ],
+    "title": "Plage",
+    "description": "Le prestataire travaille ce jour-là, de « debut » à « fin » (heure d'Abidjan)."
+   },
+   "PositionApprox": {
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "latitude",
+     "longitude"
+    ],
+    "title": "PositionApprox",
+    "description": "Position publique : arrondie, ou centre de la commune."
+   },
+   "PrestataireProfil": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "nom": {
+      "type": "string",
+      "title": "Nom"
+     },
+     "metiers": {
+      "items": {
+       "$ref": "#/components/schemas/Metier"
+      },
+      "type": "array",
+      "title": "Metiers"
+     },
+     "communes": {
+      "items": {
+       "$ref": "#/components/schemas/Commune"
+      },
+      "type": "array",
+      "title": "Communes"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description",
+      "description": "Complète, 600 caractères au plus"
+     },
+     "disponible": {
+      "type": "boolean",
+      "title": "Disponible"
+     },
+     "horaires": {
+      "items": {
+       "$ref": "#/components/schemas/Plage"
+      },
+      "type": "array",
+      "title": "Horaires"
+     },
+     "telephone": {
+      "type": "string",
+      "title": "Telephone"
+     },
+     "a_photo": {
+      "type": "boolean",
+      "title": "A Photo"
+     },
+     "nb_missions_terminees": {
+      "type": "integer",
+      "title": "Nb Missions Terminees"
+     },
+     "membre_depuis": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Membre Depuis"
+     },
+     "badges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Badges",
+      "description": "Parmi email_confirme, photo, telephone, reference, valide"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km",
+      "description": "Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng"
+     },
+     "distance_approx": {
+      "type": "boolean",
+      "title": "Distance Approx",
+      "description": "Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune"
+     },
+     "position_approx": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionApprox"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte"
+     },
+     "realisations": {
+      "items": {
+       "$ref": "#/components/schemas/PhotoLue"
+      },
+      "type": "array",
+      "title": "Realisations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nom",
+     "metiers",
+     "communes",
+     "description",
+     "disponible",
+     "horaires",
+     "telephone",
+     "a_photo",
+     "nb_missions_terminees",
+     "membre_depuis",
+     "badges",
+     "distance_km",
+     "distance_approx",
+     "position_approx",
+     "realisations"
+    ],
+    "title": "PrestataireProfil"
+   },
+   "PrestataireResume": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "nom": {
+      "type": "string",
+      "title": "Nom"
+     },
+     "metiers": {
+      "items": {
+       "$ref": "#/components/schemas/Metier"
+      },
+      "type": "array",
+      "title": "Metiers"
+     },
+     "communes": {
+      "items": {
+       "$ref": "#/components/schemas/Commune"
+      },
+      "type": "array",
+      "title": "Communes"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description",
+      "description": "Tronquée à 160 caractères dans la liste"
+     },
+     "disponible": {
+      "type": "boolean",
+      "title": "Disponible"
+     },
+     "horaires": {
+      "items": {
+       "$ref": "#/components/schemas/Plage"
+      },
+      "type": "array",
+      "title": "Horaires"
+     },
+     "telephone": {
+      "type": "string",
+      "title": "Telephone"
+     },
+     "a_photo": {
+      "type": "boolean",
+      "title": "A Photo"
+     },
+     "nb_missions_terminees": {
+      "type": "integer",
+      "title": "Nb Missions Terminees"
+     },
+     "membre_depuis": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Membre Depuis"
+     },
+     "badges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Badges",
+      "description": "Parmi email_confirme, photo, telephone, reference, valide"
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km",
+      "description": "Depuis le point lat/lng demandé, 1 décimale ; null sans lat/lng"
+     },
+     "distance_approx": {
+      "type": "boolean",
+      "title": "Distance Approx",
+      "description": "Vrai si le prestataire n'a pas donné de position : distance et position_approx partent du centre de sa première commune"
+     },
+     "position_approx": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionApprox"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Position arrondie à 3 décimales (≈ 110 m), ou centre de sa première commune ; jamais la position exacte"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nom",
+     "metiers",
+     "communes",
+     "description",
+     "disponible",
+     "horaires",
+     "telephone",
+     "a_photo",
+     "nb_missions_terminees",
+     "membre_depuis",
+     "badges",
+     "distance_km",
+     "distance_approx",
+     "position_approx"
+    ],
+    "title": "PrestataireResume",
+    "description": "Une ligne de l'annuaire. Ni pièce d'identité, ni numéro de paiement, ni référence."
+   },
    "PreuveLue": {
     "properties": {
      "id": {
@@ -11432,6 +14372,211 @@
      "delai_heures"
     ],
     "title": "PrixPropose"
+   },
+   "ReglageCourrielLu": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "enum": [
+       "administration",
+       "serveur",
+       "aucune"
+      ],
+      "title": "Source"
+     },
+     "fournisseur": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "gmail",
+         "brevo",
+         "autre"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fournisseur"
+     },
+     "utilisateur": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Utilisateur"
+     },
+     "expediteur_nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expediteur Nom"
+     },
+     "expediteur_adresse": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expediteur Adresse"
+     },
+     "hote": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hote"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     },
+     "securite": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "starttls",
+         "ssl"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Securite"
+     },
+     "modifie_le": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modifie Le"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source"
+    ],
+    "title": "ReglageCourrielLu"
+   },
+   "ReglageCourrielSaisie": {
+    "properties": {
+     "fournisseur": {
+      "type": "string",
+      "enum": [
+       "gmail",
+       "brevo",
+       "autre"
+      ],
+      "title": "Fournisseur"
+     },
+     "utilisateur": {
+      "type": "string",
+      "maxLength": 254,
+      "minLength": 1,
+      "title": "Utilisateur"
+     },
+     "mot_de_passe": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Mot De Passe",
+      "default": ""
+     },
+     "expediteur_nom": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Expediteur Nom",
+      "default": "BARA'CHAP"
+     },
+     "expediteur_adresse": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expediteur Adresse"
+     },
+     "hote": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hote"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     },
+     "securite": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "starttls",
+         "ssl"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Securite"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "fournisseur",
+     "utilisateur"
+    ],
+    "title": "ReglageCourrielSaisie"
    },
    "Reinitialisation": {
     "properties": {
@@ -12740,6 +15885,14 @@
     ],
     "title": "TacheLue"
    },
+   "TypeClient": {
+    "type": "string",
+    "enum": [
+     "particulier",
+     "entreprise"
+    ],
+    "title": "TypeClient"
+   },
    "TypeDevis": {
     "type": "string",
     "enum": [
@@ -13033,6 +16186,113 @@
     ],
     "title": "VisiteReparateur",
     "description": "La visite à faire et ce qu'elle rapporte, sans rien du prix client."
+   },
+   "app__modules__annuaire__schemas__ProfilModification": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 600
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "horaires": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Plage"
+        },
+        "type": "array",
+        "maxItems": 14
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Horaires"
+     },
+     "disponible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disponible"
+     },
+     "metiers": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Metier"
+        },
+        "type": "array",
+        "minItems": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Metiers"
+     },
+     "communes": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Commune"
+        },
+        "type": "array",
+        "minItems": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Communes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ProfilModification",
+    "description": "Champs absents : inchangés. Description vide ou nulle : effacée."
+   },
+   "app__modules__auth__schemas_moi__ProfilModification": {
+    "properties": {
+     "nom": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom"
+     },
+     "telephone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Telephone"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ProfilModification"
    },
    "app__modules__devis__schemas__Refus": {
     "properties": {

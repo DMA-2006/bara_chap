@@ -9,9 +9,10 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import ErreurMetier
 from app.modules.auth.courriel import (
+    CompteSmtp,
     CourrielConsole,
     CourrielSmtp,
-    get_envoi_courriel,
+    envoi_pour,
 )
 from app.modules.auth.modele_courriel import en_html
 
@@ -24,6 +25,11 @@ def reglages(**valeurs) -> Settings:
         "cle_chiffrement": "A" * 43 + "=",
     }
     return Settings(_env_file=None, **{**base, **valeurs})
+
+
+def smtp(**valeurs) -> CourrielSmtp:
+    r = reglages(**valeurs)
+    return CourrielSmtp(CompteSmtp.depuis_les_reglages(r), r.contact_aide)
 
 
 class FauxSmtp:
@@ -46,6 +52,9 @@ class FauxSmtp:
     def starttls(self, context=None) -> None:
         self.appels.append(("starttls",))
 
+    def close(self) -> None:
+        self.appels.append(("fermeture",))
+
     def login(self, utilisateur, mot_de_passe) -> None:
         self.appels.append(("login", utilisateur, mot_de_passe))
 
@@ -62,13 +71,11 @@ def faux_smtp(monkeypatch):
 
 
 def test_starttls_puis_identification_puis_envoi(faux_smtp) -> None:
-    envoi = CourrielSmtp(
-        reglages(
-            smtp_hote="smtp.exemple.ci",
-            smtp_utilisateur="barachap",
-            smtp_mot_de_passe="secret-smtp",
-            courriel_expediteur="BARA'CHAP <code@exemple.ci>",
-        )
+    envoi = smtp(
+        smtp_hote="smtp.exemple.ci",
+        smtp_utilisateur="barachap",
+        smtp_mot_de_passe="secret-smtp",
+        courriel_expediteur="BARA'CHAP <code@exemple.ci>",
     )
 
     envoi.envoyer("awa@exemple.ci", "Votre code", "Votre code est 123456.")
@@ -86,7 +93,7 @@ def test_starttls_puis_identification_puis_envoi(faux_smtp) -> None:
 
 
 def test_le_message_part_en_texte_et_en_html(faux_smtp) -> None:
-    envoi = CourrielSmtp(reglages(smtp_hote="smtp.exemple.ci"))
+    envoi = smtp(smtp_hote="smtp.exemple.ci")
 
     envoi.envoyer("awa@exemple.ci", "BARA'CHAP : votre code de connexion", "Code :\n\n123456")
 
@@ -133,9 +140,7 @@ def test_le_contact_daide_est_echappe() -> None:
 
 
 def test_le_contact_daide_configure_se_retrouve_dans_le_message(faux_smtp) -> None:
-    envoi = CourrielSmtp(
-        reglages(smtp_hote="smtp.exemple.ci", contact_aide="Appelez le 07 00 00 00 00")
-    )
+    envoi = smtp(smtp_hote="smtp.exemple.ci", contact_aide="Appelez le 07 00 00 00 00")
 
     envoi.envoyer("awa@exemple.ci", "Sujet", "Texte")
 
@@ -166,7 +171,7 @@ def test_le_html_ne_charge_rien_et_ne_contient_aucun_lien() -> None:
 def test_les_images_affichees_voyagent_dans_le_message(
     faux_smtp, texte: str, aide: str, attendues: set[str]
 ) -> None:
-    envoi = CourrielSmtp(reglages(smtp_hote="smtp.exemple.ci", contact_aide=aide))
+    envoi = smtp(smtp_hote="smtp.exemple.ci", contact_aide=aide)
 
     envoi.envoyer("awa@exemple.ci", "Sujet", texte)
 
@@ -191,7 +196,7 @@ def test_aucun_emoji_dans_le_message() -> None:
 
 
 def test_ssl_direct_sans_starttls(faux_smtp) -> None:
-    envoi = CourrielSmtp(reglages(smtp_hote="smtp.exemple.ci", smtp_port=465, smtp_securite="ssl"))
+    envoi = smtp(smtp_hote="smtp.exemple.ci", smtp_port=465, smtp_securite="ssl")
 
     envoi.envoyer("awa@exemple.ci", "Sujet", "Texte")
 
@@ -203,35 +208,35 @@ def test_ssl_direct_sans_starttls(faux_smtp) -> None:
 
 
 def test_serveur_local_de_test_sans_chiffrement(faux_smtp) -> None:
-    envoi = CourrielSmtp(reglages(smtp_hote="localhost", smtp_port=1025, smtp_securite="aucune"))
+    envoi = smtp(smtp_hote="localhost", smtp_port=1025, smtp_securite="aucune")
 
     envoi.envoyer("awa@exemple.ci", "Sujet", "Texte")
 
     assert faux_smtp.instances[0].appels == [("connexion", "localhost", 1025, 10)]
 
 
-def test_un_serveur_configure_est_utilise(monkeypatch) -> None:
+def test_un_serveur_configure_est_utilise(monkeypatch, db_session) -> None:
     monkeypatch.setattr(
         "app.modules.auth.courriel.get_settings", lambda: reglages(smtp_hote="smtp.exemple.ci")
     )
 
-    assert isinstance(get_envoi_courriel(), CourrielSmtp)
+    assert isinstance(envoi_pour(db_session), CourrielSmtp)
 
 
-def test_sans_serveur_les_codes_sapfichent_en_developpement(monkeypatch) -> None:
+def test_sans_serveur_les_codes_sapfichent_en_developpement(monkeypatch, db_session) -> None:
     monkeypatch.setattr(
         "app.modules.auth.courriel.get_settings", lambda: reglages(environment="dev")
     )
 
-    assert isinstance(get_envoi_courriel(), CourrielConsole)
+    assert isinstance(envoi_pour(db_session), CourrielConsole)
 
 
-def test_sans_serveur_aucun_envoi_en_production(monkeypatch) -> None:
+def test_sans_serveur_aucun_envoi_en_production(monkeypatch, db_session) -> None:
     monkeypatch.setattr(
         "app.modules.auth.courriel.get_settings", lambda: reglages(environment="prod")
     )
 
-    envoi = get_envoi_courriel()
+    envoi = envoi_pour(db_session)
     with pytest.raises(ErreurMetier) as erreur:
         envoi.envoyer("awa@exemple.ci", "Sujet", "Votre code est 123456")
 

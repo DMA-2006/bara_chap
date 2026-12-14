@@ -6,6 +6,7 @@
  * saisie deux fois n'ajoute rien. Une erreur de saisie s'annule avec un motif, sans effacer.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CaretDown, Receipt, Wallet } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { CLE_DEMANDES, type Statut } from '@/api/demandes'
@@ -20,9 +21,13 @@ import {
 import { messageErreur } from '@/api/erreurs'
 import { MOYENS_PAIEMENT, OBJETS_PAIEMENT } from '@/api/paiements'
 import type { Role, Schema } from '@/api/types'
+import { LogoOperateur } from '@/composants/Operateurs'
+import { TuileIcone } from '@/composants/TuileIcone'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
+import { Carte, ListeCarte, Rubrique } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
+import { classesLibelle, classesSaisie } from '@/composants/ui/saisie'
 import { formaterDateHeure, formaterFcfa } from '@/lib/formats'
 import { cn } from '@/lib/utils'
 
@@ -71,8 +76,9 @@ function SaisieVersement({
   })
 
   return (
-    <div className="space-y-3 rounded-md border border-dashed p-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <Carte className="space-y-5 ring-2 ring-primary/30">
+      <h3 className="text-[17px] font-bold">Nouveau versement</h3>
+      <div className="grid gap-4 sm:grid-cols-2">
         <Champ
           libelle={`Montant reçu (${OBJETS_PAIEMENT[objet].toLowerCase()}, F CFA)`}
           inputMode="numeric"
@@ -80,22 +86,28 @@ function SaisieVersement({
           onChange={(e) => setMontant(e.target.value)}
           erreur={montant && valeurMontant === undefined ? 'Un montant entier en F CFA' : undefined}
         />
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium" htmlFor="moyen-paiement">
+        <div className="space-y-2">
+          <label className={classesLibelle} htmlFor="moyen-paiement">
             Moyen
           </label>
-          <select
-            id="moyen-paiement"
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
-            value={moyen}
-            onChange={(e) => setMoyen(e.target.value as Moyen)}
-          >
-            {Object.entries(MOYENS_PAIEMENT).map(([valeur, texte]) => (
-              <option key={valeur} value={valeur}>
-                {texte}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id="moyen-paiement"
+              className={cn(classesSaisie, 'h-12 appearance-none pr-11')}
+              value={moyen}
+              onChange={(e) => setMoyen(e.target.value as Moyen)}
+            >
+              {Object.entries(MOYENS_PAIEMENT).map(([valeur, texte]) => (
+                <option key={valeur} value={valeur}>
+                  {texte}
+                </option>
+              ))}
+            </select>
+            <CaretDown
+              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+          </div>
         </div>
         <Champ
           libelle="Référence de la transaction"
@@ -113,7 +125,7 @@ function SaisieVersement({
         />
       </div>
       {saisie.isError && <Alerte>{messageErreur(saisie.error)}</Alerte>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Bouton
           onClick={() => saisie.mutate()}
           disabled={valeurMontant === undefined || valeurFrais === undefined || !reference.trim() || saisie.isPending}
@@ -124,7 +136,7 @@ function SaisieVersement({
           Annuler
         </Bouton>
       </div>
-    </div>
+    </Carte>
   )
 }
 
@@ -147,16 +159,17 @@ function LignePaiement({
   const annule = paiement.statut === 'annule'
 
   return (
-    <li className="space-y-2 p-3 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className={cn(annule && 'text-muted-foreground line-through')}>
+    <li className="space-y-2 p-4 text-sm sm:px-5">
+      <div className="flex items-start justify-between gap-3">
+        <LogoOperateur moyen={paiement.moyen} className={cn(annule && 'opacity-40')} />
+        <span className={cn('min-w-0 flex-1 font-semibold', annule && 'text-muted-foreground line-through')}>
           {OBJETS_PAIEMENT[paiement.objet]} · {MOYENS_PAIEMENT[paiement.moyen]} · réf. {paiement.reference_externe}
-          <span className="block text-xs text-muted-foreground no-underline">
+          <span className="block text-xs font-normal text-muted-foreground no-underline">
             {formaterDateHeure(paiement.cree_le)}
             {paiement.frais > 0 && ` · frais ${formaterFcfa(paiement.frais)}`}
           </span>
         </span>
-        <strong className={cn('tabular-nums', annule && 'text-muted-foreground line-through')}>
+        <strong className={cn('text-base font-extrabold tabular-nums', annule && 'text-muted-foreground line-through')}>
           {paiement.sens === 'sortant' ? '−' : ''}
           {formaterFcfa(paiement.montant)}
         </strong>
@@ -212,33 +225,46 @@ export function SectionPaiements({
   const objet = statut === 'FACTUREE' ? 'solde' : 'acompte'
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">Paiements du client</h2>
+    <Rubrique titre="Paiements du client">
       {accord && (
-        <div
-          className={cn(
-            'rounded-lg border bg-background p-4 text-sm',
-            resteAcompte > 0 ? 'border-amber-300' : 'border-emerald-300',
-          )}
-        >
-          <p>
-            Acompte demandé : <strong>{formaterFcfa(accord.acompte)}</strong> · reçu :{' '}
-            <strong>{formaterFcfa(Math.min(verse, accord.acompte))}</strong>
-          </p>
-          <p className={resteAcompte > 0 ? 'text-amber-800' : 'text-emerald-700'}>
+        <Carte className="space-y-4">
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="flex items-start gap-3">
+              <TuileIcone icone={Receipt} teinte="indigo" />
+              <div>
+                <dt className="text-xs text-muted-foreground">Acompte demandé</dt>
+                <dd className="text-2xl font-extrabold tracking-tight tabular-nums">{formaterFcfa(accord.acompte)}</dd>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <TuileIcone icone={Wallet} teinte="vert" />
+              <div>
+                <dt className="text-xs text-muted-foreground">Déjà reçu</dt>
+                <dd className="text-2xl font-extrabold tracking-tight tabular-nums">
+                  {formaterFcfa(Math.min(verse, accord.acompte))}
+                </dd>
+              </div>
+            </div>
+          </dl>
+          <p
+            className={cn(
+              'rounded-2xl px-3.5 py-2.5 text-sm font-medium',
+              resteAcompte > 0 ? 'bg-attention/18 text-attention-fonce' : 'bg-succes/12 text-succes-fonce',
+            )}
+          >
             {resteAcompte > 0
               ? `Reste ${formaterFcfa(resteAcompte)} à encaisser avant d’affecter un réparateur.`
               : 'Acompte encaissé.'}
           </p>
-        </div>
+        </Carte>
       )}
 
       {paiements.length > 0 && (
-        <ul className="divide-y rounded-lg border bg-background">
+        <ListeCarte>
           {paiements.map((p) => (
             <LignePaiement key={p.id} demandeId={demandeId} paiement={p} admin={admin} />
           ))}
-        </ul>
+        </ListeCarte>
       )}
 
       {admin &&
@@ -250,13 +276,17 @@ export function SectionPaiements({
             surFin={() => setSaisie(false)}
           />
         ) : (
-          <Bouton variante={resteAcompte > 0 ? 'principal' : 'contour'} onClick={() => setSaisie(true)}>
+          <Bouton
+            variante={resteAcompte > 0 ? 'principal' : 'contour'}
+            className="w-full sm:w-auto"
+            onClick={() => setSaisie(true)}
+          >
             Enregistrer un versement du client
           </Bouton>
         ))}
       {!admin && resteAcompte > 0 && (
-        <p className="text-sm text-muted-foreground">Seul un administrateur enregistre les paiements reçus.</p>
+        <p className="px-1 text-sm text-muted-foreground">Seul un administrateur enregistre les paiements reçus.</p>
       )}
-    </section>
+    </Rubrique>
   )
 }
