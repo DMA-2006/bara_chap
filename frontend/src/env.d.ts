@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_CONTACT_TELEPHONE?: string
   /** Gabarit des tuiles des cartes intégrées ({z}/{x}/{y}). Vide : OpenStreetMap. */
   readonly VITE_TUILES_URL?: string
+  /** Identifiant client OAuth Google (…apps.googleusercontent.com). Vide : pas de bouton Google. */
+  readonly VITE_GOOGLE_CLIENT_ID?: string
 }
 
 interface ImportMeta {

@@ -18,7 +18,8 @@ export function ChampMotDePasse({ libelle, erreur, aide, className, id, ...props
       <label htmlFor={identifiant} className={classesLibelle}>
         {libelle}
       </label>
-      <div className="relative">
+      {/* `data-mot-de-passe` : le cadre des pages d'accès y lit si le mot de passe se voit. */}
+      <div className="relative" data-mot-de-passe={visible ? 'visible' : 'cache'}>
         <input
           id={identifiant}
           type={visible ? 'text' : 'password'}

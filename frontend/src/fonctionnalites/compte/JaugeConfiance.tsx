@@ -10,7 +10,7 @@ import { niveauConfiance } from './confiance'
 
 export function JaugeConfiance({ obtenus, total }: { obtenus: number; total: number }) {
   return (
-    <div className="mt-6 w-full rounded-2xl bg-white/15 px-4 py-3.5 text-left ring-1 ring-white/25 ring-inset">
+    <div className="mt-5 w-full rounded-2xl bg-white/15 px-4 py-3.5 text-left ring-1 ring-white/25 ring-inset">
       <div className="flex items-center justify-between gap-3 text-[14px]">
         <span className="flex items-center gap-1.5 font-bold">
           <SealCheck className="size-[18px]" weight="fill" aria-hidden />

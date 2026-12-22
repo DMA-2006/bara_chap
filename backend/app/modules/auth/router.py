@@ -1,12 +1,19 @@
+import time
+
 from fastapi import APIRouter, Request, status
 
+from app.core.config import get_settings
 from app.core.database import DbSession
+from app.core.errors import ErreurMetier
 from app.core.horloge import maintenant
 from app.modules.auth import service
+from app.modules.auth.connexion_google import InscriptionGoogleOuverte, connecter_avec_google
 from app.modules.auth.courriel import ServiceCourriel
-from app.modules.auth.dependencies import SessionCourante
+from app.modules.auth.dependencies import SessionCourante, UtilisateurCourant
+from app.modules.auth.google import CleGoogle, verifier_jeton
 from app.modules.auth.schemas import (
     Connexion,
+    ConnexionGoogle,
     DemandeCode,
     Identifiants,
     Inscription,
@@ -15,6 +22,7 @@ from app.modules.auth.schemas import (
     Reinitialisation,
     VerificationCode,
 )
+from app.modules.auth.sessions import revoquer_sessions
 from app.modules.reparateurs.schemas import InscriptionReparateur
 
 router = APIRouter(prefix="/auth", tags=["connexion"])
@@ -53,6 +61,29 @@ def verifier_code(donnees: VerificationCode, db: DbSession):
     return Connexion(jeton=jeton, utilisateur=utilisateur)
 
 
+@router.post(
+    "/google",
+    response_model=Connexion | InscriptionRequise,
+    responses={404: {"description": "Connexion Google non configurée (GOOGLE_CLIENT_ID)"}},
+)
+def connecter_avec_google_route(donnees: ConnexionGoogle, db: DbSession, cles: CleGoogle):
+    """« Continuer avec Google » : connexion, ou inscription à terminer sans code e-mail.
+
+    Le jeton d'inscription renvoyé sert à POST /auth/creer-compte, comme après un code.
+    """
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise ErreurMetier(404, "google_non_configure", "Connexion Google non disponible")
+    identite = verifier_jeton(donnees.credential, client_id, cles, time.time())
+    resultat = connecter_avec_google(db, identite)
+    if isinstance(resultat, InscriptionGoogleOuverte):
+        return InscriptionRequise(
+            jeton_inscription=resultat.jeton_inscription, email=resultat.email, nom=resultat.nom
+        )
+    utilisateur, jeton = resultat
+    return Connexion(jeton=jeton, utilisateur=utilisateur)
+
+
 @router.post("/inscription", response_model=Connexion, status_code=status.HTTP_201_CREATED)
 def inscrire(donnees: Inscription, db: DbSession):
     utilisateur, jeton = service.inscrire_client(db, donnees)
@@ -71,4 +102,11 @@ def inscrire_reparateur(donnees: InscriptionReparateur, db: DbSession):
 @router.post("/deconnexion", status_code=status.HTTP_204_NO_CONTENT)
 def deconnecter(session: SessionCourante, db: DbSession) -> None:
     session.revoquee_le = maintenant()
+    db.commit()
+
+
+@router.post("/deconnexion-partout", status_code=status.HTTP_204_NO_CONTENT)
+def deconnecter_partout(utilisateur: UtilisateurCourant, db: DbSession) -> None:
+    """Ferme toutes les sessions du compte, celle-ci comprise (téléphone perdu, prêté…)."""
+    revoquer_sessions(db, utilisateur.id)
     db.commit()

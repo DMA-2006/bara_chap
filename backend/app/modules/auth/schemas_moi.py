@@ -8,6 +8,7 @@ from app.core.types import MotDePasse, Telephone, texte
 from app.modules.auth.code_secret import CodeSecret
 from app.modules.comptes.models import TypeClient
 from app.modules.referentiel import Commune
+from app.modules.reparateurs.models import MoyenMobile
 from app.modules.reparateurs.schemas import Communes, Metiers
 
 
@@ -32,6 +33,7 @@ class CapacitePrestataire(_Saisie):
     communes: Communes | None = None
     # Par défaut : le téléphone du compte.
     numero_paiement: Telephone | None = None
+    moyen_paiement: MoyenMobile | None = None
     # Personne qui recommande le prestataire (facultatif ici, demandé pour l'examen).
     reference_nom: texte(120) | None = None
     reference_telephone: Telephone | None = None
@@ -85,6 +87,13 @@ class NouveauCodeSecret(_Saisie):
     code_secret: CodeSecret
 
 
+class ChangementMotDePasse(_Saisie):
+    # Absent seulement pour un compte qui n'a pas encore de mot de passe (ouvert avec Google).
+    ancien: Annotated[str, StringConstraints(min_length=1, max_length=128)] | None = None
+    nouveau: MotDePasse
+
+
 class NouveauNumeroPaiement(_Saisie):
     numero_paiement: Telephone
+    moyen_paiement: MoyenMobile | None = None
     code_secret: CodeSecret | None = None

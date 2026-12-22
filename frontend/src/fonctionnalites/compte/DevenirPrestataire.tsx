@@ -15,7 +15,7 @@ import { messageErreur } from '@/api/erreurs'
 import { devenirPrestataire } from '@/api/moi'
 import type { Commune } from '@/api/types'
 import { TuileIcone } from '@/composants/TuileIcone'
-import { RangeeOperateurs } from '@/composants/Operateurs'
+import { ChoixOperateur } from '@/composants/Operateurs'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { Carte } from '@/composants/ui/carte'
@@ -32,6 +32,7 @@ const schema = z
     metiers: z.array(z.custom<Metier>()).min(1, { error: 'Choisissez au moins un service' }),
     communes: z.array(z.custom<Commune>()).min(1, { error: 'Choisissez au moins une ville ou commune' }),
     numero_paiement: z.string().trim(),
+    moyen_paiement: z.enum(['wave', 'orange_money', 'mtn_money', 'moov_money']).nullable(),
   })
   .refine((saisie) => !saisie.numero_paiement || normaliserTelephone(saisie.numero_paiement) !== null, {
     path: ['numero_paiement'],
@@ -59,6 +60,7 @@ export function DevenirPrestataire() {
       metiers: [],
       communes: moi.entreprise ? [moi.entreprise.commune] : [],
       numero_paiement: '',
+      moyen_paiement: null,
     },
   })
   const envoi = useMutation({
@@ -108,7 +110,11 @@ export function DevenirPrestataire() {
               <ChoixCommunes valeurs={field.value} surChangement={field.onChange} erreur={erreurs.communes?.message} />
             )}
           />
-          <RangeeOperateurs titre="Recevez vos gains sur" />
+          <Controller
+            control={formulaire.control}
+            name="moyen_paiement"
+            render={({ field }) => <ChoixOperateur valeur={field.value} surChoix={field.onChange} />}
+          />
           <Champ
             libelle="Numéro Mobile Money pour vos paiements"
             type="tel"

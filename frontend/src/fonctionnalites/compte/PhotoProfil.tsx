@@ -1,5 +1,5 @@
 /**
- * La grande photo de l'en-tête en dégradé de « Mon compte » (v5, blanc sur la marque) : prendre ou choisir une photo, la voir en
+ * La photo de l'en-tête en dégradé de « Mon compte » (v5, blanc sur la marque) : prendre ou choisir une photo, la voir en
  * aperçu, puis l'enregistrer (PUT /moi/photo). Le champ fichier est exposé par `refFichier`
  * pour qu'un autre bouton (badge « Photo de profil ») puisse l'ouvrir.
  */
@@ -19,6 +19,10 @@ import { useRafraichirCompte } from './donnees'
 
 const FORMATS = 'image/jpeg,image/png,image/webp'
 
+/**
+ * Rend deux blocs frères : la photo (avec son bouton appareil) et, une fois une image choisie,
+ * le panneau « Nouvelle photo ». Le parent les range (`flex-wrap` : le panneau prend toute la ligne).
+ */
 export function PhotoProfil({ moi, refFichier }: { moi: MonCompte; refFichier: RefObject<HTMLInputElement | null> }) {
   const photo = useImageProtegee(moi.photo_url)
   const [choisie, setChoisie] = useState<File | null>(null)
@@ -44,18 +48,18 @@ export function PhotoProfil({ moi, refFichier }: { moi: MonCompte; refFichier: R
   })
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative">
+    <>
+      <div className="relative shrink-0">
         <Avatar
           nom={moi.utilisateur.nom}
           photo={apercu ?? photo}
-          className="size-28 text-3xl shadow-[0_12px_30px_-12px_rgb(90_10_10/0.6)] ring-4 ring-white"
+          className="size-[76px] text-2xl shadow-[0_12px_30px_-12px_rgb(90_10_10/0.6)] ring-[3px] ring-white lg:size-24 lg:text-3xl"
         />
         <button
           type="button"
           onClick={() => refFichier.current?.click()}
           aria-label={moi.a_photo ? 'Changer ma photo de profil' : 'Ajouter une photo de profil'}
-          className="absolute -right-1 -bottom-1 flex size-11 items-center justify-center rounded-full bg-white text-primary shadow-md transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+          className="absolute -right-2 -bottom-2 flex size-10 items-center justify-center rounded-full bg-white text-primary shadow-md transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
           <Camera className="size-5" weight="fill" aria-hidden />
         </button>
@@ -77,8 +81,8 @@ export function PhotoProfil({ moi, refFichier }: { moi: MonCompte; refFichier: R
         />
       </div>
       {choisie && (
-        <div className="mt-4 flex w-full max-w-xs flex-col gap-2 animate-apparition">
-          <p className="text-center text-sm font-semibold text-white">Nouvelle photo</p>
+        <div className="flex basis-full flex-col gap-2 animate-apparition">
+          <p className="text-sm font-semibold text-white">Nouvelle photo</p>
           {envoi.isError && <Alerte>{messageErreur(envoi.error)}</Alerte>}
           <div className="flex gap-2">
             <Bouton
@@ -103,6 +107,6 @@ export function PhotoProfil({ moi, refFichier }: { moi: MonCompte; refFichier: R
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

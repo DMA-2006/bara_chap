@@ -44,6 +44,16 @@ class Connexion(BaseModel):
 class InscriptionRequise(BaseModel):
     inscription_requise: bool = True
     jeton_inscription: str
+    # Avec Google : l'adresse vérifiée et le nom du compte Google, pour pré-remplir.
+    email: str | None = None
+    nom: str | None = None
+
+
+class ConnexionGoogle(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Le jeton d'identité (JWT) remis par Google Identity Services au navigateur.
+    credential: Annotated[str, StringConstraints(min_length=20, max_length=4096)]
 
 
 class Inscription(BaseModel):

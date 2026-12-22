@@ -45,6 +45,52 @@ class SessionUtilisateur(Base):
     utilisateur: Mapped[Utilisateur] = relationship(lazy="joined")
 
 
+class TentativeConnexion(Base):
+    """Échecs de mot de passe pour une adresse SANS compte.
+
+    Une adresse inconnue se bloque comme une vraie après plusieurs échecs : le blocage ne
+    révèle donc pas qu'un compte existe. Les comptes, eux, comptent dans `utilisateur`.
+    """
+
+    __tablename__ = "tentative_connexion"
+
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    echecs_connexion: Mapped[int] = mapped_column(default=0, server_default="0")
+    bloque_jusqu_au: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class IdentiteGoogle(Base):
+    """Le compte Google (son identifiant « sub », stable) rattaché à un compte BARA'CHAP."""
+
+    __tablename__ = "identite_google"
+
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("utilisateur.id"), primary_key=True
+    )
+    sub: Mapped[str] = mapped_column(String(255), unique=True)
+    # Adresse donnée par Google lors du rattachement (elle peut changer ensuite chez Google).
+    email: Mapped[str] = mapped_column(String(254))
+    lie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class InscriptionGoogle(Base):
+    """Adresse vérifiée par Google, en attente de la fin de l'inscription.
+
+    Le navigateur ne reçoit qu'un jeton aléatoire, court et à usage unique : l'adresse et
+    l'identifiant Google restent ici, jamais repris du corps de la requête.
+    """
+
+    __tablename__ = "inscription_google"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(254))
+    sub: Mapped[str] = mapped_column(String(255))
+    empreinte: Mapped[str | None] = mapped_column(String(64), unique=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ReglageCourriel(Base):
     """Le compte qui envoie les e-mails, réglé par l'administrateur. Une seule ligne.
 

@@ -6,10 +6,16 @@ from fastapi import APIRouter, Response, UploadFile, status
 
 from app.core.database import DbSession
 from app.core.stockage import ServiceStockage
-from app.modules.auth import code_secret, mon_compte
-from app.modules.auth.dependencies import Public, ReparateurConnecte, UtilisateurCourant
+from app.modules.auth import code_secret, mon_compte, mot_de_passe
+from app.modules.auth.dependencies import (
+    Public,
+    ReparateurConnecte,
+    SessionCourante,
+    UtilisateurCourant,
+)
 from app.modules.auth.schemas import Connexion
 from app.modules.auth.schemas_moi import (
+    ChangementMotDePasse,
     CreationCompte,
     DevenirClient,
     DevenirPrestataire,
@@ -76,6 +82,18 @@ def changer_mon_code_secret(
     code_secret.definir(db, utilisateur, donnees.mot_de_passe, donnees.code_secret)
 
 
+@router.put("/moi/mot-de-passe", status_code=status.HTTP_204_NO_CONTENT)
+def changer_mon_mot_de_passe(
+    donnees: ChangementMotDePasse, session: SessionCourante, db: DbSession
+) -> None:
+    """Nouveau mot de passe, avec l'ancien. Les autres sessions du compte sont fermées.
+
+    Sans mot de passe encore (compte ouvert avec Google) : pas d'ancien, mais une connexion
+    récente est exigée (403 `reconnexion_requise` sinon).
+    """
+    mot_de_passe.changer(db, session, donnees.ancien, donnees.nouveau)
+
+
 @router.post("/moi/client", response_model=EntrepriseClient, status_code=status.HTTP_201_CREATED)
 def devenir_client(donnees: DevenirClient, utilisateur: Public, db: DbSession):
     """Un prestataire peut aussi publier des besoins."""
@@ -94,5 +112,5 @@ def changer_mon_numero_de_paiement(
 ):
     """Numéro Mobile Money où arrivent les gains. Code secret exigé s'il est défini."""
     return mon_compte.changer_numero_paiement(
-        db, prestataire, donnees.numero_paiement, donnees.code_secret
+        db, prestataire, donnees.numero_paiement, donnees.code_secret, donnees.moyen_paiement
     )

@@ -30,7 +30,14 @@ describe('badges de confiance', () => {
         utilisateur: UTILISATEUR,
         a_photo: false,
         est_prestataire: true,
-        reparateur: { metiers: [], communes: [], numero_paiement: '', statut: 'a_examiner', contrat_signe_le: null },
+        reparateur: {
+          metiers: [],
+          communes: [],
+          numero_paiement: '',
+          moyen_paiement: null,
+          statut: 'a_examiner',
+          contrat_signe_le: null,
+        },
       },
       ['email_confirme', 'photo', 'telephone'],
     )

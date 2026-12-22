@@ -1,5 +1,9 @@
 """Sessions : un jeton aléatoire par connexion, révocable à tout moment.
 
+Une session est glissante : tant qu'on se sert de l'application, on reste connecté. Chaque
+visite repousse la fin à « maintenant + session_duree_jours » (au plus une écriture par jour),
+sans jamais dépasser session_duree_max_jours après la connexion : au-delà, on se reconnecte.
+
 Aucune fonction ne fait commit() : l'appelant valide avec le reste de son opération.
 """
 
@@ -38,6 +42,20 @@ def trouver_session_active(db: Session, jeton: str) -> SessionUtilisateur | None
     if session is None or not session.utilisateur.actif:
         return None
     return session
+
+
+def prolonger_session(session: SessionUtilisateur) -> bool:
+    """Repousse la fin d'une session utilisée. Vrai si elle a changé (à enregistrer)."""
+    reglages = get_settings()
+    instant = maintenant()
+    nouvelle_fin = min(
+        instant + timedelta(days=reglages.session_duree_jours),
+        session.cree_le + timedelta(days=reglages.session_duree_max_jours),
+    )
+    if nouvelle_fin - session.expire_le < timedelta(days=1):
+        return False
+    session.expire_le = nouvelle_fin
+    return True
 
 
 def revoquer_sessions(db: Session, utilisateur_id: uuid.UUID) -> None:

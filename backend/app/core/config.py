@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     # starttls (port 587), ssl (port 465) ou aucune (serveur local de test seulement).
     smtp_securite: Literal["starttls", "ssl", "aucune"] = "starttls"
     smtp_delai_secondes: int = Field(default=10, ge=1)
-    courriel_expediteur: str = "BARA'CHAP <ne-pas-repondre@barachap.ci>"
+    courriel_expediteur: str = "BARA'CHAP <direction@barachap.com>"
     # Où joindre l'équipe, affiché dans le bloc « Besoin d'aide ? » des e-mails. Vide : pas de bloc.
     contact_aide: str = Field(default="", max_length=200)
 
@@ -81,7 +81,21 @@ class Settings(BaseSettings):
     # Code secret à 4 chiffres : erreurs à la suite, puis blocage des actions sensibles.
     code_secret_max_echecs: int = 5
     code_secret_blocage_minutes: int = 15
+    # Session glissante : chaque visite repousse la fin à « maintenant + session_duree_jours »
+    # (au plus une fois par jour), sans dépasser session_duree_max_jours après la connexion.
     session_duree_jours: int = 30
+    session_duree_max_jours: int = Field(default=180, ge=1)
+    # Pour choisir un premier mot de passe (compte ouvert avec Google) : connexion de moins de
+    # tant de minutes, faute d'ancien mot de passe à vérifier.
+    session_recente_minutes: int = Field(default=10, ge=1, le=60)
+
+    # « Continuer avec Google » : identifiant client OAuth (type « Application Web »), de la
+    # forme 123-abc.apps.googleusercontent.com. Vide : la connexion Google est désactivée.
+    google_client_id: str = ""
+
+    # Serveur d'itinéraires OSRM (carte de la Côte d'Ivoire), ex. http://osrm:5000. Vide : un
+    # trait direct et une estimation, marqués « approximatif ».
+    osrm_url: str = ""
 
     # Photos, notes vocales et pièces d'identité. À sauvegarder avec la base.
     dossier_stockage: Path = BASE_DIR / "var" / "fichiers"
@@ -109,6 +123,20 @@ class Settings(BaseSettings):
     def _verifier_le_chiffrement_du_courriel(self) -> Self:
         if self.environment == "prod" and self.smtp_hote and self.smtp_securite == "aucune":
             raise ValueError("SMTP_SECURITE : « aucune » est refusé en production (codes en clair)")
+        return self
+
+    @model_validator(mode="after")
+    def _verifier_ladresse_osrm(self) -> Self:
+        if self.osrm_url and not re.fullmatch(r"https?://[^\s]+", self.osrm_url):
+            raise ValueError("OSRM_URL : une adresse http:// ou https:// attendue")
+        return self
+
+    @model_validator(mode="after")
+    def _verifier_lidentifiant_google(self) -> Self:
+        if self.google_client_id and not self.google_client_id.endswith(
+            ".apps.googleusercontent.com"
+        ):
+            raise ValueError("GOOGLE_CLIENT_ID : doit finir par .apps.googleusercontent.com")
         return self
 
     @property

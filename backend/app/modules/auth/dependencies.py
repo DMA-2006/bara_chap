@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.database import DbSession
 from app.core.errors import ErreurMetier
 from app.modules.auth.models import SessionUtilisateur
-from app.modules.auth.sessions import trouver_session_active
+from app.modules.auth.sessions import prolonger_session, trouver_session_active
 from app.modules.comptes import capacites
 from app.modules.comptes.models import Role, Utilisateur
 
@@ -25,6 +25,9 @@ def session_courante(
         raise ErreurMetier(
             401, "non_authentifie", "Connexion requise", {"WWW-Authenticate": "Bearer"}
         )
+    if prolonger_session(session):
+        # Rien d'autre n'est encore en cours dans cette transaction : on valide tout de suite.
+        db.commit()
     return session
 
 

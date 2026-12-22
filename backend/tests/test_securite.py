@@ -249,3 +249,57 @@ def test_https_obligatoire_en_production() -> None:
     assert reglages(environment="dev", cors_origines="http://localhost:3000")
     with pytest.raises(ValidationError, match="https"):
         reglages(environment="prod", cors_origines="http://app.barachap.ci")
+
+
+# Session glissante
+
+
+def _session_de(db_session, compte) -> SessionUtilisateur:
+    return db_session.scalar(
+        select(SessionUtilisateur).where(SessionUtilisateur.utilisateur_id == compte.utilisateur.id)
+    )
+
+
+def _vieillir(db_session, compte, **valeurs) -> None:
+    db_session.execute(
+        update(SessionUtilisateur)
+        .where(SessionUtilisateur.utilisateur_id == compte.utilisateur.id)
+        .values(**valeurs)
+    )
+    db_session.commit()
+
+
+def test_une_session_utilisee_reste_ouverte(client, db_session, creer_compte) -> None:
+    compte = creer_compte(Role.CLIENT)
+    # Connecté il y a 25 jours : sans prolongation, il resterait 5 jours.
+    _vieillir(
+        db_session,
+        compte,
+        cree_le=maintenant() - timedelta(days=25),
+        expire_le=maintenant() + timedelta(days=5),
+    )
+
+    assert client.get("/api/v1/moi", headers=compte.headers).status_code == 200
+
+    db_session.expire_all()
+    restant = _session_de(db_session, compte).expire_le - maintenant()
+    assert timedelta(days=29) < restant <= timedelta(days=30)
+
+
+def test_la_prolongation_ne_depasse_pas_la_duree_maximale(client, db_session, creer_compte) -> None:
+    compte = creer_compte(Role.CLIENT)
+    maximum = get_settings().session_duree_max_jours
+    cree = maintenant() - timedelta(days=maximum - 3)
+    _vieillir(db_session, compte, cree_le=cree, expire_le=maintenant() + timedelta(hours=1))
+
+    assert client.get("/api/v1/moi", headers=compte.headers).status_code == 200
+
+    db_session.expire_all()
+    assert _session_de(db_session, compte).expire_le == cree + timedelta(days=maximum)
+
+
+def test_une_session_echue_ne_se_prolonge_pas(client, db_session, creer_compte) -> None:
+    compte = creer_compte(Role.CLIENT)
+    _vieillir(db_session, compte, expire_le=maintenant() - timedelta(minutes=1))
+
+    assert client.get("/api/v1/moi", headers=compte.headers).status_code == 401

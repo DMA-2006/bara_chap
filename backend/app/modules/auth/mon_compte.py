@@ -18,14 +18,14 @@ from app.modules.auth.schemas_moi import (
     DevenirClient,
     DevenirPrestataire,
 )
-from app.modules.auth.service import _adresse_verifiee
+from app.modules.auth.service import adresse_verifiee, consommer_preuve
 from app.modules.auth.sessions import ouvrir_session
 from app.modules.comptes import capacites
 from app.modules.comptes import service as comptes
 from app.modules.comptes.models import Entreprise, Role, TypeClient, Utilisateur
 from app.modules.comptes.schemas import EntrepriseCreation
 from app.modules.referentiel import Commune
-from app.modules.reparateurs.models import Reparateur, StatutReparateur
+from app.modules.reparateurs.models import MoyenMobile, Reparateur, StatutReparateur
 
 # Tant que le dossier est entre ses mains, la photo de profil sert aussi de photo du visage.
 # Ensuite, BARA'CHAP l'a vérifiée : elle ne change plus sans repasser par l'équipe.
@@ -82,6 +82,7 @@ def _ajouter_prestataire(
         metiers=list(donnees.metiers),
         communes=list(communes),
         numero_paiement=donnees.numero_paiement or utilisateur.telephone,
+        moyen_paiement=donnees.moyen_paiement,
         reference_nom=donnees.reference_nom,
         reference_telephone=donnees.reference_telephone,
         inscrit_le=instant,
@@ -94,7 +95,7 @@ def _ajouter_prestataire(
 
 def creer_compte(db: Session, donnees: CreationCompte) -> tuple[Utilisateur, str]:
     """Inscription unifiée, après la vérification de l'adresse e-mail par code."""
-    ligne = _adresse_verifiee(db, donnees.jeton_inscription)
+    ligne = adresse_verifiee(db, donnees.jeton_inscription)
     # Le rôle garde la première capacité : client d'abord quand la personne veut les deux.
     role = Role.CLIENT if donnees.client else Role.REPARATEUR
     # L'adresse vient du code vérifié, jamais du corps de la requête.
@@ -114,7 +115,7 @@ def creer_compte(db: Session, donnees: CreationCompte) -> tuple[Utilisateur, str
         )
     if donnees.prestataire:
         _ajouter_prestataire(db, utilisateur, donnees, donnees.commune)
-    ligne.empreinte_inscription = None
+    consommer_preuve(db, ligne, utilisateur)
     jeton = ouvrir_session(db, utilisateur.id)
     db.commit()
     return utilisateur, jeton
@@ -210,7 +211,11 @@ def lire_photo(db: Session, stockage: Stockage, utilisateur_id: uuid.UUID) -> by
 
 
 def changer_numero_paiement(
-    db: Session, utilisateur: Utilisateur, numero: str, code: str | None
+    db: Session,
+    utilisateur: Utilisateur,
+    numero: str,
+    code: str | None,
+    moyen: MoyenMobile | None = None,
 ) -> Reparateur:
     """Numéro Mobile Money où BARA'CHAP verse les gains : confirmé par le code secret."""
     code_secret.verifier(db, utilisateur, code)
@@ -218,5 +223,6 @@ def changer_numero_paiement(
     if reparateur is None:
         raise ErreurMetier(404, "reparateur_introuvable", "Réparateur introuvable")
     reparateur.numero_paiement = numero
+    reparateur.moyen_paiement = moyen
     db.commit()
     return reparateur

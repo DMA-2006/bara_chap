@@ -3,7 +3,8 @@ import logging
 import math
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -20,10 +21,16 @@ from app.core.securite import (
     nouveau_jeton,
     verifier_mot_de_passe,
 )
+from app.modules.auth.connexion_google import lier
 from app.modules.auth.courriel import EnvoiCourriel
-from app.modules.auth.models import CodeOtp, SessionUtilisateur
+from app.modules.auth.models import (
+    CodeOtp,
+    InscriptionGoogle,
+    SessionUtilisateur,
+    TentativeConnexion,
+)
 from app.modules.auth.schemas import Inscription, Reinitialisation
-from app.modules.auth.sessions import ouvrir_session
+from app.modules.auth.sessions import ouvrir_session, revoquer_sessions
 from app.modules.comptes import service as comptes
 from app.modules.comptes.models import Role, TypeClient, Utilisateur
 from app.modules.reparateurs.models import Reparateur
@@ -192,28 +199,41 @@ def _compte_bloque(jusqu_au: datetime) -> ErreurMetier:
     )
 
 
-def connecter(db: Session, email: str, mot_de_passe: str) -> tuple[Utilisateur, str]:
-    """Connexion par mot de passe. Après plusieurs échecs, le compte est bloqué un moment."""
-    reglages = get_settings()
-    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email).with_for_update())
-    instant = maintenant()
-    if (
-        utilisateur is not None
-        and utilisateur.bloque_jusqu_au
-        and utilisateur.bloque_jusqu_au > instant
-    ):
-        raise _compte_bloque(utilisateur.bloque_jusqu_au)
+def _compteur_d_echecs(db: Session, email: str) -> Utilisateur | TentativeConnexion:
+    """Le compte, verrouillé ; sans compte, le compteur de l'adresse, créé au besoin.
 
+    Les deux se bloquent de la même façon : le blocage ne dit pas si le compte existe.
+    """
+    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email).with_for_update())
+    if utilisateur is not None:
+        return utilisateur
+    db.execute(insert(TentativeConnexion).values(email=email).on_conflict_do_nothing())
+    return db.scalars(
+        select(TentativeConnexion).where(TentativeConnexion.email == email).with_for_update()
+    ).one()
+
+
+def connecter(db: Session, email: str, mot_de_passe: str) -> tuple[Utilisateur, str]:
+    """Connexion par mot de passe. Après plusieurs échecs, l'adresse est bloquée un moment."""
+    reglages = get_settings()
+    compteur = _compteur_d_echecs(db, email)
+    instant = maintenant()
+    if compteur.bloque_jusqu_au and compteur.bloque_jusqu_au > instant:
+        db.commit()
+        raise _compte_bloque(compteur.bloque_jusqu_au)
+
+    utilisateur = compteur if isinstance(compteur, Utilisateur) else None
     valide = verifier_mot_de_passe(mot_de_passe, utilisateur.mot_de_passe if utilisateur else None)
     if utilisateur is None or not valide:
-        if utilisateur is not None:
-            utilisateur.echecs_connexion += 1
-            if utilisateur.echecs_connexion >= reglages.connexion_max_echecs:
-                utilisateur.echecs_connexion = 0
-                utilisateur.bloque_jusqu_au = instant + timedelta(
-                    minutes=reglages.connexion_blocage_minutes
-                )
-            db.commit()  # l'échec doit être compté
+        compteur.echecs_connexion += 1
+        if compteur.echecs_connexion >= reglages.connexion_max_echecs:
+            compteur.echecs_connexion = 0
+            compteur.bloque_jusqu_au = instant + timedelta(
+                minutes=reglages.connexion_blocage_minutes
+            )
+        if isinstance(compteur, TentativeConnexion):
+            compteur.maj_le = instant
+        db.commit()  # l'échec doit être compté
         raise _identifiants_invalides()
 
     if not utilisateur.actif:
@@ -238,24 +258,29 @@ def reinitialiser_mot_de_passe(db: Session, donnees: Reinitialisation) -> tuple[
     utilisateur.mot_de_passe = hacher_mot_de_passe(donnees.mot_de_passe)
     utilisateur.echecs_connexion = 0
     utilisateur.bloque_jusqu_au = None
-    db.execute(
-        update(SessionUtilisateur)
-        .where(
-            SessionUtilisateur.utilisateur_id == utilisateur.id,
-            SessionUtilisateur.revoquee_le.is_(None),
-        )
-        .values(revoquee_le=maintenant())
-    )
+    revoquer_sessions(db, utilisateur.id)
     jeton = ouvrir_session(db, utilisateur.id)
     db.commit()
     return utilisateur, jeton
 
 
 def purger(db: Session) -> Bilan:
-    """Efface les codes et les connexions qui ne servent plus à rien."""
+    """Efface les codes, connexions et compteurs qui ne servent plus à rien."""
     instant = maintenant()
     # Deux jours : les limites d'envoi regardent les dernières 24 heures.
     codes = db.execute(delete(CodeOtp).where(CodeOtp.cree_le < instant - GARDE_DES_CODES))
+    inscriptions = db.execute(
+        delete(InscriptionGoogle).where(InscriptionGoogle.expire_le < instant - GARDE_DES_CODES)
+    )
+    tentatives = db.execute(
+        delete(TentativeConnexion).where(
+            TentativeConnexion.maj_le < instant - GARDE_DES_CODES,
+            or_(
+                TentativeConnexion.bloque_jusqu_au.is_(None),
+                TentativeConnexion.bloque_jusqu_au < instant,
+            ),
+        )
+    )
     limite = instant - GARDE_DES_SESSIONS
     sessions = db.execute(
         delete(SessionUtilisateur).where(
@@ -263,28 +288,51 @@ def purger(db: Session) -> Bilan:
         )
     )
     db.commit()
-    return Bilan(traites=codes.rowcount + sessions.rowcount)
+    total = codes.rowcount + inscriptions.rowcount + tentatives.rowcount + sessions.rowcount
+    return Bilan(traites=total)
 
 
-def _adresse_verifiee(db: Session, jeton_inscription: str) -> CodeOtp:
+def _inscription_expiree() -> ErreurMetier:
+    return ErreurMetier(401, "inscription_expiree", "Inscription expirée, demandez un nouveau code")
+
+
+def adresse_verifiee(db: Session, jeton_inscription: str) -> CodeOtp | InscriptionGoogle:
+    """La preuve que l'adresse est vérifiée : par un code e-mail, ou par Google."""
+    empreinte = empreinte_jeton(jeton_inscription)
+    instant = maintenant()
     ligne = db.scalar(
         select(CodeOtp)
+        .where(CodeOtp.empreinte_inscription == empreinte, CodeOtp.inscription_expire_le > instant)
+        .with_for_update()
+    )
+    if ligne is not None:
+        return ligne
+    par_google = db.scalar(
+        select(InscriptionGoogle)
         .where(
-            CodeOtp.empreinte_inscription == empreinte_jeton(jeton_inscription),
-            CodeOtp.inscription_expire_le > maintenant(),
+            and_(InscriptionGoogle.empreinte == empreinte, InscriptionGoogle.expire_le > instant)
         )
         .with_for_update()
     )
-    if ligne is None:
-        raise ErreurMetier(
-            401, "inscription_expiree", "Inscription expirée, demandez un nouveau code"
-        )
-    return ligne
+    if par_google is None:
+        raise _inscription_expiree()
+    return par_google
+
+
+def consommer_preuve(
+    db: Session, preuve: CodeOtp | InscriptionGoogle, utilisateur: Utilisateur
+) -> None:
+    """Le jeton d'inscription ne resservira pas. Inscrit par Google : le compte Google est lié."""
+    if isinstance(preuve, CodeOtp):
+        preuve.empreinte_inscription = None
+        return
+    preuve.empreinte = None
+    lier(db, utilisateur, preuve.sub, preuve.email)
 
 
 def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Utilisateur, str]:
     """Ouvre un dossier de candidat : aucune mission avant la validation."""
-    ligne = _adresse_verifiee(db, donnees.jeton_inscription)
+    ligne = adresse_verifiee(db, donnees.jeton_inscription)
     if donnees.reference_telephone == donnees.telephone:
         raise ErreurMetier(409, "reference_invalide", "La référence doit être une autre personne")
     # L'adresse vient du code vérifié, jamais du corps de la requête.
@@ -300,14 +348,14 @@ def inscrire_reparateur(db: Session, donnees: InscriptionReparateur) -> tuple[Ut
             **donnees.model_dump(exclude={"jeton_inscription", "nom", "telephone", "mot_de_passe"}),
         )
     )
-    ligne.empreinte_inscription = None
+    consommer_preuve(db, ligne, utilisateur)
     jeton = ouvrir_session(db, utilisateur.id)
     db.commit()
     return utilisateur, jeton
 
 
 def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str]:
-    ligne = _adresse_verifiee(db, donnees.jeton_inscription)
+    ligne = adresse_verifiee(db, donnees.jeton_inscription)
     # L'adresse vient du code vérifié, jamais du corps de la requête.
     utilisateur = comptes.ajouter_utilisateur(
         db, ligne.email, donnees.telephone, donnees.nom, Role.CLIENT
@@ -316,7 +364,7 @@ def inscrire_client(db: Session, donnees: Inscription) -> tuple[Utilisateur, str
     # Ancien parcours, gardé pour compatibilité : il n'inscrit que des entreprises.
     utilisateur.type_compte = TypeClient.ENTREPRISE
     comptes.ajouter_entreprise(db, utilisateur, donnees.entreprise)
-    ligne.empreinte_inscription = None
+    consommer_preuve(db, ligne, utilisateur)
     jeton = ouvrir_session(db, utilisateur.id)
     db.commit()
     return utilisateur, jeton
