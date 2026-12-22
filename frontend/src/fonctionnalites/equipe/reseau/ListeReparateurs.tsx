@@ -15,7 +15,7 @@ import { formaterDate, formaterDateHeure, formaterTelephone } from '@/lib/format
 import { cn } from '@/lib/utils'
 import { COMMUNES } from '@/lib/validation'
 
-import { ecrireListe, filtrerReparateurs, lireListe, nombreFiltres, optionsPresentes } from '../filtres'
+import { compterPar, ecrireListe, filtrerReparateurs, lireListe, nombreFiltres } from '../filtres'
 import { CompteurResultats, FiltresActifs, MenuFiltre } from '../PucesFiltre'
 import { VISUELS_RESEAU } from '../etapes'
 import { Segments } from '../Segments'
@@ -146,21 +146,15 @@ export function ListeReparateurs({ recherche }: { recherche: RechercheReseau }) 
           <div className="flex flex-wrap gap-2">
             <MenuFiltre
               libelle="Service"
-              options={optionsPresentes(
-                METIERS,
-                liste.flatMap((r) => r.metiers),
-                filtres.metiers,
-              )}
+              options={METIERS}
+              comptes={compterPar(liste.flatMap((r) => r.metiers))}
               valeurs={filtres.metiers}
               surChangement={(v) => changer({ metier: ecrireListe(v) })}
             />
             <MenuFiltre
               libelle="Commune"
-              options={optionsPresentes(
-                COMMUNES,
-                liste.flatMap((r) => r.communes),
-                filtres.communes,
-              )}
+              options={COMMUNES}
+              comptes={compterPar(liste.flatMap((r) => r.communes))}
               valeurs={filtres.communes}
               surChangement={(v) => changer({ commune: ecrireListe(v) })}
             />

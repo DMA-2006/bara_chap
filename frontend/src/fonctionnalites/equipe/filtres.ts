@@ -73,6 +73,13 @@ export function optionsPresentes<T extends string>(
   ) as Partial<Record<T, string>>
 }
 
+/** Combien d'éléments portent chaque valeur (affiché à côté de chaque choix d'un menu). */
+export function compterPar<T extends string>(valeurs: Iterable<T>): Partial<Record<T, number>> {
+  const comptes: Partial<Record<T, number>> = {}
+  for (const v of valeurs) comptes[v] = (comptes[v] ?? 0) + 1
+  return comptes
+}
+
 // ---------------------------------------------------------------- Demandes
 
 export type FiltresDemandes = {

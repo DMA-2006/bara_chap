@@ -25,6 +25,7 @@ import { useState } from 'react'
 import { METIERS } from '@/api/demandes'
 import { requeteReparateur } from '@/api/equipe'
 import { messageErreur } from '@/api/erreurs'
+import { MOYENS_PAIEMENT } from '@/api/paiements'
 import { TYPES_PREUVE } from '@/api/reparateur'
 import {
   CLE_RESEAU,
@@ -441,7 +442,8 @@ export function FicheReparateur({ reparateurId, role }: { reparateurId: string; 
                 {formaterTelephone(reparateur.telephone)}
               </a>
             </LigneInfo>
-            <LigneInfo icone={Wallet} teinte="indigo" libelle="Numéro de paiement">
+            <LigneInfo icone={Wallet} teinte="indigo" libelle="Où le payer">
+              {reparateur.moyen_paiement ? `${MOYENS_PAIEMENT[reparateur.moyen_paiement]} · ` : ''}
               {formaterTelephone(reparateur.numero_paiement)}
             </LigneInfo>
             <LigneInfo icone={Wrench} teinte="orange" libelle="Métiers">

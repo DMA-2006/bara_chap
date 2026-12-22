@@ -23,6 +23,7 @@ from app.modules.factures import relances
 from app.modules.interventions import service as interventions
 from app.modules.notifications import service as notifications
 from app.modules.reparateurs import donnees as donnees_reparateurs
+from app.modules.suivi import service as suivi
 from app.modules.taches.models import ExecutionTache
 from app.modules.taches.schemas import TacheLue
 
@@ -64,6 +65,11 @@ TACHES = {
             lambda db: relances.envoyer_les_relances(db, lambda: envoi_pour(db)),
         ),
         Tache("purger", "Effacer les codes de connexion et les connexions périmés", auth.purger),
+        Tache(
+            "effacer-trajets",
+            "Effacer les positions des réparateurs arrivés ou qui ont arrêté le partage",
+            suivi.effacer_les_trajets_finis,
+        ),
         Tache(
             "effacer-candidatures",
             "Effacer les documents des inscriptions refusées ou abandonnées",

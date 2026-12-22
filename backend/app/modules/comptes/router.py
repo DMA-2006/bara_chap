@@ -1,6 +1,7 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel
 
 from app.core.database import DbSession
@@ -9,6 +10,7 @@ from app.modules.auth.dependencies import Admin, Client, Interne, UtilisateurCou
 from app.modules.comptes import capacites, service
 from app.modules.comptes.models import Role, TypeClient
 from app.modules.comptes.schemas import (
+    ComptesParRole,
     EntrepriseClient,
     EntrepriseInterne,
     EntrepriseModification,
@@ -90,8 +92,20 @@ def modifier_entreprise(
 
 
 @router.get("/admin/utilisateurs", response_model=list[UtilisateurLu], tags=["utilisateurs"])
-def lister_utilisateurs(admin: Admin, db: DbSession, page: Pagination, role: Role | None = None):
-    return service.lister_utilisateurs(db, role, page.limite, page.decalage)
+def lister_utilisateurs(
+    admin: Admin,
+    db: DbSession,
+    page: Pagination,
+    role: Role | None = None,
+    q: Annotated[str | None, Query(max_length=120, description="Nom, e-mail ou téléphone")] = None,
+):
+    return service.lister_utilisateurs(db, role, page.limite, page.decalage, q)
+
+
+@router.get("/admin/utilisateurs/comptes", response_model=ComptesParRole, tags=["utilisateurs"])
+def compter_utilisateurs(admin: Admin, db: DbSession):
+    """Combien de comptes par rôle, pour les compteurs de la page Utilisateurs."""
+    return service.compter_utilisateurs(db)
 
 
 @router.post(

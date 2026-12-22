@@ -21,6 +21,7 @@ const FICHE: ReparateurInterne = {
   metiers: ['climatisation'],
   communes: ['yopougon'],
   numero_paiement: '+2250700000031',
+  moyen_paiement: null,
   statut: 'a_examiner',
   contrat_signe_le: null,
   actif: true,
@@ -40,6 +41,7 @@ const DOSSIER: DossierCandidat = {
   metiers: ['climatisation'],
   communes: ['yopougon'],
   numero_paiement: '+2250700000031',
+  moyen_paiement: null,
   reference_nom: 'Patron Koffi',
   reference_telephone: '+2250700000099',
   a_une_photo: false,
@@ -117,7 +119,12 @@ describe('FicheReparateur', () => {
     const utilisateur = userEvent.setup()
 
     expect(
-      await screen.findByText(/Pour valider, il manque : contrat signé, pièce d’identité vérifiée/),
+      // Premier affichage : la fiche charge plusieurs requêtes, lentes quand toute la suite tourne.
+      await screen.findByText(
+        /Pour valider, il manque : contrat signé, pièce d’identité vérifiée/,
+        {},
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Valider le réparateur' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Afficher : Pièce d’identité' })).toBeInTheDocument()

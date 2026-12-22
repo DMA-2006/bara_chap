@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -98,12 +98,32 @@ def modifier_entreprise(db: Session, entreprise: Entreprise, changements: dict) 
 
 
 def lister_utilisateurs(
-    db: Session, role: Role | None, limite: int, decalage: int
+    db: Session, role: Role | None, limite: int, decalage: int, recherche: str | None = None
 ) -> list[Utilisateur]:
     requete = select(Utilisateur).order_by(Utilisateur.nom, Utilisateur.id)
     if role:
         requete = requete.where(Utilisateur.role == role)
+    if recherche and (mots := recherche.strip()):
+        # Les jokers saisis sont pris à la lettre ; paramètre lié, aucune injection possible.
+        motif = "%" + mots.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        chiffres = "".join(c for c in mots if c.isdigit())
+        conditions = [
+            Utilisateur.nom.ilike(motif, escape="\\"),
+            Utilisateur.email.ilike(motif, escape="\\"),
+        ]
+        if len(chiffres) >= 4:
+            conditions.append(Utilisateur.telephone.contains(chiffres))
+        requete = requete.where(or_(*conditions))
     return list(db.scalars(requete.limit(limite).offset(decalage)))
+
+
+def compter_utilisateurs(db: Session) -> dict:
+    lignes = db.execute(select(Utilisateur.role, func.count()).group_by(Utilisateur.role)).all()
+    par_role = {role: 0 for role in Role} | {role: nombre for role, nombre in lignes}
+    desactives = db.scalar(
+        select(func.count()).select_from(Utilisateur).where(Utilisateur.actif.is_(False))
+    )
+    return {"total": sum(par_role.values()), "par_role": par_role, "desactives": desactives or 0}
 
 
 def modifier_utilisateur(

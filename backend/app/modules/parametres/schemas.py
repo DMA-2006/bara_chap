@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from app.modules.parametres.service import BORNES, Cle
 
 
 class ParametreLu(BaseModel):
@@ -10,6 +12,17 @@ class ParametreLu(BaseModel):
     valeur: int
     description: str
     modifie_le: datetime | None
+
+    # Les bornes que `modifier` impose : l'écran en fait un curseur et un message clair.
+    @computed_field
+    @property
+    def minimum(self) -> int:
+        return BORNES[Cle(self.cle)][0]
+
+    @computed_field
+    @property
+    def maximum(self) -> int:
+        return BORNES[Cle(self.cle)][1]
 
 
 class ParametreModification(BaseModel):

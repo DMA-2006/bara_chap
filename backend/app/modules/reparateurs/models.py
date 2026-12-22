@@ -12,7 +12,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.core.database import Base
 from app.core.horloge import maintenant
@@ -26,6 +26,15 @@ class StatutReparateur(StrEnum):
     REFUSE = "refuse"  # le candidat peut corriger et renvoyer
     VALIDE = "valide"
     SUSPENDU = "suspendu"
+
+
+class MoyenMobile(StrEnum):
+    """L'application où le réparateur reçoit ses gains (sous-ensemble des moyens de paiement)."""
+
+    WAVE = "wave"
+    ORANGE_MONEY = "orange_money"
+    MTN_MONEY = "mtn_money"
+    MOOV_MONEY = "moov_money"
 
 
 class TypePreuve(StrEnum):
@@ -56,6 +65,10 @@ class Reparateur(Base):
     metiers: Mapped[list[str]] = mapped_column(ARRAY(String(30)))
     communes: Mapped[list[str]] = mapped_column(ARRAY(String(30)))
     numero_paiement: Mapped[str] = mapped_column(String(14))
+    # Vide : non précisé (l'équipe se fie au préfixe du numéro).
+    moyen_paiement: Mapped[MoyenMobile | None] = mapped_column(
+        colonne_enum(MoyenMobile, "moyen_mobile")
+    )
     statut: Mapped[StatutReparateur] = mapped_column(
         colonne_enum(StatutReparateur, "statut"), default=StatutReparateur.EN_ATTENTE
     )
@@ -163,7 +176,17 @@ class ConsultationDonnees(Base):
     )
 
     auteur: Mapped[Utilisateur] = relationship(lazy="joined")
+    # Le compte du réparateur consulté (reparateur.utilisateur_id = utilisateur.id).
+    consulte: Mapped[Utilisateur] = relationship(
+        primaryjoin=lambda: Utilisateur.id == foreign(ConsultationDonnees.reparateur_id),
+        lazy="joined",
+        viewonly=True,
+    )
 
     @property
     def auteur_nom(self) -> str:
         return self.auteur.nom
+
+    @property
+    def reparateur_nom(self) -> str:
+        return self.consulte.nom

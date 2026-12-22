@@ -223,3 +223,63 @@ def test_definir_mot_de_passe_debloque_le_compte(client, db_session, creer_compt
     assert client.post("/api/v1/auth/connexion", json=corps).status_code == 200
     with pytest.raises(ErreurMetier):
         definir_mot_de_passe(db_session, "personne@exemple.ci", "Lagune2026")
+
+
+def test_definir_mot_de_passe_ferme_les_connexions_ouvertes(
+    client, db_session, creer_compte
+) -> None:
+    compte = creer_compte(Role.CLIENT)
+    assert client.get("/api/v1/moi", headers=compte.headers).status_code == 200
+
+    definir_mot_de_passe(db_session, compte.utilisateur.email, "Lagune2026")
+
+    # L'ancien jeton ne vaut plus rien ; le nouveau mot de passe ouvre une session.
+    assert client.get("/api/v1/moi", headers=compte.headers).status_code == 401
+    corps = {"email": compte.utilisateur.email, "mot_de_passe": "Lagune2026"}
+    assert client.post("/api/v1/auth/connexion", json=corps).status_code == 200
+
+
+def test_les_parametres_donnent_leurs_bornes(client, admin) -> None:
+    parametres = client.get("/api/v1/admin/parametres", headers=admin.headers).json()
+    heures = {p["cle"]: (p["minimum"], p["maximum"]) for p in parametres}
+
+    assert heures["heure_ouverture"] == (0, 12)
+    assert heures["marge_min_taux"] == (0, 700)
+
+
+def test_ladmin_cherche_un_compte_par_nom_email_ou_telephone(client, admin, creer_compte) -> None:
+    cible = creer_compte(Role.CLIENT, nom="Mariam Diabaté")
+    creer_compte(Role.CLIENT, nom="Koffi Jean")
+    url = "/api/v1/admin/utilisateurs"
+
+    def noms(q: str) -> list[str]:
+        reponse = client.get(url, params={"q": q}, headers=admin.headers)
+        assert reponse.status_code == 200, reponse.text
+        return [u["nom"] for u in reponse.json()]
+
+    assert noms("mariam") == ["Mariam Diabaté"]
+    assert noms(cible.utilisateur.email.upper()) == ["Mariam Diabaté"]
+    assert noms(cible.utilisateur.telephone[-6:]) == ["Mariam Diabaté"]
+    # Les jokers SQL sont pris à la lettre.
+    assert noms("%") == []
+    assert noms("_") == []
+
+
+def test_ladmin_voit_le_nombre_de_comptes_par_role(client, admin, creer_compte) -> None:
+    creer_compte(Role.CLIENT)
+    desactive = creer_compte(Role.CLIENT)
+    creer_compte(Role.REPARATEUR)
+    client.patch(
+        f"/api/v1/admin/utilisateurs/{desactive.utilisateur.id}",
+        json={"actif": False},
+        headers=admin.headers,
+    )
+
+    comptes = client.get("/api/v1/admin/utilisateurs/comptes", headers=admin.headers).json()
+
+    assert comptes["par_role"]["client"] == 2
+    assert comptes["par_role"]["reparateur"] == 1
+    assert comptes["par_role"]["admin"] == 1
+    assert comptes["par_role"]["operateur"] == 0
+    assert comptes["total"] == 4
+    assert comptes["desactives"] == 1

@@ -58,6 +58,9 @@ def test_chaque_ouverture_dune_donnee_sensible_est_notee(client, admin, candidat
     assert {ligne["auteur_id"] for ligne in lignes} == {str(admin.utilisateur.id)}
     assert lignes[0]["preuve_id"] == preuve
     assert lignes[0]["auteur_nom"] == admin.utilisateur.nom
+    # Le nom du réparateur dont on a ouvert les données, pour le lire sans cliquer.
+    assert lignes[0]["reparateur_nom"]
+    assert lignes[0]["reparateur_nom"] != admin.utilisateur.nom
 
 
 def test_ni_les_refus_ni_le_candidat_ne_remplissent_le_journal(

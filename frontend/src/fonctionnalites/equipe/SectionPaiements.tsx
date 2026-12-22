@@ -6,7 +6,7 @@
  * saisie deux fois n'ajoute rien. Une erreur de saisie s'annule avec un motif, sans effacer.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CaretDown, Receipt, Wallet } from '@phosphor-icons/react'
+import { Receipt, Wallet } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 import { CLE_DEMANDES, type Statut } from '@/api/demandes'
@@ -25,10 +25,13 @@ import { LogoOperateur } from '@/composants/Operateurs'
 import { TuileIcone } from '@/composants/TuileIcone'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
-import { Carte, ListeCarte, Rubrique } from '@/composants/ui/carte'
+import { Carte, Rubrique } from '@/composants/ui/carte'
 import { Champ } from '@/composants/ui/champ'
-import { classesLibelle, classesSaisie } from '@/composants/ui/saisie'
-import { formaterDateHeure, formaterFcfa } from '@/lib/formats'
+import { classesLibelle } from '@/composants/ui/saisie'
+import { BlocFacture } from '@/fonctionnalites/factures/BlocFacture'
+import { BarreReglement, GroupeMois, Montant } from '@/fonctionnalites/finances/elements'
+import { formaterJourCourt, grouperParMois } from '@/fonctionnalites/finances/periodes'
+import { formaterFcfa } from '@/lib/formats'
 import { cn } from '@/lib/utils'
 
 type Moyen = Schema<'Moyen'>
@@ -39,6 +42,37 @@ function lireMontant(saisie: string, minimum: number): number | undefined {
   return saisie.trim() !== '' && Number.isInteger(nombre) && nombre >= minimum && nombre <= MONTANT_MAX
     ? nombre
     : undefined
+}
+
+/** Le moyen de paiement, en tuiles à logo (les vrais logos des opérateurs). */
+function ChoixMoyen({ valeur, surChoix }: { valeur: Moyen; surChoix: (moyen: Moyen) => void }) {
+  return (
+    <fieldset className="space-y-2 sm:col-span-2">
+      <legend className={classesLibelle}>Moyen</legend>
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        {(Object.keys(MOYENS_PAIEMENT) as Moyen[]).map((m) => (
+          <label
+            key={m}
+            className={cn(
+              'flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 text-center text-[11px] leading-tight font-semibold ring-1 transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+              valeur === m ? 'bg-primary-doux text-primary-fonce ring-primary/50' : 'ring-border hover:bg-muted/60',
+            )}
+          >
+            <input
+              type="radio"
+              name="moyen-paiement"
+              value={m}
+              checked={valeur === m}
+              onChange={() => surChoix(m)}
+              className="sr-only"
+            />
+            <LogoOperateur moyen={m} />
+            {MOYENS_PAIEMENT[m]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
 }
 
 function SaisieVersement({
@@ -86,29 +120,7 @@ function SaisieVersement({
           onChange={(e) => setMontant(e.target.value)}
           erreur={montant && valeurMontant === undefined ? 'Un montant entier en F CFA' : undefined}
         />
-        <div className="space-y-2">
-          <label className={classesLibelle} htmlFor="moyen-paiement">
-            Moyen
-          </label>
-          <div className="relative">
-            <select
-              id="moyen-paiement"
-              className={cn(classesSaisie, 'h-12 appearance-none pr-11')}
-              value={moyen}
-              onChange={(e) => setMoyen(e.target.value as Moyen)}
-            >
-              {Object.entries(MOYENS_PAIEMENT).map(([valeur, texte]) => (
-                <option key={valeur} value={valeur}>
-                  {texte}
-                </option>
-              ))}
-            </select>
-            <CaretDown
-              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-          </div>
-        </div>
+        <ChoixMoyen valeur={moyen} surChoix={setMoyen} />
         <Champ
           libelle="Référence de la transaction"
           aide="Numéro donné par Wave, Orange Money…, ou numéro du reçu."
@@ -159,24 +171,35 @@ function LignePaiement({
   const annule = paiement.statut === 'annule'
 
   return (
-    <li className="space-y-2 p-4 text-sm sm:px-5">
-      <div className="flex items-start justify-between gap-3">
-        <LogoOperateur moyen={paiement.moyen} className={cn(annule && 'opacity-40')} />
-        <span className={cn('min-w-0 flex-1 font-semibold', annule && 'text-muted-foreground line-through')}>
-          {OBJETS_PAIEMENT[paiement.objet]} · {MOYENS_PAIEMENT[paiement.moyen]} · réf. {paiement.reference_externe}
-          <span className="block text-xs font-normal text-muted-foreground no-underline">
-            {formaterDateHeure(paiement.cree_le)}
+    <li className="space-y-2 px-4 py-3.5 sm:px-5">
+      <div className="flex items-center gap-3.5">
+        <LogoOperateur moyen={paiement.moyen} className={cn(annule && 'opacity-40 grayscale')} />
+        <span className="min-w-0 flex-1">
+          <span className={cn('block truncate text-[15px] font-semibold', annule && 'text-muted-foreground')}>
+            {OBJETS_PAIEMENT[paiement.objet]} · {MOYENS_PAIEMENT[paiement.moyen]}
+          </span>
+          <span className="block truncate text-[13px] text-muted-foreground">
+            réf. {paiement.reference_externe}
             {paiement.frais > 0 && ` · frais ${formaterFcfa(paiement.frais)}`}
           </span>
         </span>
-        <strong className={cn('text-base font-extrabold tabular-nums', annule && 'text-muted-foreground line-through')}>
-          {paiement.sens === 'sortant' ? '−' : ''}
-          {formaterFcfa(paiement.montant)}
-        </strong>
+        <span className="shrink-0 text-right">
+          <Montant
+            valeur={paiement.montant}
+            {...(paiement.sens === 'sortant' ? { signe: '−' as const } : { signe: '+' as const })}
+            ton={annule ? 'barre' : paiement.sens === 'sortant' ? 'sortant' : 'entrant'}
+            className="block text-[15px]"
+          />
+          <time dateTime={paiement.cree_le} className="block text-xs text-muted-foreground">
+            {formaterJourCourt(paiement.cree_le)}
+          </time>
+        </span>
       </div>
-      {annule && <p className="text-xs text-muted-foreground">Saisie annulée : {paiement.annulation_motif}</p>}
+      {annule && (
+        <p className="pl-[54px] text-xs text-muted-foreground">Saisie annulée : {paiement.annulation_motif}</p>
+      )}
       {admin && !annule && !ouvert && (
-        <Bouton taille="petite" variante="discret" onClick={() => setOuvert(true)}>
+        <Bouton taille="petite" variante="discret" className="ml-[42px]" onClick={() => setOuvert(true)}>
           Annuler cette saisie
         </Bouton>
       )}
@@ -223,29 +246,39 @@ export function SectionPaiements({
   const verse = verseParLeClient(paiements)
   const resteAcompte = accord ? Math.max(0, accord.acompte - verse) : 0
   const objet = statut === 'FACTUREE' ? 'solde' : 'acompte'
+  const aFacturer = devis.filter((d) => d.statut === 'accepte').reduce((somme, d) => somme + d.prix_client, 0)
+  const groupes = grouperParMois(
+    [...paiements].sort((a, b) => b.cree_le.localeCompare(a.cree_le)),
+    (p) => p.cree_le,
+    (p) => (p.statut === 'annule' ? 0 : p.sens === 'sortant' ? -p.montant : p.montant),
+  )
 
   return (
     <Rubrique titre="Paiements du client">
+      <BlocFacture demandeId={demandeId} statut={statut} espace="equipe" admin={admin} total={aFacturer} />
       {accord && (
         <Carte className="space-y-4">
           <dl className="grid grid-cols-2 gap-3">
             <div className="flex items-start gap-3">
               <TuileIcone icone={Receipt} teinte="indigo" />
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs text-muted-foreground">Acompte demandé</dt>
-                <dd className="text-2xl font-extrabold tracking-tight tabular-nums">{formaterFcfa(accord.acompte)}</dd>
+                <dd>
+                  <Montant valeur={accord.acompte} className="text-2xl" />
+                </dd>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <TuileIcone icone={Wallet} teinte="vert" />
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs text-muted-foreground">Déjà reçu</dt>
-                <dd className="text-2xl font-extrabold tracking-tight tabular-nums">
-                  {formaterFcfa(Math.min(verse, accord.acompte))}
+                <dd>
+                  <Montant valeur={Math.min(verse, accord.acompte)} className="text-2xl" />
                 </dd>
               </div>
             </div>
           </dl>
+          <BarreReglement paye={Math.min(verse, accord.acompte)} du={accord.acompte} />
           <p
             className={cn(
               'rounded-2xl px-3.5 py-2.5 text-sm font-medium',
@@ -259,13 +292,13 @@ export function SectionPaiements({
         </Carte>
       )}
 
-      {paiements.length > 0 && (
-        <ListeCarte>
-          {paiements.map((p) => (
+      {groupes.map((groupe) => (
+        <GroupeMois key={groupe.cle} titre={groupe.titre} total={groupe.total}>
+          {groupe.elements.map((p) => (
             <LignePaiement key={p.id} demandeId={demandeId} paiement={p} admin={admin} />
           ))}
-        </ListeCarte>
-      )}
+        </GroupeMois>
+      ))}
 
       {admin &&
         (saisie ? (

@@ -1,141 +1,246 @@
 /**
- * Accueil de l'espace équipe (v5), en bento de widgets sur 12 colonnes :
- * - le widget héros en dégradé (volume du mois et sa tendance) à côté des tuiles « À faire » ;
- * - la carte des demandes en cours à côté de deux petites tendances ;
+ * Accueil de l'espace équipe (v6), en bento sur 12 colonnes :
+ * - le widget héros en dégradé (devis acceptés du mois, rosace des 6 derniers mois) à côté des
+ *   anneaux des files « À faire » (chaque ligne ouvre la file) ;
+ * - la carte des demandes en cours à côté du donut des demandes par service ;
+ * - les objectifs du mois en phrases : à travailler d'abord, puis les atteints ;
  * - les dernières demandes.
  */
 import { useQuery } from '@tanstack/react-query'
-import { Link, type LinkProps } from '@tanstack/react-router'
-import { CaretRight, ChartLineUp, CheckCircle } from '@phosphor-icons/react'
+import { Link } from '@tanstack/react-router'
+import { CaretRight, Check } from '@phosphor-icons/react'
 
-import { formaterF, formaterFCompact, nomMois, requeteActiviteEquipe, serie } from '@/api/activite-equipe'
+import { formaterF, formaterFCompact, libelleMois, nomMois, requeteActiviteEquipe } from '@/api/activite-equipe'
 import { METIERS } from '@/api/demandes'
 import { LIMITE_FILE, requeteFile } from '@/api/equipe'
 import { messageErreur } from '@/api/erreurs'
 import { CarteHero } from '@/composants/CarteHero'
-import { GraphiqueBarres } from '@/composants/GraphiqueBarres'
+import { Anneaux } from '@/composants/graphiques/Anneaux'
+import { CarteGraphique } from '@/composants/graphiques/CarteGraphique'
+import { ChiffreAnime } from '@/composants/graphiques/ChiffreAnime'
+import { Donut } from '@/composants/graphiques/Donut'
+import { fraction } from '@/composants/graphiques/geometrie'
+import { Rosace } from '@/composants/graphiques/Rosace'
+import { SqueletteGraphique } from '@/composants/graphiques/SqueletteGraphique'
+import { styleMetier } from '@/composants/icones-metiers'
 import { TEINTES } from '@/composants/teintes'
 import { TuileIcone } from '@/composants/TuileIcone'
 import { TuileMetier } from '@/composants/TuileMetier'
-import { Widget } from '@/composants/Widget'
 import { Alerte } from '@/composants/ui/alerte'
 import { EnTetePage } from '@/composants/ui/en-tete-page'
 import { EtatVide } from '@/composants/ui/etat'
 import { BadgeStatut } from '@/fonctionnalites/demandes/BadgeStatut'
+import { parService } from '@/fonctionnalites/demandes/tableau-de-bord'
 import { formaterDateHeure } from '@/lib/formats'
 import { COMMUNES } from '@/lib/validation'
 
 import { CarteDemandes } from './CarteDemandes'
-import { type Visuel, VISUELS_ETAPES, VISUELS_RESEAU } from './etapes'
-import { compte, grouperParPeriode, LIBELLES_PERIODE } from './tableau'
+import { VISUELS_ETAPES, VISUELS_RESEAU } from './etapes'
+import {
+  compte,
+  ecartIndicateur,
+  formaterMesure,
+  grouperParPeriode,
+  type Indicateur,
+  libelleCourt,
+  LIBELLES_PERIODE,
+  objectif,
+  requeteIndicateurs,
+} from './tableau'
 
 const nombre = new Intl.NumberFormat('fr-FR')
 const pluriel = (n: number, mot: string) => `${nombre.format(n)} ${mot}${n > 1 ? 's' : ''}`
 
-/** Une tuile « À faire » : icône colorée, gros compteur, libellé ; ouvre la liste filtrée. */
-function TuileAFaire({
-  visuel,
-  libelle,
-  valeur,
-  lien,
-  attention,
-}: {
-  visuel: Visuel
-  libelle: string
-  valeur: string
-  lien: LinkProps
-  /** Une action attend l'équipe : un compteur non nul passe en rouge, avec un point. */
-  attention?: boolean
-}) {
-  const alerte = attention && valeur !== '0' && valeur !== '…'
+/** Les files de travail en anneaux : chacune sur le total des demandes ouvertes. */
+function FilesAFaire({ demandesATraiter, aExaminer }: { demandesATraiter?: number; aExaminer?: number }) {
+  const enEtude = useQuery(requeteFile(['EN_QUALIFICATION'])).data
+  const devis = useQuery(requeteFile(['DEVIS_ENVOYE'])).data
+  const aAffecter = useQuery(requeteFile(['ACCEPTEE'])).data
+  const terrain = useQuery(requeteFile(['AFFECTEE', 'EN_COURS', 'PREUVES_ENVOYEES'])).data
+  const fichier = (file: string) => ({ to: '/equipe/demandes', search: { file } }) as const
+  const pret =
+    demandesATraiter !== undefined && enEtude && devis && aAffecter && terrain
+      ? {
+          nouvelles: demandesATraiter,
+          etude: enEtude.length,
+          devis: devis.length,
+          affecter: aAffecter.length,
+          terrain: terrain.length,
+        }
+      : null
+  const total = pret ? pret.nouvelles + pret.etude + pret.devis + pret.affecter + pret.terrain : 0
+  const visuel = VISUELS_RESEAU.a_examiner
+
   return (
-    <li>
+    <CarteGraphique titre="À faire" retard={60} className="h-full">
+      {pret ? (
+        <Anneaux
+          titre="Demandes ouvertes, par étape"
+          centre={
+            <>
+              <ChiffreAnime valeur={total} className="text-[22px] leading-none font-extrabold tracking-tight" />
+              <span className="mt-0.5 text-[11px] font-semibold text-muted-foreground">ouvertes</span>
+            </>
+          }
+          anneaux={[
+            { cle: 'nouvelles', libelle: 'À prendre en charge', n: pret.nouvelles, valeur: String(pret.nouvelles) },
+            { cle: 'etude', libelle: 'En étude', n: pret.etude, valeur: compte(pret.etude, LIMITE_FILE) },
+            { cle: 'devis', libelle: 'Devis chez le client', n: pret.devis, valeur: compte(pret.devis, LIMITE_FILE) },
+            { cle: 'affecter', libelle: 'À affecter', n: pret.affecter, valeur: compte(pret.affecter, LIMITE_FILE) },
+            { cle: 'terrain', libelle: 'Sur le terrain', n: pret.terrain, valeur: compte(pret.terrain, LIMITE_FILE) },
+          ].map(({ cle, libelle, n, valeur }) => ({
+            libelle,
+            valeur,
+            part: fraction(n, total),
+            couleur: TEINTES[VISUELS_ETAPES[cle]?.teinte ?? 'gris'].teinte,
+            lien: fichier(cle),
+          }))}
+        />
+      ) : (
+        <SqueletteGraphique lignes={5} />
+      )}
       <Link
-        {...lien}
-        className="group flex h-full min-h-[118px] flex-col justify-between gap-3 rounded-2xl bg-card p-4 shadow-carte transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        to="/equipe/reparateurs"
+        search={{ statut: 'a_examiner' }}
+        className="group mt-3 flex min-h-12 items-center gap-3 rounded-xl border-t px-2 pt-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="flex items-start justify-between gap-2">
-          <TuileIcone icone={visuel.icone} teinte={visuel.teinte} />
-          {alerte ? (
-            <span className="relative mt-1 flex size-2.5" aria-hidden>
-              <span className="absolute inset-0 animate-ping rounded-full bg-primary/60 motion-reduce:hidden" />
-              <span className="relative size-2.5 rounded-full bg-primary" />
-            </span>
-          ) : (
-            <CaretRight
-              className="size-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5"
-              weight="bold"
-              aria-hidden
-            />
-          )}
+        <TuileIcone icone={visuel.icone} teinte={visuel.teinte} taille="sm" />
+        <span className="flex-1 text-[13px] font-semibold text-muted-foreground">Prestataires à examiner</span>
+        <span
+          className="text-[17px] font-extrabold tabular-nums"
+          style={{ color: aExaminer ? TEINTES.marque.texte : undefined }}
+        >
+          {aExaminer ?? '…'}
         </span>
-        <span>
-          <span
-            className="block text-[28px] leading-none font-extrabold tracking-tight tabular-nums"
-            style={{ color: alerte ? TEINTES.marque.texte : undefined }}
-          >
-            {valeur}
-          </span>
-          <span className="mt-1.5 block text-[13px] leading-snug font-semibold text-muted-foreground">{libelle}</span>
-        </span>
+        <CaretRight className="size-3.5 text-muted-foreground/50" weight="bold" aria-hidden />
       </Link>
+    </CarteGraphique>
+  )
+}
+
+/** Les demandes récentes (une page du back au plus) réparties par service. */
+function DonutServices() {
+  const { data: demandes } = useQuery(requeteFile(undefined))
+  const services = parService(demandes ?? [])
+  return (
+    <CarteGraphique
+      titre="Par service"
+      sousTitre={
+        demandes && demandes.length >= LIMITE_FILE ? `Les ${LIMITE_FILE} dernières demandes` : 'Toutes les demandes'
+      }
+      retard={120}
+      className="h-full"
+    >
+      {!demandes ? (
+        <SqueletteGraphique lignes={4} />
+      ) : services.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">Aucune demande pour l’instant.</p>
+      ) : (
+        <Donut
+          titre="Demandes par service"
+          parts={services.map(({ metier, nombre: n }) => ({
+            libelle: METIERS[metier],
+            valeur: n,
+            couleur: styleMetier(metier).teinte,
+          }))}
+        />
+      )}
+    </CarteGraphique>
+  )
+}
+
+/**
+ * Les objectifs du mois, sans graphique : ceux à travailler d'abord, en phrases (valeur,
+ * objectif, ce qui manque), puis ceux atteints en petites étiquettes cochées.
+ */
+function ObjectifsDuMois() {
+  const { data, error } = useQuery(requeteIndicateurs)
+  if (error && !data) return null
+  const indicateurs = data?.indicateurs ?? []
+  const aTravailler = indicateurs.filter((i) => i.atteint === false)
+  const atteints = indicateurs.filter((i) => i.atteint === true)
+  const sansDonnee = indicateurs.filter((i) => i.atteint === null)
+  return (
+    <CarteGraphique
+      titre="Objectifs du mois"
+      sousTitre={data ? `${nomMois(data.mois)}${data.mois_en_cours ? ', provisoire' : ''}` : undefined}
+      retard={160}
+    >
+      {data ? (
+        <div className="space-y-5">
+          <p className="text-[15px]">
+            <strong className="text-[22px] font-extrabold tabular-nums">{atteints.length}</strong>
+            <span className="text-muted-foreground"> sur {indicateurs.length} atteints</span>
+          </p>
+          {aTravailler.length > 0 && (
+            <section aria-labelledby="objectifs-a-travailler" className="space-y-2">
+              <h3 id="objectifs-a-travailler" className="text-[13px] font-semibold text-attention-fonce">
+                À travailler
+              </h3>
+              <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                {aTravailler.map((i) => (
+                  <LigneObjectif key={i.cle} indicateur={i} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {atteints.length > 0 && (
+            <section aria-labelledby="objectifs-atteints" className="space-y-2">
+              <h3 id="objectifs-atteints" className="text-[13px] font-semibold text-succes-fonce">
+                Atteints
+              </h3>
+              <ul className="flex flex-wrap gap-2">
+                {atteints.map((i) => (
+                  <EtiquetteObjectif key={i.cle} indicateur={i} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {sansDonnee.length > 0 && (
+            <p className="text-[13px] text-muted-foreground">
+              Pas encore de donnée : {sansDonnee.map((i) => libelleCourt(i)).join(', ')}.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div role="status" aria-label="Chargement…" className="grid animate-pulse gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="h-[72px] rounded-2xl bg-muted" />
+          ))}
+        </div>
+      )}
+    </CarteGraphique>
+  )
+}
+
+/** « Demandes reçues · 14 — Objectif : au moins 60 — Encore 46 ». */
+function LigneObjectif({ indicateur: i }: { indicateur: Indicateur }) {
+  const valeur = i.valeur === null ? '–' : formaterMesure(i.valeur, i.unite)
+  return (
+    <li className="rounded-2xl bg-attention/10 px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="truncate font-semibold" title={i.libelle}>
+          {libelleCourt(i)}
+        </span>
+        <span className="shrink-0 text-lg font-extrabold tabular-nums">{valeur}</span>
+      </div>
+      <p className="text-[13px] text-muted-foreground">
+        {objectif(i)} · <span className="font-semibold text-attention-fonce">{ecartIndicateur(i)}</span>
+      </p>
     </li>
   )
 }
 
-function AFaire({ demandesATraiter, aExaminer }: { demandesATraiter?: number; aExaminer?: number }) {
-  const { data: enEtude } = useQuery(requeteFile(['EN_QUALIFICATION']))
-  const { data: devis } = useQuery(requeteFile(['DEVIS_ENVOYE']))
-  const { data: aAffecter } = useQuery(requeteFile(['ACCEPTEE']))
-  const { data: terrain } = useQuery(requeteFile(['AFFECTEE', 'EN_COURS', 'PREUVES_ENVOYEES']))
-  const fichier = (file: string) => ({ to: '/equipe/demandes', search: { file } }) as const
+function EtiquetteObjectif({ indicateur: i }: { indicateur: Indicateur }) {
   return (
-    <section aria-labelledby="a-faire" className="flex h-full flex-col gap-3">
-      <h2 id="a-faire" className="px-1 text-[19px] font-bold tracking-tight">
-        À faire
-      </h2>
-      <ul className="echelon grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3">
-        <TuileAFaire
-          visuel={VISUELS_ETAPES.nouvelles!}
-          libelle="À prendre en charge"
-          valeur={demandesATraiter === undefined ? '…' : String(demandesATraiter)}
-          attention
-          lien={fichier('nouvelles')}
-        />
-        <TuileAFaire
-          visuel={VISUELS_RESEAU.a_examiner}
-          libelle="Prestataires à examiner"
-          valeur={aExaminer === undefined ? '…' : String(aExaminer)}
-          attention
-          lien={{ to: '/equipe/reparateurs', search: { statut: 'a_examiner' } }}
-        />
-        <TuileAFaire
-          visuel={VISUELS_ETAPES.affecter!}
-          libelle="À affecter"
-          valeur={compte(aAffecter?.length, LIMITE_FILE)}
-          attention
-          lien={fichier('affecter')}
-        />
-        <TuileAFaire
-          visuel={VISUELS_ETAPES.etude!}
-          libelle="En étude"
-          valeur={compte(enEtude?.length, LIMITE_FILE)}
-          lien={fichier('etude')}
-        />
-        <TuileAFaire
-          visuel={VISUELS_ETAPES.devis!}
-          libelle="Devis chez le client"
-          valeur={compte(devis?.length, LIMITE_FILE)}
-          lien={fichier('devis')}
-        />
-        <TuileAFaire
-          visuel={VISUELS_ETAPES.terrain!}
-          libelle="Sur le terrain"
-          valeur={compte(terrain?.length, LIMITE_FILE)}
-          lien={fichier('terrain')}
-        />
-      </ul>
-    </section>
+    <li
+      title={`${i.libelle} · ${objectif(i)}`}
+      className="inline-flex items-center gap-1.5 rounded-full bg-succes/12 py-1.5 pr-3 pl-2 text-[13px] text-succes-fonce"
+    >
+      <Check className="size-4" weight="bold" aria-hidden />
+      <span className="font-medium">{libelleCourt(i)}</span>
+      {i.valeur !== null && <span className="font-bold tabular-nums">{formaterMesure(i.valeur, i.unite)}</span>}
+    </li>
   )
 }
 
@@ -233,29 +338,26 @@ export function TableauDeBordEquipe({ prestataires = false }: { prestataires?: b
       {error && !activite && <Alerte>{messageErreur(error)}</Alerte>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        <div className="lg:col-span-5">
+        <div className="animate-apparition lg:col-span-6">
           {activite && mois ? (
             <CarteHero
               className="h-full"
               titre={`Devis acceptés en ${nomMois(mois.mois)}`}
-              valeur={formaterF(mois.volume)}
+              valeur={<ChiffreAnime valeur={mois.volume} format={formaterF} />}
               sousTitre={`${pluriel(mois.demandes_creees, 'demande')} · ${pluriel(mois.interventions_terminees, 'intervention')} terminée${mois.interventions_terminees > 1 ? 's' : ''}`}
-              enTete={
-                <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold text-white">6 mois</span>
+              cote={
+                <Rosace
+                  variante="sombre"
+                  donnees={series.map((m) => ({ libelle: libelleMois(m.mois).replace('.', ''), valeur: m.volume }))}
+                  format={formaterFCompact}
+                  titre="Montant des devis acceptés, par mois"
+                />
               }
-            >
-              <GraphiqueBarres
-                variante="sombre"
-                donnees={serie(series, 'volume')}
-                format={formaterFCompact}
-                titre="Montant des devis acceptés, par mois"
-                hauteur={120}
-              />
-            </CarteHero>
+            />
           ) : (
             !error && (
               <div
-                className="h-full min-h-[25rem] animate-pulse rounded-[26px] bg-marque opacity-60"
+                className="h-full min-h-[15rem] animate-pulse rounded-[26px] bg-marque opacity-60"
                 role="status"
                 aria-label="Chargement…"
               />
@@ -263,39 +365,20 @@ export function TableauDeBordEquipe({ prestataires = false }: { prestataires?: b
           )}
         </div>
 
-        <div className="lg:col-span-7">
-          <AFaire demandesATraiter={activite?.demandes_a_traiter} aExaminer={activite?.prestataires_a_examiner} />
+        <div className="lg:col-span-6">
+          <FilesAFaire demandesATraiter={activite?.demandes_a_traiter} aExaminer={activite?.prestataires_a_examiner} />
         </div>
 
         <div className="lg:col-span-8">
           <CarteDemandes prestataires={prestataires} />
         </div>
 
-        <div className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-1 lg:gap-5">
-          <Widget
-            libelle="Demandes reçues ce mois"
-            valeur={mois ? nombre.format(mois.demandes_creees) : '…'}
-            icone={ChartLineUp}
-            teinte="bleu"
-          >
-            <GraphiqueBarres
-              donnees={serie(series, 'demandes_creees')}
-              titre="Demandes reçues, par mois"
-              hauteur={64}
-            />
-          </Widget>
-          <Widget
-            libelle="Interventions terminées"
-            valeur={mois ? nombre.format(mois.interventions_terminees) : '…'}
-            icone={CheckCircle}
-            teinte="vert"
-          >
-            <GraphiqueBarres
-              donnees={serie(series, 'interventions_terminees')}
-              titre="Interventions terminées, par mois"
-              hauteur={64}
-            />
-          </Widget>
+        <div className="lg:col-span-4">
+          <DonutServices />
+        </div>
+
+        <div className="lg:col-span-12">
+          <ObjectifsDuMois />
         </div>
 
         <div className="lg:col-span-12">

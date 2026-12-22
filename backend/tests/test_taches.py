@@ -26,6 +26,7 @@ NOMS = [
     "envoyer-notifications",
     "relancer-impayes",
     "purger",
+    "effacer-trajets",
     "effacer-candidatures",
 ]
 

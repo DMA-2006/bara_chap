@@ -17,7 +17,7 @@ import { formaterDateHeure } from '@/lib/formats'
 import { cn } from '@/lib/utils'
 import { COMMUNES } from '@/lib/validation'
 
-import { ecrireListe, filtrerDemandes, lireListe, nombreFiltres, optionsPresentes } from './filtres'
+import { compterPar, ecrireListe, filtrerDemandes, lireListe, nombreFiltres, optionsPresentes } from './filtres'
 import { CompteurResultats, FiltresActifs, MenuFiltre } from './PucesFiltre'
 import { VISUELS_ETAPES } from './etapes'
 import { Segments } from './Segments'
@@ -170,21 +170,15 @@ export function FileDeTravail({ recherche }: { recherche: RechercheFile }) {
           <div className="flex flex-wrap gap-2">
             <MenuFiltre
               libelle="Service"
-              options={optionsPresentes(
-                METIERS,
-                liste.map((d) => d.categorie),
-                filtres.metiers,
-              )}
+              options={METIERS}
+              comptes={compterPar(liste.map((d) => d.categorie))}
               valeurs={filtres.metiers}
               surChangement={(v) => changer({ metier: ecrireListe(v) })}
             />
             <MenuFiltre
               libelle="Commune"
-              options={optionsPresentes(
-                COMMUNES,
-                liste.map((d) => d.commune),
-                filtres.communes,
-              )}
+              options={COMMUNES}
+              comptes={compterPar(liste.map((d) => d.commune))}
               valeurs={filtres.communes}
               surChangement={(v) => changer({ commune: ecrireListe(v) })}
             />

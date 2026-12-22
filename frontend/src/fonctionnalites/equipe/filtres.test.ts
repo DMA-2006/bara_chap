@@ -62,6 +62,7 @@ const reparateur = (surcharge: Partial<ReparateurInterne>): ReparateurInterne =>
   metiers: ['plomberie'],
   communes: ['yopougon'],
   numero_paiement: '+2250700000012',
+  moyen_paiement: null,
   statut: 'valide',
   contrat_signe_le: null,
   actif: true,

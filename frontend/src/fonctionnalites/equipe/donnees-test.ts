@@ -93,6 +93,7 @@ export const REPARATEUR: Schema<'ReparateurInterne'> = {
   metiers: ['plomberie'],
   communes: ['cocody'],
   numero_paiement: '+2250700000011',
+  moyen_paiement: null,
   statut: 'valide',
   contrat_signe_le: '2026-11-01T10:00:00Z',
   actif: true,

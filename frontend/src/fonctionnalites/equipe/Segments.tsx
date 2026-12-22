@@ -1,6 +1,6 @@
 /**
  * Les étapes d'une liste en contrôle segmenté façon iPadOS : un rail gris clair, l'étape active
- * en pastille blanche surélevée, chaque étape avec son icône colorée. Défile au téléphone.
+ * en pastille blanche surélevée, chaque étape avec son icône colorée. Défile au doigt au téléphone (sans barre), passe à la ligne sur grand écran.
  */
 import { Link, type LinkProps } from '@tanstack/react-router'
 
@@ -20,8 +20,8 @@ export type Segment = {
 
 export function Segments({ libelle, segments, actif }: { libelle: string; segments: Segment[]; actif: string }) {
   return (
-    <nav aria-label={libelle} className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-      <ul className="inline-flex min-w-max gap-0.5 rounded-full bg-muted p-1">
+    <nav aria-label={libelle} className="defile-x -mx-4 px-4 pb-1 sm:mx-0 sm:px-0">
+      <ul className="inline-flex min-w-max gap-0.5 rounded-full bg-muted p-1 lg:min-w-0 lg:flex-wrap lg:rounded-3xl">
         {segments.map(({ cle, libelle: texte, lien, visuel, compte }) => {
           const choisi = cle === actif
           const Icone = visuel.icone

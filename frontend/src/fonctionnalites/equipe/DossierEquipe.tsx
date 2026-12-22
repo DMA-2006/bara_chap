@@ -45,6 +45,8 @@ import { LigneInfo } from './LigneInfo'
 import { ListeOffres } from './ListeOffres'
 import { PrestatairesInteresses } from './PrestatairesInteresses'
 import { PreparerDevis } from './PreparerDevis'
+import { SuiviEnDirect } from '@/fonctionnalites/suivi/SuiviEnDirect'
+
 import { SectionAffectation } from './SectionAffectation'
 import { SectionPaiements } from './SectionPaiements'
 
@@ -291,6 +293,7 @@ export function DossierEquipe({ demandeId, moi }: { demandeId: string; moi: MonC
             </Rubrique>
           )}
 
+          {demande.statut === 'AFFECTEE' && <SuiviEnDirect demandeId={demandeId} nom={null} defaut="Le réparateur" />}
           <SectionAffectation demande={demande} offres={offres} devis={devis} role={role} />
 
           <SectionPaiements demandeId={demandeId} statut={demande.statut} devis={devis} role={role} />

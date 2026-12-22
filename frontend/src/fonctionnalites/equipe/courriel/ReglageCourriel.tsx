@@ -44,6 +44,7 @@ export function ReglageCourriel() {
     <EnTetePage
       titre="Envoi des e-mails"
       sousTitre="Le compte d’où partent les codes de vérification, les devis et les notifications."
+      retour={{ to: '/equipe/administration', libelle: 'Administration' }}
     />
   )
   if (isPending)

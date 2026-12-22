@@ -8,7 +8,12 @@ from app.core.horloge import maintenant
 from app.core.types import Courriel, MotDePasse, Telephone, texte
 from app.modules.auth.code_secret import CodeSecret
 from app.modules.referentiel import Commune, Metier
-from app.modules.reparateurs.models import ObjetConsulte, StatutReparateur, TypePreuve
+from app.modules.reparateurs.models import (
+    MoyenMobile,
+    ObjetConsulte,
+    StatutReparateur,
+    TypePreuve,
+)
 
 
 def _pas_dans_le_futur(valeur: date) -> date:
@@ -35,6 +40,7 @@ class ReparateurCreation(BaseModel):
     metiers: Metiers
     communes: Communes
     numero_paiement: Telephone
+    moyen_paiement: MoyenMobile | None = None
     contrat_signe_le: DatePassee | None = None
     identite_verifiee_le: DatePassee | None = None
 
@@ -47,6 +53,7 @@ class ReparateurModification(BaseModel):
     metiers: Metiers | None = None
     communes: Communes | None = None
     numero_paiement: Telephone | None = None
+    moyen_paiement: MoyenMobile | None = None
     contrat_signe_le: DatePassee | None = None
     identite_verifiee_le: DatePassee | None = None
 
@@ -63,6 +70,7 @@ class InscriptionReparateur(BaseModel):
     metiers: Metiers
     communes: Communes
     numero_paiement: Telephone
+    moyen_paiement: MoyenMobile | None = None
     reference_nom: texte(120)
     reference_telephone: Telephone
 
@@ -73,6 +81,7 @@ class CandidatureModification(BaseModel):
     metiers: Metiers | None = None
     communes: Communes | None = None
     numero_paiement: Telephone | None = None
+    moyen_paiement: MoyenMobile | None = None
     reference_nom: texte(120) | None = None
     reference_telephone: Telephone | None = None
     # Exigé pour changer le numéro de paiement, si le compte a un code secret.
@@ -100,6 +109,7 @@ class Candidature(BaseModel):
     metiers: list[Metier]
     communes: list[Commune]
     numero_paiement: str
+    moyen_paiement: MoyenMobile | None
     reference_nom: str | None
     reference_telephone: str | None
     a_une_photo: bool
@@ -127,6 +137,7 @@ class ConsultationLue(BaseModel):
     auteur_id: uuid.UUID
     auteur_nom: str
     reparateur_id: uuid.UUID
+    reparateur_nom: str
     objet: ObjetConsulte
     preuve_id: uuid.UUID | None
     cree_le: datetime
@@ -140,6 +151,7 @@ class ReparateurSoi(BaseModel):
     metiers: list[Metier]
     communes: list[Commune]
     numero_paiement: str
+    moyen_paiement: MoyenMobile | None
     statut: StatutReparateur
     contrat_signe_le: date | None
 

@@ -28,6 +28,14 @@ class UtilisateurLu(_Lecture):
     cree_le: datetime
 
 
+class ComptesParRole(BaseModel):
+    """Combien de comptes par rôle (tous états confondus), et combien sont désactivés."""
+
+    total: int
+    par_role: dict[Role, int]
+    desactives: int
+
+
 class PersonnelCreation(_Saisie):
     """Comptes internes. Les clients s'inscrivent seuls, les réparateurs ont leur route."""
 
