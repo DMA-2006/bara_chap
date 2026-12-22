@@ -54,11 +54,14 @@ def du_dossier(db: Session, demande_id: uuid.UUID) -> Finances:
         champs = {
             nom: getattr(solde, nom)
             for nom in SoldeReparateurLu.model_fields
-            if nom not in ("reparateur_nom", "numero_paiement")
+            if nom not in ("reparateur_nom", "numero_paiement", "moyen_paiement")
         }
         reparateurs.append(
             SoldeReparateurLu(
-                reparateur_nom=fiche.nom, numero_paiement=fiche.numero_paiement, **champs
+                reparateur_nom=fiche.nom,
+                numero_paiement=fiche.numero_paiement,
+                moyen_paiement=fiche.moyen_paiement,
+                **champs,
             )
         )
     frais = soldes.frais_de_paiement(db, demande_id)
@@ -189,6 +192,7 @@ def a_payer(db: Session) -> list[APayer]:
                 reparateur_id=reparateur_id,
                 reparateur_nom=fiche.nom,
                 numero_paiement=fiche.numero_paiement,
+                moyen_paiement=fiche.moyen_paiement,
                 montant=montant,
                 exigible_depuis=depuis,
                 a_payer_avant=depuis + delai,

@@ -4,10 +4,11 @@
  */
 import { METIERS } from '@/api/demandes'
 import { OBJETS_PAIEMENT } from '@/api/paiements'
-import type { ActivitePrestataire } from '@/api/profil-prestataire'
+import { type ActivitePrestataire, type MonProfilPrestataire, REALISATIONS_MAX } from '@/api/profil-prestataire'
 import { type Mission, type MesPaiements, missionActive, type OffreRecue } from '@/api/reparateur'
 import { normaliser } from '@/fonctionnalites/reparateur/filtres-opportunites'
 import { libelleCommune } from '@/lib/geo/useCommuneProche'
+import { COMMUNES_ABIDJAN } from '@/lib/validation'
 
 const FUSEAU = 'Africa/Abidjan'
 
@@ -187,4 +188,66 @@ export function titreProchaine(
   if (mission.etat === 'en_cours') return 'Mission en cours'
   if (estAujourdhui(mission.creneau_debut, maintenant)) return 'Aujourd’hui'
   return new Date(mission.creneau_fin) < maintenant ? 'En retard' : 'Prochaine mission'
+}
+
+/**
+ * Le mois en cours comparé au meilleur des 6 derniers mois (missions et gains). Sans aucun
+ * mois actif, le record vaut 0 et les anneaux restent vides.
+ */
+export function moisEtRecord(activite: ActivitePrestataire | null | undefined) {
+  const series = activite?.series ?? []
+  const courant = series.at(-1)
+  return {
+    missions: courant?.missions ?? 0,
+    gains: courant?.gains ?? 0,
+    recordMissions: Math.max(0, ...series.map((s) => s.missions)),
+    recordGains: Math.max(0, ...series.map((s) => s.gains)),
+  }
+}
+
+/** Le nombre de badges de confiance possibles (email_confirme, photo, telephone, reference, valide). */
+export const BADGES_MAX = 5
+const JOURS_SEMAINE = 7
+
+export type AxeProfil = { libelle: string; part: number; valeur: string }
+
+/**
+ * Les six axes du radar « Mon profil », chacun entre 0 et 1 : photo (oui / non), jours ouverts
+ * sur 7, réalisations sur le maximum permis, badges sur 5, disponibilité (oui / non) et
+ * communes couvertes sur les 13 d'Abidjan.
+ */
+export function axesProfil(
+  profil: Pick<MonProfilPrestataire, 'a_photo' | 'horaires' | 'realisations' | 'badges' | 'disponible' | 'communes'>,
+): AxeProfil[] {
+  const jours = new Set(profil.horaires.map((h) => h.jour)).size
+  const realisations = profil.realisations.length
+  const badges = profil.badges.length
+  const zones = profil.communes.length
+  return [
+    { libelle: 'Photo', part: profil.a_photo ? 1 : 0, valeur: profil.a_photo ? 'Oui' : 'Non' },
+    { libelle: 'Horaires', part: Math.min(1, jours / JOURS_SEMAINE), valeur: `${jours} j/7` },
+    {
+      libelle: 'Réalisations',
+      part: Math.min(1, realisations / REALISATIONS_MAX),
+      valeur: `${realisations}/${REALISATIONS_MAX}`,
+    },
+    { libelle: 'Badges', part: Math.min(1, badges / BADGES_MAX), valeur: `${badges}/${BADGES_MAX}` },
+    { libelle: 'Disponible', part: profil.disponible ? 1 : 0, valeur: profil.disponible ? 'Oui' : 'Non' },
+    {
+      libelle: 'Zones',
+      part: Math.min(1, zones / COMMUNES_ABIDJAN.length),
+      valeur: `${zones} commune${zones > 1 ? 's' : ''}`,
+    },
+  ]
+}
+
+/**
+ * Le taux de réponse aux demandes de prix : les offres auxquelles le prestataire a répondu
+ * (prix envoyé, retenu, écarté, ou renoncement) sur toutes celles reçues. `null` sans offre.
+ */
+export function tauxReponse(
+  offres: readonly Pick<OffreRecue, 'statut'>[],
+): { repondues: number; total: number } | null {
+  if (offres.length === 0) return null
+  return { repondues: offres.filter((o) => o.statut !== 'sollicitee').length, total: offres.length }
 }

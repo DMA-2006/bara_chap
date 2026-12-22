@@ -19,7 +19,6 @@ import {
   MapTrifold,
   NavigationArrow,
 } from '@phosphor-icons/react'
-import { useState } from 'react'
 
 import { METIERS, type Metier, type Urgence } from '@/api/demandes'
 import { ErreurApi, messageErreur } from '@/api/erreurs'
@@ -38,14 +37,16 @@ import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { GrandTitre } from '@/composants/ui/grand-titre'
 import { Chargement, EtatVide } from '@/composants/ui/etat'
+import { pageAdresse, usePagination } from '@/composants/ui/paginer'
+import { ZonePaginee } from '@/composants/ui/pagination'
 import { Pastille } from '@/composants/ui/pastille'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { libelleCommune } from '@/lib/geo/useCommuneProche'
 import { cn } from '@/lib/utils'
 
+import { adresseDepuisFiltres, filtresDepuisAdresse, type RechercheOpportunites } from './adresse-listes'
 import { CarteOpportunites } from './CarteOpportunites'
 import {
-  FILTRES_VIDES,
   type FiltresOpportunites,
   filtresActifs,
   filtrerOpportunites,
@@ -194,16 +195,28 @@ function ChoixVue({ vue, surChoix }: { vue: Vue; surChoix: (vue: Vue) => void })
   )
 }
 
-export function Opportunites() {
+export function Opportunites({
+  recherche,
+  surRecherche,
+}: {
+  recherche: RechercheOpportunites
+  surRecherche: (recherche: RechercheOpportunites) => void
+}) {
   const { data, isPending, error } = useQuery(requeteOpportunites)
   const { data: profil } = useQuery(requeteMonProfil)
-  const [filtres, setFiltres] = useState<FiltresOpportunites>(FILTRES_VIDES)
-  const [vue, setVue] = useState<Vue>('liste')
+  const filtres = filtresDepuisAdresse(recherche)
+  const vue: Vue = recherche.vue ?? 'liste'
+  const versCarte = vue === 'carte' ? ('carte' as const) : undefined
+  // Changer un filtre ramène à la première page ; la vue (liste ou carte) est gardée.
+  const setFiltres = (changer: (f: FiltresOpportunites) => FiltresOpportunites) =>
+    surRecherche(adresseDepuisFiltres(changer(filtres), versCarte))
+  const setVue = (suite: Vue) => surRecherche({ ...recherche, vue: suite === 'carte' ? 'carte' : undefined })
   const liste = data ?? []
   const resultats = filtrerOpportunites(liste, filtres)
+  const { tranche, mode } = usePagination(resultats, recherche.page, 12)
   const metiers = valeursPresentes(liste, 'metier')
   const actifs = filtresActifs(filtres)
-  const effacer = () => setFiltres(FILTRES_VIDES)
+  const effacer = () => surRecherche(adresseDepuisFiltres(filtresDepuisAdresse({}), versCarte))
   const sansPosition = profil !== undefined && profil.position === null
 
   return (
@@ -224,12 +237,13 @@ export function Opportunites() {
               <BarreRecherche
                 value={filtres.texte}
                 onChange={(texte) => setFiltres((f) => ({ ...f, texte }))}
+                delai={250}
                 placeholder="Rechercher un besoin…"
               />
               <div
                 role="group"
                 aria-label="Filtres"
-                className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+                className="-mx-4 flex gap-2 defile-x px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
               >
                 {RAYONS_KM.map((rayon) => (
                   <Puce
@@ -269,7 +283,7 @@ export function Opportunites() {
         </aside>
 
         <div className="space-y-4 @4xl:col-span-8">
-          {isPending && <Chargement lignes={3} />}
+          {isPending && <Chargement forme="cartes" lignes={4} />}
           {!data && error && <Alerte>{messageErreur(error)}</Alerte>}
 
           {data && liste.length === 0 && (
@@ -313,11 +327,18 @@ export function Opportunites() {
               ) : vue === 'carte' ? (
                 <CarteOpportunites opportunites={resultats} position={profil?.position ?? null} />
               ) : (
-                <ul className="echelon space-y-3">
-                  {resultats.map((opportunite) => (
-                    <CarteOpportunite key={opportunite.id} opportunite={opportunite} />
-                  ))}
-                </ul>
+                <ZonePaginee
+                  tranche={tranche}
+                  mode={mode}
+                  nom="besoins"
+                  surPage={(page) => surRecherche({ ...recherche, page: pageAdresse(page) })}
+                >
+                  <ul className="echelon space-y-3">
+                    {tranche.elements.map((opportunite) => (
+                      <CarteOpportunite key={opportunite.id} opportunite={opportunite} />
+                    ))}
+                  </ul>
+                </ZonePaginee>
               )}
             </>
           )}

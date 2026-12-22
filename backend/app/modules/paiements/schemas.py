@@ -13,6 +13,7 @@ from app.modules.paiements.models import (
     Sens,
     StatutPaiement,
 )
+from app.modules.reparateurs.models import MoyenMobile
 
 # En majuscules : « abc123 » et « ABC123 » sont le même paiement.
 Reference = Annotated[
@@ -140,6 +141,7 @@ class SoldeReparateurLu(BaseModel):
     reparateur_id: uuid.UUID
     reparateur_nom: str
     numero_paiement: str
+    moyen_paiement: MoyenMobile | None
     du: int
     paye: int
     retenu: int
@@ -164,6 +166,7 @@ class APayer(BaseModel):
     reparateur_id: uuid.UUID
     reparateur_nom: str
     numero_paiement: str
+    moyen_paiement: MoyenMobile | None
     montant: int
     exigible_depuis: datetime
     a_payer_avant: datetime

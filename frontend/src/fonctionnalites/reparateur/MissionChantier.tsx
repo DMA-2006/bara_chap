@@ -25,6 +25,7 @@ import type { Schema } from '@/api/types'
 import { BoutonPhotos } from '@/composants/BoutonPhotos'
 import { EtiquettePlusCode } from '@/composants/carte/EtiquettePlusCode'
 import { Itineraire } from '@/composants/carte/Itineraire'
+import { PartageTrajet } from '@/fonctionnalites/suivi/PartageTrajet'
 import { PastilleUrgence } from '@/composants/PastilleUrgence'
 import { TuileIcone } from '@/composants/TuileIcone'
 import { Alerte } from '@/composants/ui/alerte'
@@ -109,6 +110,7 @@ function YAller({ mission, lieu }: { mission: Mission; lieu: NonNullable<Mission
         </div>
         <BoutonAppeler telephone={lieu.contact_telephone} />
       </div>
+      {mission.etat === 'affectee' && !mission.debut_le && <PartageTrajet missionId={mission.id} />}
       {enCours && (
         <Itineraire
           destination={point ?? CENTRES_COMMUNES[mission.commune]}

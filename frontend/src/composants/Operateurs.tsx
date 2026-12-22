@@ -6,7 +6,8 @@
  *   <RangeeOperateurs titre="Compatible avec" />    // les quatre, logo et nom
  *   <PileOperateurs />                              // les quatre, serrés (décoratif)
  */
-import { Bank, Money, Note } from '@phosphor-icons/react'
+import { Bank, Check, Money, Note } from '@phosphor-icons/react'
+import { useId } from 'react'
 
 import { MOYENS_PAIEMENT } from '@/api/paiements'
 import type { Schema } from '@/api/types'
@@ -66,5 +67,82 @@ export function PileOperateurs({ className }: { className?: string }) {
         <LogoOperateur key={m} moyen={m} className="size-8 ring-2 ring-card" />
       ))}
     </span>
+  )
+}
+
+export type MoyenMobile = Schema<'MoyenMobile'>
+
+/**
+ * Choisir l'application où l'on reçoit son argent : quatre tuiles, un toucher. La tuile choisie
+ * s'allume (anneau, fond doux, coche). De vrais boutons radio (masqués) gardent le clavier et les
+ * lecteurs d'écran. `suggestion` (d'après le préfixe du numéro) s'affiche tant que rien n'est choisi.
+ */
+export function ChoixOperateur({
+  valeur,
+  surChoix,
+  suggestion = null,
+  titre = 'Où recevoir vos gains ?',
+  erreur,
+}: {
+  valeur: MoyenMobile | null
+  surChoix: (moyen: MoyenMobile) => void
+  suggestion?: MoyenMobile | null
+  titre?: string
+  erreur?: string | undefined
+}) {
+  const nom = useId()
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-[15px] font-bold">{titre}</legend>
+      <div className="grid grid-cols-2 gap-2.5 min-[420px]:grid-cols-4">
+        {MOBILES.map((m) => {
+          const choisi = valeur === m
+          return (
+            <label
+              key={m}
+              className={cn(
+                'group relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 px-2 pt-3.5 pb-3 text-center transition-all duration-200',
+                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
+                choisi
+                  ? 'border-primary bg-primary-doux shadow-[0_10px_24px_-14px_rgb(226_27_35/0.7)]'
+                  : 'border-transparent bg-card shadow-carte hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97]',
+              )}
+            >
+              <input
+                type="radio"
+                name={nom}
+                value={m}
+                checked={choisi}
+                onChange={() => surChoix(m)}
+                className="sr-only"
+              />
+              <LogoOperateur
+                moyen={m}
+                className={cn(
+                  'size-12 transition-transform duration-200 sm:size-14',
+                  choisi ? 'scale-105' : 'group-hover:scale-105',
+                )}
+              />
+              <span className="text-[13px] leading-tight font-semibold">{MOYENS_PAIEMENT[m]}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-white transition-all duration-200',
+                  choisi ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
+                )}
+              >
+                <Check className="size-3" weight="bold" />
+              </span>
+              {!valeur && suggestion === m && (
+                <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold text-background">
+                  Suggéré
+                </span>
+              )}
+            </label>
+          )
+        })}
+      </div>
+      {erreur && <p className="text-[13px] font-medium text-destructive">{erreur}</p>}
+    </fieldset>
   )
 }

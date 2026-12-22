@@ -1,17 +1,19 @@
 /**
  * Tableau de bord du prestataire, comme une app iOS : un grand titre, le widget héros « Gains du
- * mois » en dégradé, l'interrupteur « Disponible », quatre widgets colorés, la prochaine mission
- * avec « Y aller », puis l'activité récente en liste groupée. Sur ordinateur : une grille bento.
+ * mois » en dégradé (rosace des 6 derniers mois), l'interrupteur « Disponible », les anneaux
+ * « Mon mois » (missions et gains comparés au meilleur mois, badges de confiance), des widgets
+ * colorés (dont le taux de réponse aux demandes de prix en jauge), le radar « Mon profil », la
+ * prochaine mission avec « Y aller », puis l'activité récente. Sur ordinateur : une grille bento.
  * Tant que le dossier n'est pas validé, une carte d'étapes dit ce qui manque.
  */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ClipboardText, Hammer, Lightning, Storefront, Wallet } from '@phosphor-icons/react'
+import { ClipboardText, Hammer, Lightning, Wallet } from '@phosphor-icons/react'
 
 import { METIERS } from '@/api/demandes'
 import { messageErreur } from '@/api/erreurs'
 import { requeteOpportunites } from '@/api/opportunites'
-import { requeteActivite, requeteMonProfil } from '@/api/profil-prestataire'
+import { type ActivitePrestataire, requeteActivite, requeteMonProfil } from '@/api/profil-prestataire'
 import {
   missionActive,
   requeteMissions,
@@ -22,7 +24,15 @@ import {
 } from '@/api/reparateur'
 import type { MonCompte } from '@/api/types'
 import { CarteHero } from '@/composants/CarteHero'
-import { GraphiqueBarres } from '@/composants/GraphiqueBarres'
+import { Anneaux } from '@/composants/graphiques/Anneaux'
+import { CarteGraphique } from '@/composants/graphiques/CarteGraphique'
+import { ChiffreAnime } from '@/composants/graphiques/ChiffreAnime'
+import { fraction } from '@/composants/graphiques/geometrie'
+import { Jauge } from '@/composants/graphiques/Jauge'
+import { RadarGraphique } from '@/composants/graphiques/RadarGraphique'
+import { Rosace } from '@/composants/graphiques/Rosace'
+import { SqueletteGraphique } from '@/composants/graphiques/SqueletteGraphique'
+import { TEINTES } from '@/composants/teintes'
 import { PastilleUrgence } from '@/composants/PastilleUrgence'
 import { TuileMetier } from '@/composants/TuileMetier'
 import { GrilleWidgets, Widget } from '@/composants/Widget'
@@ -33,7 +43,17 @@ import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
 import { Pastille } from '@/composants/ui/pastille'
 import { libelleCommune } from '@/lib/geo/useCommuneProche'
 
-import { construireActivite, estAujourdhui, grouperParPeriode, serieGains, titreProchaine } from './activite'
+import {
+  axesProfil,
+  BADGES_MAX,
+  construireActivite,
+  estAujourdhui,
+  grouperParPeriode,
+  moisEtRecord,
+  serieGains,
+  tauxReponse,
+  titreProchaine,
+} from './activite'
 import { Disponibilite } from './Disponibilite'
 import { EtapesValidation } from './EtapesValidation'
 import { libelleDistance } from './filtres-opportunites'
@@ -43,11 +63,14 @@ import { PleineLargeur } from './PleineLargeur'
 import { distanceMission } from './proximite'
 
 const nombre = new Intl.NumberFormat('fr-FR')
-const formatGains = (n: number) => `${nombre.format(n)} F`
+const formatGains = (n: number) => `${nombre.format(n).replace(/\u202f/g, '\u00a0')}\u00a0F`
 /** « … » pendant le chargement, « – » sans réponse : jamais un faux zéro. */
 const compteur = (requete: { data: unknown; isPending: boolean }, n: number) =>
   requete.data !== undefined ? n : requete.isPending ? '…' : '–'
 const lienTout = 'text-[15px] font-semibold text-primary hover:opacity-80'
+
+const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 })
+const gainsCompacts = (n: number) => `${compact.format(n).replace(/\u202f/g, '\u00a0')}\u00a0F`
 
 function HeroGains() {
   const { data, isPending } = useQuery(requeteActivite)
@@ -56,7 +79,16 @@ function HeroGains() {
     <CarteHero
       className="h-full"
       titre="Gains du mois"
-      valeur={isPending ? '…' : formatGains(gainsDuMois)}
+      valeur={
+        isPending ? (
+          <span
+            className="inline-block h-11 w-40 animate-pulse rounded-xl bg-white/20 align-middle"
+            aria-label="Chargement…"
+          />
+        ) : (
+          <ChiffreAnime valeur={gainsDuMois} format={formatGains} />
+        )
+      }
       sousTitre={isPending ? undefined : `${missionsDuMois} mission${missionsDuMois > 1 ? 's' : ''} ce mois-ci`}
       enTete={
         <Link
@@ -66,31 +98,80 @@ function HeroGains() {
           Détail
         </Link>
       }
-    >
-      {donnees.length > 0 && (
-        <>
-          {/* Plus haut sur ordinateur, où le héros a la hauteur des quatre widgets. */}
-          <div className="@4xl:hidden">
-            <GraphiqueBarres
-              donnees={donnees}
-              variante="sombre"
-              titre="Gains par mois"
-              format={formatGains}
-              hauteur={72}
-            />
-          </div>
-          <div className="hidden @4xl:block">
-            <GraphiqueBarres
-              donnees={donnees}
-              variante="sombre"
-              titre="Gains par mois"
-              format={formatGains}
-              hauteur={165}
-            />
-          </div>
-        </>
-      )}
-    </CarteHero>
+      cote={
+        donnees.length > 0 ? (
+          <Rosace donnees={donnees} variante="sombre" titre="Gains par mois" format={gainsCompacts} />
+        ) : undefined
+      }
+    />
+  )
+}
+
+/** Les anneaux du mois : missions et gains comparés au meilleur mois, badges de confiance, note. */
+function AnneauxDuMois({
+  activite,
+  badges,
+}: {
+  activite: ActivitePrestataire | null | undefined
+  badges: number | undefined
+}) {
+  if (activite === undefined || badges === undefined) {
+    return (
+      <CarteGraphique titre="Mon mois">
+        <SqueletteGraphique />
+      </CarteGraphique>
+    )
+  }
+  const mois = moisEtRecord(activite)
+  const note = activite?.note ?? null
+  return (
+    <CarteGraphique titre="Mon mois" retard={60}>
+      <Anneaux
+        titre="Mon mois"
+        note="Missions et gains : comparés à votre meilleur mois."
+        centre={
+          <>
+            <ChiffreAnime valeur={mois.missions} className="text-[22px] leading-none font-extrabold tracking-tight" />
+            <span className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+              mission{mois.missions > 1 ? 's' : ''}
+            </span>
+          </>
+        }
+        anneaux={[
+          {
+            libelle: 'Missions',
+            part: fraction(mois.missions, mois.recordMissions),
+            couleur: TEINTES.bleu.teinte,
+            valeur: `${mois.missions}`,
+            lien: { to: '/reparateur/missions' },
+          },
+          {
+            libelle: 'Gains',
+            part: fraction(mois.gains, mois.recordGains),
+            couleur: TEINTES.vert.teinte,
+            valeur: gainsCompacts(mois.gains),
+            lien: { to: '/reparateur/paiements' },
+          },
+          {
+            libelle: 'Confiance',
+            part: fraction(badges, BADGES_MAX),
+            couleur: TEINTES.violet.teinte,
+            valeur: `${badges}/${BADGES_MAX}`,
+            lien: { to: '/reparateur/profil' },
+          },
+          ...(note === null
+            ? []
+            : [
+                {
+                  libelle: 'Note',
+                  part: fraction(note, 5),
+                  couleur: TEINTES.jaune.teinte,
+                  valeur: `${note.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}/5`,
+                },
+              ]),
+        ]}
+      />
+    </CarteGraphique>
   )
 }
 
@@ -102,6 +183,8 @@ export function TableauReparateur({ moi }: { moi: MonCompte }) {
   const paiements = useQuery({ ...requetePaiements, enabled: valide })
   const opportunites = useQuery({ ...requeteOpportunites, enabled: valide })
   const profil = useQuery(requeteMonProfil)
+  const activite = useQuery(requeteActivite)
+  const reponses = offres.data ? tauxReponse(offres.data) : undefined
 
   const aChiffrer = (offres.data ?? []).filter((o) => o.peut_repondre)
   const aVenir = (missions.data ?? [])
@@ -130,8 +213,8 @@ export function TableauReparateur({ moi }: { moi: MonCompte }) {
         <h1 className="text-[32px] leading-tight font-bold tracking-tight">{prenom}</h1>
       </header>
 
-      <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-12 @4xl:gap-6">
-        <div className="@4xl:col-span-7">
+      <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-12 @4xl:gap-6">
+        <div className="animate-apparition @4xl:col-span-7">
           <HeroGains />
         </div>
 
@@ -139,7 +222,15 @@ export function TableauReparateur({ moi }: { moi: MonCompte }) {
           {sansPosition && <InvitationPosition />}
           <Disponibilite />
           {valide ? (
-            <GrilleWidgets colonnes={2}>
+            <AnneauxDuMois activite={activite.data?.prestataire} badges={profil.data?.badges.length} />
+          ) : (
+            <EtapesValidation />
+          )}
+        </div>
+
+        {valide && (
+          <div className="@4xl:col-span-12">
+            <GrilleWidgets colonnes={reponses ? 4 : 2} className={reponses ? undefined : 'lg:grid-cols-3'}>
               <Widget
                 icone={Lightning}
                 teinte="orange"
@@ -160,23 +251,29 @@ export function TableauReparateur({ moi }: { moi: MonCompte }) {
               <Widget
                 icone={Wallet}
                 teinte="vert"
-                valeur={reste === undefined ? '–' : formatGains(reste)}
+                valeur={reste === undefined ? (paiements.isPending ? '…' : '–') : formatGains(reste)}
                 libelle="Paiements à recevoir"
                 lien={{ to: '/reparateur/paiements' }}
               />
-              <Widget
-                icone={Storefront}
-                teinte="violet"
-                valeur={profil.data ? `${profil.data.badges.length}/5` : '–'}
-                libelle="Mon profil"
-                sousTitre="badges de confiance"
-                lien={{ to: '/reparateur/profil' }}
-              />
+              {reponses && (
+                <Widget
+                  valeur={`${Math.round(fraction(reponses.repondues, reponses.total) * 100)} %`}
+                  libelle="Réponses aux demandes de prix"
+                  sousTitre={`${reponses.repondues} sur ${reponses.total}`}
+                  enTete={
+                    <Jauge
+                      part={fraction(reponses.repondues, reponses.total)}
+                      couleur={TEINTES.indigo.teinte}
+                      resume={`Taux de réponse aux demandes de prix : ${reponses.repondues} sur ${reponses.total}`}
+                      epaisseur={26}
+                      className="-mt-1 -mr-1 ml-auto w-14"
+                    />
+                  }
+                />
+              )}
             </GrilleWidgets>
-          ) : (
-            <EtapesValidation />
-          )}
-        </div>
+          </div>
+        )}
 
         {erreur && !offres.data && !missions.data && (
           <div className="@4xl:col-span-12">
@@ -251,6 +348,18 @@ export function TableauReparateur({ moi }: { moi: MonCompte }) {
 
         {valide && (
           <div className="space-y-4 @4xl:col-span-5">
+            <CarteGraphique
+              titre="Mon profil"
+              sousTitre="Une toile bien remplie rassure les clients."
+              lien={{ to: '/reparateur/profil' }}
+              retard={120}
+            >
+              {profil.data ? (
+                <RadarGraphique titre="Mon profil" couleur={TEINTES.violet.teinte} axes={axesProfil(profil.data)} />
+              ) : (
+                <SqueletteGraphique forme="radar" lignes={0} />
+              )}
+            </CarteGraphique>
             {!historiquePret && <Chargement lignes={2} />}
             {historiquePret && historique.length === 0 && (
               <EtatVide icone={ClipboardText} titre="Rien pour l’instant." texte="Votre activité s’affichera ici." />

@@ -30,6 +30,7 @@ import { GrandTitre } from '@/composants/ui/grand-titre'
 import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
 import { Pastille } from '@/composants/ui/pastille'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
+import { MOYENS_PAIEMENT } from '@/api/paiements'
 import { formaterTelephone } from '@/lib/formats'
 import { COMMUNES, COMMUNES_ABIDJAN } from '@/lib/validation'
 
@@ -273,8 +274,12 @@ export function EditionProfil({ moi }: { moi: MonCompte }) {
                 <LigneListe
                   icone={DeviceMobile}
                   teinte="vert"
-                  titre="Numéro Mobile Money"
-                  sousTitre="Pour recevoir vos gains"
+                  titre="Mes paiements"
+                  sousTitre={
+                    moi.reparateur?.moyen_paiement
+                      ? `Sur ${MOYENS_PAIEMENT[moi.reparateur.moyen_paiement]}`
+                      : 'Choisir où recevoir vos gains'
+                  }
                   valeur={moi.reparateur?.numero_paiement ? formaterTelephone(moi.reparateur.numero_paiement) : '—'}
                   lien={{ to: '/reparateur/numero-paiement' }}
                 />
