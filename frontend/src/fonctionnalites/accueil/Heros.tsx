@@ -51,7 +51,7 @@ export function Heros() {
   return (
     <section aria-labelledby="titre-accueil" className="px-3 sm:px-6">
       <div className="accueil-heros relative mx-auto max-w-6xl overflow-hidden rounded-[32px] text-white shadow-[0_24px_60px_-30px_rgb(226_27_35/0.7)] lg:rounded-[40px]">
-        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pt-7 sm:px-10 sm:pt-10 lg:grid-cols-2 lg:items-center lg:gap-6 lg:py-14 lg:pr-8 lg:pl-14">
+        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pt-7 pb-12 sm:px-10 sm:pt-10 sm:pb-16 lg:grid-cols-2 lg:items-center lg:gap-6 lg:pt-14 lg:pb-24 lg:pr-8 lg:pl-14">
           <div className="accueil-arrivee">
             <Pastille />
             <h1
@@ -101,7 +101,7 @@ const ANNEAUX = [100, 74, 48] as const
 /** Le radar, décoratif : cercles, faisceau, ondes, et les pros qui apparaissent un à un. */
 function ApercuRadar() {
   return (
-    <figure className="relative mx-auto w-full max-w-[340px] pt-6 pb-8 sm:max-w-[400px] lg:max-w-[460px] lg:py-0">
+    <figure className="relative mx-auto w-full max-w-[290px] pt-5 pb-8 sm:max-w-[400px] lg:max-w-[460px] lg:py-0">
       <div className="relative aspect-square" aria-hidden>
         {ANNEAUX.map((taille) => (
           <span

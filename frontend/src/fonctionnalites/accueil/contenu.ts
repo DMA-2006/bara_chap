@@ -2,6 +2,8 @@
 import { CheckCircle, Crosshair, type Icon, Megaphone, Password, ShieldCheck, Wallet } from '@phosphor-icons/react'
 
 import { type Metier, METIERS } from '@/api/demandes'
+import type { Commune } from '@/api/types'
+import { COMMUNES_ABIDJAN } from '@/lib/validation'
 
 export const TOUS_LES_METIERS = Object.keys(METIERS) as Metier[]
 
@@ -54,3 +56,27 @@ export const POINTS_RADAR: readonly { metier: Metier; x: number; y: number }[] =
   { metier: 'peinture', x: 16, y: 68 },
   { metier: 'informatique', x: 60, y: 86 },
 ]
+
+/** Les communes d'Abidjan, puis les grandes villes de l'intérieur : 14 chacune (2 rangées de 7). */
+export const LIEUX: Readonly<Record<'abidjan' | 'interieur', readonly Commune[]>> = {
+  abidjan: [...COMMUNES_ABIDJAN, 'grand_bassam'],
+  interieur: [
+    'yamoussoukro',
+    'bouake',
+    'san_pedro',
+    'daloa',
+    'korhogo',
+    'man',
+    'gagnoa',
+    'abengourou',
+    'divo',
+    'seguela',
+    'odienne',
+    'bondoukou',
+    'soubre',
+    'assinie',
+  ],
+}
+
+/** Les couleurs des pastilles de lieu, en rotation (assez sombres pour une icône blanche). */
+export const COULEURS_LIEUX = ['#E21B23', '#0A84FF', '#E8590C', '#2CA94B', '#5E5CE6', '#00A69E', '#AF52DE'] as const

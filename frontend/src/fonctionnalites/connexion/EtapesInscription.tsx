@@ -21,7 +21,7 @@ import { type Metier, METIERS } from '@/api/demandes'
 import type { TypeCompte } from '@/api/inscription'
 import type { Commune } from '@/api/types'
 import type { Teinte } from '@/composants/teintes'
-import { RangeeOperateurs } from '@/composants/Operateurs'
+import { ChoixOperateur } from '@/composants/Operateurs'
 import { TuileIcone } from '@/composants/TuileIcone'
 import { TuileMetier } from '@/composants/TuileMetier'
 import { Cases } from '@/composants/ui/cases'
@@ -398,6 +398,7 @@ export function EtapePaiement({ saisie, onSuivant, onRetour }: PropsEtape) {
     resolver: zodResolver(schema),
     defaultValues: {
       numero_paiement: saisie.numero_paiement,
+      moyen_paiement: saisie.moyen_paiement,
       reference_nom: saisie.reference_nom,
       reference_telephone: saisie.reference_telephone,
     },
@@ -413,7 +414,11 @@ export function EtapePaiement({ saisie, onSuivant, onRetour }: PropsEtape) {
       onRetour={() => onRetour?.(formulaire.getValues())}
       onSubmit={(e) => void formulaire.handleSubmit(onSuivant)(e)}
     >
-      <RangeeOperateurs titre="Recevez vos gains sur" />
+      <Controller
+        control={formulaire.control}
+        name="moyen_paiement"
+        render={({ field }) => <ChoixOperateur valeur={field.value} surChoix={field.onChange} />}
+      />
       <Champ
         libelle="Numéro Mobile Money"
         type="tel"

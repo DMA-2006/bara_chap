@@ -124,16 +124,31 @@ describe('règles des étapes', () => {
 
   it('accepte un paiement et une référence vides, refuse une référence à moitié ou soi-même', () => {
     const schema = schemaPaiement({ telephone: '07 00 00 00 00' })
-    expect(schema.safeParse({ numero_paiement: '', reference_nom: '', reference_telephone: '' }).success).toBe(true)
     expect(
-      messages(schema.safeParse({ numero_paiement: '12', reference_nom: 'Konan', reference_telephone: '' })),
+      schema.safeParse({ moyen_paiement: null, numero_paiement: '', reference_nom: '', reference_telephone: '' })
+        .success,
+    ).toBe(true)
+    expect(
+      messages(
+        schema.safeParse({
+          moyen_paiement: null,
+          numero_paiement: '12',
+          reference_nom: 'Konan',
+          reference_telephone: '',
+        }),
+      ),
     ).toEqual({
       numero_paiement: 'Numéro Mobile Money ivoirien attendu',
       reference_telephone: 'Indiquez aussi son téléphone',
     })
     expect(
       messages(
-        schema.safeParse({ numero_paiement: '', reference_nom: 'Konan', reference_telephone: '+2250700000000' }),
+        schema.safeParse({
+          moyen_paiement: null,
+          numero_paiement: '',
+          reference_nom: 'Konan',
+          reference_telephone: '+2250700000000',
+        }),
       ),
     ).toEqual({ reference_telephone: 'La référence doit être une autre personne que vous' })
   })

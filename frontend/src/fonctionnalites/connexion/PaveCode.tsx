@@ -57,7 +57,8 @@ export function PaveCode({
   }, [])
 
   return (
-    <div className="space-y-7">
+    // `data-mot-de-passe` : la mascotte des pages d'accès ne regarde pas le code.
+    <div className="space-y-7" data-mot-de-passe="cache">
       <div role="group" aria-label={libelle} className="space-y-3">
         <div className="flex justify-center gap-4" aria-hidden>
           {Array.from({ length: longueur }, (_, i) => {

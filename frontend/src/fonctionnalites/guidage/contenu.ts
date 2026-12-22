@@ -115,6 +115,9 @@ export const QUESTIONS_AIDE: Readonly<Record<ModeGuide | 'equipe', readonly Ques
   ],
 }
 
+/** L'adresse e-mail professionnelle de BARA'CHAP, pour nous écrire. */
+export const COURRIEL_CONTACT = 'direction@barachap.com'
+
 /** Le numéro de l'assistance BARA'CHAP (facultatif, `VITE_CONTACT_TELEPHONE`, ex. +2250700000000). */
 export function telephoneAssistance(): string | null {
   const brut = import.meta.env.VITE_CONTACT_TELEPHONE?.replace(/[^\d+]/g, '') ?? ''

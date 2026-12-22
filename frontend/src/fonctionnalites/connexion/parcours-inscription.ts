@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { Metier } from '@/api/demandes'
 import { ErreurApi } from '@/api/erreurs'
 import type { CorpsCreationCompte, TypeCompte } from '@/api/inscription'
-import type { Commune } from '@/api/types'
+import type { Commune, Schema } from '@/api/types'
 import {
   champCommune,
   champCourriel,
@@ -38,6 +38,8 @@ export type Saisie = {
   metiers: Metier[]
   communes: Commune[]
   numero_paiement: string
+  /** L'application qui reçoit les gains ; vide : non précisée. */
+  moyen_paiement: Schema<'MoyenMobile'> | null
   reference_nom: string
   reference_telephone: string
   code_secret: string
@@ -59,6 +61,7 @@ export function saisieInitiale({ prestataire = false }: { prestataire?: boolean 
     metiers: [],
     communes: [],
     numero_paiement: '',
+    moyen_paiement: null,
     reference_nom: '',
     reference_telephone: '',
     code_secret: '',
@@ -131,6 +134,7 @@ export function schemaPaiement({ telephone }: Pick<Saisie, 'telephone'>) {
   return z
     .object({
       numero_paiement: z.string().trim(),
+      moyen_paiement: z.enum(['wave', 'orange_money', 'mtn_money', 'moov_money']).nullable(),
       reference_nom: z.string().trim().max(120, { error: 'Le nom : 120 caractères au plus' }),
       reference_telephone: z.string().trim(),
     })
@@ -203,6 +207,7 @@ export function corpsCreation(saisie: Saisie, jetonInscription: string): CorpsCr
     corps.communes = saisie.communes
     // Vide : le back paie sur le numéro de téléphone.
     if (saisie.numero_paiement.trim()) corps.numero_paiement = telephone(saisie.numero_paiement)
+    if (saisie.moyen_paiement) corps.moyen_paiement = saisie.moyen_paiement
     if (saisie.reference_nom.trim() && saisie.reference_telephone.trim()) {
       corps.reference_nom = saisie.reference_nom.trim()
       corps.reference_telephone = telephone(saisie.reference_telephone)
@@ -224,6 +229,7 @@ const ETAPE_DU_CHAMP: Readonly<Record<string, NomEtape>> = {
   metiers: 'services',
   communes: 'services',
   numero_paiement: 'paiement',
+  moyen_paiement: 'paiement',
   reference_nom: 'paiement',
   reference_telephone: 'paiement',
   code_secret: 'code_secret',

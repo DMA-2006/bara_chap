@@ -1,7 +1,9 @@
 /**
  * Page d'accueil publique (direction v5) : un écran d'application plutôt qu'un site vitrine.
- * En-tête léger, héros sur le dégradé de la marque avec l'aperçu du radar, services en tuiles
- * colorées façon iOS, trois étapes, trois pastilles de confiance, appel final, pied compact.
+ * En-tête léger, héros sur le dégradé de la marque avec l'aperçu du radar, carte de recherche
+ * (service + lieu), tuiles des communes et des villes, services en tuiles colorées façon iOS,
+ * trois étapes, confiance, installation, appel final, pied compact. Chaque bloc apparaît en
+ * douceur au défilement.
  * Sur ordinateur, le même univers en deux colonnes et en grilles larges.
  */
 import './accueil.css'
@@ -14,21 +16,42 @@ import { Logo } from '@/composants/Logo'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { cn } from '@/lib/utils'
 
+import { Apparition } from './Apparition'
 import { useCibles } from './cibles'
 import { Heros, ID_ACTIONS } from './Heros'
+import { SectionInstaller } from './Installer'
 import { PiedDePage } from './PiedDePage'
+import { CarteRecherche } from './Recherche'
 import { AppelFinal, ID_APPEL_FINAL, SectionConfiance, SectionEtapes, SectionServices } from './Sections'
+import { SectionVilles } from './Villes'
 
 export function PageAccueil() {
   return (
     <div className="min-h-dvh overflow-x-clip bg-background text-foreground">
       <EnTete />
-      <main className="space-y-10 pt-2 pb-12 sm:space-y-14 sm:pt-4 sm:pb-16">
+      <main className="pt-2 pb-12 sm:pt-4 sm:pb-16">
         <Heros />
-        <SectionServices />
-        <SectionEtapes />
-        <SectionConfiance />
-        <AppelFinal />
+        <CarteRecherche />
+        <div className="mt-10 space-y-11 sm:mt-14 sm:space-y-16">
+          <Apparition>
+            <SectionVilles />
+          </Apparition>
+          <Apparition>
+            <SectionServices />
+          </Apparition>
+          <Apparition>
+            <SectionEtapes />
+          </Apparition>
+          <Apparition>
+            <SectionConfiance />
+          </Apparition>
+          <Apparition>
+            <SectionInstaller />
+          </Apparition>
+          <Apparition>
+            <AppelFinal />
+          </Apparition>
+        </div>
       </main>
       <PiedDePage />
       <BarreAction />

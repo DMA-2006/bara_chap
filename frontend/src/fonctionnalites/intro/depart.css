@@ -1,0 +1,65 @@
+/*
+ * Les animations de l'écran de départ : les cartes tombent l'une après l'autre en pivotant,
+ * flottent doucement, puis le texte monte. Transform et
+ * opacity seulement ; « mouvement réduit » coupe tout.
+ */
+.depart-fond {
+  animation: depart-fond 0.7s ease-out both;
+}
+@keyframes depart-fond {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+}
+
+.depart-carte {
+  animation: depart-carte 0.8s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  animation-delay: calc(0.15s + var(--rang, 0) * 0.22s);
+}
+@keyframes depart-carte {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.85) rotate(-12deg);
+  }
+}
+
+.depart-flotte {
+  animation: depart-flotte 5s ease-in-out infinite;
+  animation-delay: calc(var(--rang, 0) * -2.5s);
+}
+@keyframes depart-flotte {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+.depart-texte > *,
+.depart-actions {
+  animation: depart-monte 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.depart-texte > :nth-child(1) {
+  animation-delay: 0.5s;
+}
+.depart-texte > :nth-child(2) {
+  animation-delay: 0.62s;
+}
+.depart-actions {
+  animation-delay: 0.75s;
+}
+@keyframes depart-monte {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .depart-fond,
+  .depart-carte,
+  .depart-flotte,
+  .depart-texte > *,
+  .depart-actions {
+    animation: none;
+  }
+}

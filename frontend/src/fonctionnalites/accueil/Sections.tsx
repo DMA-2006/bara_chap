@@ -4,7 +4,7 @@
  */
 import { ArrowRight, Briefcase, MagnifyingGlass } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import { type Metier, METIERS } from '@/api/demandes'
 import { styleMetier } from '@/composants/icones-metiers'
@@ -27,6 +27,9 @@ const LIBELLE_COURT: Partial<Record<Metier, string>> = {
   videosurveillance: 'Vidéo\u00adsurveillance',
   demenagement: 'Démé\u00adnagement',
 }
+
+/** Au téléphone, un nom plus court quand le long ne tient pas sur deux lignes. */
+const LIBELLE_TELEPHONE: Partial<Record<Metier, string>> = { groupe_electrogene: 'Électro\u00adgène' }
 
 /** L'identifiant de l'appel final, que la barre d'action mobile surveille. */
 export const ID_APPEL_FINAL = 'appel-final'
@@ -58,7 +61,7 @@ function Carre({ couleur, children, className }: { couleur: string; children: Re
 }
 
 export function SectionServices() {
-  const { besoin } = useCibles()
+  const { rechercher } = useCibles()
   return (
     <section aria-labelledby="services-titre" className={CONTENEUR}>
       <TitreSection id="services-titre">Tous les services</TitreSection>
@@ -68,12 +71,14 @@ export function SectionServices() {
           'grid grid-cols-4 gap-x-1 gap-y-3 px-2 py-5 sm:grid-cols-6 sm:px-5 sm:py-7 lg:grid-cols-9 lg:gap-y-7',
         )}
       >
-        {TOUS_LES_METIERS.map((metier) => {
+        {TOUS_LES_METIERS.map((metier, rang) => {
           const { icone: Pictogramme } = styleMetier(metier)
+          const { lien, onClick } = rechercher({ metier })
           return (
-            <li key={metier} className="min-w-0">
+            <li key={metier} className="apparition-enfant min-w-0" style={{ '--rang': rang } as CSSProperties}>
               <Link
-                {...besoin}
+                {...lien}
+                onClick={onClick}
                 className="group flex flex-col items-center gap-2 rounded-2xl px-0.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <Carre
@@ -83,7 +88,14 @@ export function SectionServices() {
                   <Pictogramme weight="fill" className="size-7 sm:size-8" aria-hidden />
                 </Carre>
                 <span className="line-clamp-2 min-h-[2lh] w-full text-center text-[11.5px] min-[380px]:text-[12px] leading-tight font-semibold sm:text-[13px]">
-                  {LIBELLE_COURT[metier] ?? METIERS[metier]}
+                  {LIBELLE_TELEPHONE[metier] ? (
+                    <>
+                      <span className="sm:hidden">{LIBELLE_TELEPHONE[metier]}</span>
+                      <span className="hidden sm:inline">{LIBELLE_COURT[metier] ?? METIERS[metier]}</span>
+                    </>
+                  ) : (
+                    (LIBELLE_COURT[metier] ?? METIERS[metier])
+                  )}
                 </span>
               </Link>
             </li>
@@ -98,16 +110,32 @@ export function SectionEtapes() {
   return (
     <section aria-labelledby="etapes-titre" className={CONTENEUR}>
       <TitreSection id="etapes-titre">Comment ça marche</TitreSection>
-      <ol className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+      <ol className={cn(CARTE, 'relative grid gap-0 px-4 py-2 lg:grid-cols-3 lg:gap-6 lg:px-8 lg:py-9')}>
+        {/* Le fil qui relie les étapes : vertical au téléphone, horizontal sur ordinateur. */}
+        <span
+          aria-hidden
+          className="absolute top-12 bottom-12 left-[47px] w-0 border-l-2 border-dashed border-border lg:top-[74px] lg:right-[16.6%] lg:bottom-auto lg:left-[16.6%] lg:h-0 lg:w-auto lg:border-t-2 lg:border-l-0"
+        />
         {ETAPES.map(({ icone: Pictogramme, couleur, titre, texte }, rang) => (
-          <li key={titre} className={cn(CARTE, 'flex items-center gap-4 p-4 lg:gap-5 lg:p-6')}>
-            <Carre couleur={couleur} className="size-14 lg:size-16">
-              <Pictogramme weight="fill" className="size-7 lg:size-8" aria-hidden />
-            </Carre>
+          <li
+            key={titre}
+            className="apparition-enfant relative flex items-center gap-4 py-3.5 lg:flex-col lg:gap-4 lg:py-0 lg:text-center"
+            style={{ '--rang': rang * 2 } as CSSProperties}
+          >
+            <span className="relative shrink-0">
+              <Carre
+                couleur={couleur}
+                className="size-[62px] rounded-[20px] shadow-[0_10px_22px_-12px_rgb(0_0_0/0.5)] ring-4 ring-card lg:size-[76px] lg:rounded-[24px]"
+              >
+                <Pictogramme weight="fill" className="size-8 lg:size-9" aria-hidden />
+              </Carre>
+              <span className="absolute -top-1.5 -right-1.5 flex size-7 items-center justify-center rounded-full bg-encre text-[13px] font-extrabold text-white ring-[3px] ring-card">
+                {rang + 1}
+              </span>
+            </span>
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-muted-foreground">Étape {rang + 1}</p>
               <h3 className="text-[18px] leading-tight font-bold tracking-tight lg:text-[20px]">{titre}</h3>
-              <p className="mt-0.5 text-[14px] text-muted-foreground">{texte}</p>
+              <p className="mt-0.5 text-[14px] text-muted-foreground lg:text-[15px]">{texte}</p>
             </div>
           </li>
         ))}
@@ -121,11 +149,13 @@ export function SectionConfiance() {
     <section aria-labelledby="confiance-titre" className={CONTENEUR}>
       <TitreSection id="confiance-titre">En toute confiance</TitreSection>
       <ul className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        {CONFIANCE.map(({ icone: Pictogramme, couleur, titre, texte }) => (
+        {CONFIANCE.map(({ icone: Pictogramme, couleur, titre, texte }, rang) => (
           <li
             key={titre}
+            style={{ '--rang': rang } as CSSProperties}
             className={cn(
               CARTE,
+              'apparition-enfant',
               'flex flex-col items-center gap-2.5 px-2 py-4 text-center sm:flex-row sm:gap-4 sm:p-5 sm:text-left',
             )}
           >

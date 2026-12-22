@@ -1,11 +1,11 @@
 /** Les dernières étapes de l'inscription : le code secret, l'e-mail confirmé, puis la bienvenue. */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle, EnvelopeSimple, LockKey } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
-import { CocheAnimee } from '@/composants/CocheAnimee'
+import { Gardien } from '@/composants/gardien/Gardien'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { Champ } from '@/composants/ui/champ'
@@ -18,6 +18,7 @@ import { CodeEnvoye, RenvoiCode } from './code-par-courriel'
 import { PaveCode } from './PaveCode'
 import { type PropsEtape, refusCodeSecret, type Saisie } from './parcours-inscription'
 import { classesChampCode } from './styles'
+import './bienvenue.css'
 
 export function EtapeCodeSecret({ onSuivant, onRetour }: PropsEtape) {
   const [premier, setPremier] = useState<string | null>(null)
@@ -169,14 +170,16 @@ export function EtapeVerification({
   )
 }
 
-/** Les petits ronds de couleur qui entourent la coche de bienvenue. */
+/** Quelques confettis aux couleurs de la marque, qui tombent une seule fois. */
 const CONFETTIS = [
-  { position: 'top-1 left-6', couleur: 'bg-primary', delai: '0.35s' },
-  { position: 'top-0 right-9', couleur: 'bg-[#FFB800]', delai: '0.42s' },
-  { position: 'top-12 right-0', couleur: 'bg-[#0A84FF]', delai: '0.5s' },
-  { position: 'bottom-3 right-5', couleur: 'bg-[#AF52DE]', delai: '0.38s' },
-  { position: 'bottom-1 left-9', couleur: 'bg-[#34C759]', delai: '0.46s' },
-  { position: 'top-16 left-0', couleur: 'bg-[#FF8A1F]', delai: '0.54s' },
+  { gauche: '8%', couleur: 'bg-marque-1', delai: 0, tour: 1 },
+  { gauche: '18%', couleur: 'bg-[#FFC53D]', delai: 0.25, tour: -1 },
+  { gauche: '30%', couleur: 'bg-marque-3', delai: 0.1, tour: 1 },
+  { gauche: '42%', couleur: 'bg-white', delai: 0.4, tour: -1 },
+  { gauche: '55%', couleur: 'bg-marque-2', delai: 0.05, tour: 1 },
+  { gauche: '66%', couleur: 'bg-[#FFC53D]', delai: 0.32, tour: -1 },
+  { gauche: '78%', couleur: 'bg-marque-1', delai: 0.15, tour: 1 },
+  { gauche: '90%', couleur: 'bg-marque-3', delai: 0.45, tour: -1 },
 ] as const
 
 const ETAPES_PRESTATAIRE = [
@@ -185,6 +188,10 @@ const ETAPES_PRESTATAIRE = [
   'Les clients arrivent',
 ]
 
+/**
+ * La fin de l'inscription, en pop-up : le Gardien saute de joie au-dessus de la carte et
+ * souhaite la bienvenue dans sa bulle, quelques confettis tombent, un seul bouton pour entrer.
+ */
 export function EcranBienvenue({
   saisie,
   enCours,
@@ -197,45 +204,65 @@ export function EcranBienvenue({
   const prenom = saisie.nom.trim().split(/\s+/)[0] ?? ''
   const libelle = saisie.client ? 'Accéder à mon espace' : 'Compléter mon dossier'
   return (
-    <section className="animate-apparition space-y-7 pt-2 text-center" aria-labelledby="bienvenue">
-      <div className="relative mx-auto flex size-36 items-center justify-center">
-        <span aria-hidden className="absolute inset-3 rounded-full bg-succes/10" />
-        {CONFETTIS.map(({ position, couleur, delai }) => (
-          <span
-            key={position}
-            aria-hidden
-            className={cn('absolute size-2.5 animate-ressort rounded-full', position, couleur)}
-            style={{ animationDelay: delai }}
-          />
-        ))}
-        <CocheAnimee taille={88} libelle="Compte créé" />
-      </div>
-      <div className="space-y-2">
-        <h2 id="bienvenue" className="text-[30px] leading-tight font-bold tracking-tight">
-          Bienvenue{prenom ? `, ${prenom}` : ''} !
-        </h2>
-        <p className="text-[15px] text-muted-foreground">
-          {saisie.client ? 'Votre compte est prêt. Dites-nous ce qu’il vous faut.' : 'Votre compte est prêt.'}
-        </p>
-      </div>
-      {saisie.prestataire && (
-        <div className="space-y-4 rounded-2xl bg-muted/50 p-5 text-left">
-          <Pastille ton="attention">Prestataire en attente de validation</Pastille>
-          <ol className="space-y-3">
-            {ETAPES_PRESTATAIRE.map((texte, i) => (
-              <li key={texte} className="flex items-center gap-3 text-[15px] font-medium">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-white tabular-nums">
-                  {i + 1}
-                </span>
-                {texte}
-              </li>
-            ))}
-          </ol>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bienvenue"
+      className="bienvenue-voile fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-[rgb(70_10_10/0.5)] p-3 backdrop-blur-md sm:items-center"
+    >
+      {CONFETTIS.map(({ gauche, couleur, delai, tour }) => (
+        <span
+          key={gauche}
+          aria-hidden
+          className={cn('bienvenue-confetti absolute -top-4 h-3.5 w-2 rounded-[2px]', couleur)}
+          style={{ left: gauche, animationDelay: `${0.5 + delai}s`, '--tour': tour } as CSSProperties}
+        />
+      ))}
+
+      <section className="bienvenue-carte relative w-full max-w-md rounded-[32px] bg-card px-6 pt-24 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-flottant">
+        {/* Le Gardien passe au-dessus de la carte, sa bulle au-dessus de lui. */}
+        <div className="absolute inset-x-0 -top-28 flex flex-col items-center">
+          <h2
+            id="bienvenue"
+            className="bienvenue-bulle relative rounded-2xl bg-white px-4 py-2 text-[20px] font-extrabold tracking-tight text-foreground shadow-[0_12px_28px_-12px_rgb(0_0_0/0.45)] after:absolute after:-bottom-1.5 after:left-1/2 after:size-3 after:-translate-x-1/2 after:rotate-45 after:bg-white"
+          >
+            Bienvenue{prenom ? `, ${prenom}` : ''} !
+          </h2>
+          <Gardien humeur="content" className="-mt-1 size-36" />
         </div>
-      )}
-      <Bouton taille="grande" className="w-full" onClick={onContinuer} disabled={enCours}>
-        {enCours ? 'Ouverture…' : libelle}
-      </Bouton>
-    </section>
+
+        <p className="text-[16px] leading-relaxed text-pretty text-muted-foreground">
+          {saisie.client
+            ? 'Votre compte est prêt. Dites-nous ce qu’il vous faut, on s’occupe du reste.'
+            : 'Votre compte est prêt. Encore une étape avant vos premiers clients.'}
+        </p>
+
+        {saisie.prestataire && (
+          <div className="mt-5 space-y-4 rounded-2xl bg-muted/50 p-5 text-left">
+            <Pastille ton="attention">Prestataire en attente de validation</Pastille>
+            <ol className="space-y-3">
+              {ETAPES_PRESTATAIRE.map((texte, i) => (
+                <li key={texte} className="flex items-center gap-3 text-[15px] font-medium">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-white tabular-nums">
+                    {i + 1}
+                  </span>
+                  {texte}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        <Bouton
+          variante="marque"
+          taille="grande"
+          className="mt-6 h-14 w-full rounded-full text-[17px]"
+          onClick={onContinuer}
+          disabled={enCours}
+        >
+          {enCours ? 'Ouverture…' : libelle}
+        </Bouton>
+      </section>
+    </div>
   )
 }

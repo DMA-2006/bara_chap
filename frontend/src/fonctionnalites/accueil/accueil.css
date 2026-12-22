@@ -95,13 +95,57 @@
   }
 }
 
+/* Apparition au défilement : le bloc monte en fondu, ses enfants suivent en cascade. */
+.apparition {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apparition[data-visible] {
+  opacity: 1;
+  transform: none;
+}
+
+.apparition .apparition-enfant,
+.apparition .ville-tuile {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition:
+    opacity 0.4s ease-out,
+    transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition-delay: calc(min(var(--rang, 0), 14) * 35ms + 120ms);
+}
+
+.apparition[data-visible] .apparition-enfant,
+.apparition[data-visible] .ville-tuile {
+  opacity: 1;
+  transform: none;
+}
+
+/* Changer de zone : les nouvelles tuiles arrivent en cascade. */
+.apparition[data-visible] .ville-tuile {
+  animation: accueil-arrivee 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--rang, 0), 14) * 25ms);
+}
+
 /* Sans animation : le radar est figé, les pros sont déjà là. */
 @media (prefers-reduced-motion: reduce) {
   .radar-balayage,
   .radar-onde,
   .radar-point-halo,
-  .accueil-arrivee {
+  .accueil-arrivee,
+  .apparition[data-visible] .ville-tuile {
     animation: none;
+  }
+  .apparition,
+  .apparition .apparition-enfant,
+  .apparition .ville-tuile {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
   .radar-onde,
   .radar-point-halo {

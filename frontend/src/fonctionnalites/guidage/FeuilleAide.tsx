@@ -1,19 +1,28 @@
 /**
  * FeuilleAide — la feuille ouverte par le bouton « Aide » de la coque, partout : 4 à 5 réponses
  * simples (adaptées au mode), un contact (Appeler / WhatsApp si `VITE_CONTACT_TELEPHONE` est
- * réglé), la page d'aide complète et « Revoir la présentation ».
+ * réglé, et l'e-mail direction@barachap.com), la page d'aide complète et « Revoir la présentation ».
  *
  * Props : `ouverte`, `surFermeture`, `mode: 'client' | 'prestataire' | 'equipe'`,
  * `surRevoir?: () => void` (rouvre l'écran de bienvenue ; absent pour l'équipe).
  */
-import { BookOpen, CaretDown, ChatCircleText, Phone, PlayCircle, Question, WhatsappLogo } from '@phosphor-icons/react'
+import {
+  BookOpen,
+  CaretDown,
+  ChatCircleText,
+  EnvelopeSimple,
+  Phone,
+  PlayCircle,
+  Question,
+  WhatsappLogo,
+} from '@phosphor-icons/react'
 
 import { TuileIcone } from '@/composants/TuileIcone'
 import type { Teinte } from '@/composants/teintes'
 import { Feuille } from '@/composants/ui/feuille'
 import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
 
-import { QUESTIONS_AIDE, telephoneAssistance } from './contenu'
+import { COURRIEL_CONTACT, QUESTIONS_AIDE, telephoneAssistance } from './contenu'
 
 const TEINTES_QUESTIONS: readonly Teinte[] = ['bleu', 'vert', 'orange', 'violet', 'menthe']
 
@@ -83,6 +92,13 @@ export function FeuilleAide({
               lien={{ to: '/reparateur/messages' }}
             />
           )}
+          <LigneListe
+            icone={EnvelopeSimple}
+            teinte="indigo"
+            titre="Écrire par e-mail"
+            sousTitre={COURRIEL_CONTACT}
+            href={`mailto:${COURRIEL_CONTACT}`}
+          />
           <LigneListe icone={BookOpen} teinte="orange" titre="Toutes les réponses" lien={{ to: '/compte/aide' }} />
           {surRevoir && (
             <LigneListe icone={PlayCircle} teinte="marque" titre="Revoir la présentation" onClick={surRevoir} />

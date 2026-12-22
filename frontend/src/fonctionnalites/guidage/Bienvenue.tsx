@@ -95,7 +95,7 @@ export function Bienvenue({ mode, prenom, surFin }: { mode: ModeGuide; prenom?: 
           onKeyDown={surTouche}
           tabIndex={0}
           aria-roledescription="carrousel"
-          className="relative flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] focus-visible:outline-none [&::-webkit-scrollbar]:hidden"
+          className="relative flex min-h-0 flex-1 snap-x snap-mandatory defile-x focus-visible:outline-none"
         >
           {cartes.map((carte, i) => (
             <section
