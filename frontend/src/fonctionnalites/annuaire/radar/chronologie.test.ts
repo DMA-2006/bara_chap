@@ -5,34 +5,35 @@ import { allumesA, chronologie, DUREES_RADAR } from './chronologie'
 const croissant = (valeurs: readonly number[]) => valeurs.every((v, i) => i === 0 || v >= valeurs[i - 1]!)
 
 describe('chronologie du radar', () => {
-  it('réponse rapide : ~2 s de spectacle, les pros s’allument un par un', () => {
+  it('réponse rapide : le radar émet d’abord, puis les pros s’allument un par un, sans se presser', () => {
     const { revelations, fin } = chronologie(3, 300)
-    expect(fin).toBe(DUREES_RADAR.spectacleMin)
     expect(revelations).toHaveLength(3)
     expect(revelations[0]).toBe(DUREES_RADAR.premierEcho)
     expect(revelations.at(-1)).toBeLessThanOrEqual(DUREES_RADAR.finRevelations)
     expect(croissant(revelations)).toBe(true)
-    expect(new Set(revelations).size).toBe(3)
+    // Chaque pro a le temps d'être vu.
+    expect(revelations[1]! - revelations[0]!).toBe(DUREES_RADAR.ecartMax)
+    expect(fin).toBe(revelations.at(-1)! + DUREES_RADAR.pause)
   })
 
-  it('jamais plus de ~3 s quand l’API répond vite, même avec beaucoup de pros', () => {
+  it('la recherche se dit finie entre 3 et ~5 s quand l’API répond vite, même avec beaucoup de pros', () => {
     for (const n of [0, 1, 2, 5, 12, 30, 50]) {
       for (const reponse of [0, 400, 1200]) {
-        expect(chronologie(n, reponse).fin).toBeLessThanOrEqual(3000)
-        expect(chronologie(n, reponse).fin).toBeGreaterThanOrEqual(2000)
+        expect(chronologie(n, reponse).fin).toBeLessThanOrEqual(DUREES_RADAR.finRevelations + DUREES_RADAR.pause)
+        expect(chronologie(n, reponse).fin).toBeGreaterThanOrEqual(DUREES_RADAR.spectacleMin)
       }
     }
   })
 
-  it('aucun pro : on montre quand même le radar 2 s', () => {
+  it('aucun pro : on montre quand même le radar chercher', () => {
     expect(chronologie(0, 100)).toEqual({ revelations: [], fin: DUREES_RADAR.spectacleMin })
   })
 
-  it('réponse lente : on émet jusqu’à la réponse, puis tout va vite', () => {
-    const { revelations, fin } = chronologie(4, 2600)
-    expect(revelations[0]).toBe(2600)
+  it('réponse lente : on émet jusqu’à la réponse, puis les pros s’allument plus vite', () => {
+    const { revelations, fin } = chronologie(4, 3600)
+    expect(revelations[0]).toBe(3600)
     expect(croissant(revelations)).toBe(true)
-    expect(fin - 2600).toBeLessThanOrEqual(DUREES_RADAR.fenetreMin + DUREES_RADAR.pause)
+    expect(fin - 3600).toBeLessThanOrEqual(DUREES_RADAR.fenetreMin + DUREES_RADAR.pause)
   })
 
   it('mouvement réduit : tout est là dès la réponse, sans spectacle', () => {

@@ -2,7 +2,8 @@
  * Le disque du radar, purement visuel (le texte à côté dit la même chose) : anneaux qui
  * clignotent, salves d'ondes lumineuses depuis « Vous », faisceau qui tourne, signaux qui
  * s'allument et s'éteignent ; chaque pro détecté s'allume à sa place réelle (cap et distance)
- * avec un écho de la couleur de son service. `mini` : la version du bouton de l'annuaire.
+ * avec un écho de la couleur de son service. `calme` : la recherche est finie, le faisceau
+ * s'éteint et les ondes ralentissent. `mini` : la version du bouton de l'annuaire.
  */
 import type { CSSProperties } from 'react'
 
@@ -41,6 +42,7 @@ export function DisqueRadar({
   pros = [],
   metier,
   emet = true,
+  calme = false,
   echelle,
   mini = false,
   className,
@@ -50,6 +52,8 @@ export function DisqueRadar({
   metier?: Metier | undefined
   /** Ondes, faisceau et signaux en marche. */
   emet?: boolean
+  /** La recherche est finie : le radar s'apaise. */
+  calme?: boolean
   /** Ce que couvre le bord du cercle (« 5 km »). */
   echelle?: string | undefined
   mini?: boolean
@@ -57,10 +61,23 @@ export function DisqueRadar({
 }) {
   const anneaux = mini ? [0.55, 1] : [0.25, 0.5, 0.75, 1]
   return (
-    <div aria-hidden className={cn('relative shrink-0 select-none', mini ? 'radar-mini' : 'radar-disque', className)}>
+    <div
+      aria-hidden
+      className={cn(
+        'relative shrink-0 select-none',
+        mini ? 'radar-mini' : 'radar-disque',
+        calme && 'radar-calme',
+        className,
+      )}
+    >
       {/* Le fond du disque : un peu plus clair au centre. */}
       <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.16),rgb(255_255_255/0.04)_62%,transparent_72%)]" />
-      {!mini && <span className="radar-croix absolute inset-[2%] rounded-full" />}
+      {!mini && (
+        <>
+          <span className="radar-graduations absolute -inset-[3%] rounded-full" />
+          <span className="radar-croix absolute inset-[2%] rounded-full" />
+        </>
+      )}
       {anneaux.map((part, i) => (
         <span
           key={part}

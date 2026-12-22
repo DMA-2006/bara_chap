@@ -72,20 +72,26 @@ async function connecter(page: Page) {
   )
 }
 
-test('le radar émet, trouve les pros autour de moi en ~2 s, puis la liste et la carte', async ({ page }) => {
+test('le radar émet, trouve les pros autour de moi, attend qu’on demande la liste, puis la carte', async ({ page }) => {
   await connecter(page)
   await page.goto('/client/prestataires')
-  const debut = Date.now()
   await page.getByRole('link', { name: /Chercher près de moi/ }).click()
 
   // Le radar émet, puis les pros s'allument un par un et le compteur monte.
   const radar = page.getByRole('dialog', { name: /Radar/ })
   await expect(radar).toBeVisible()
-  await expect(radar.getByRole('heading', { name: '3 pros trouvés' })).toBeVisible({ timeout: 5_000 })
+  await expect(radar.getByRole('heading', { name: '3 pros trouvés' })).toBeVisible({ timeout: 8_000 })
 
-  // Puis la liste monte : du plus proche au plus loin, sans attendre.
-  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible({ timeout: 5_000 })
-  expect(Date.now() - debut).toBeLessThan(5_000)
+  // La recherche finie, le radar reste là et propose la liste.
+  const voir = radar.getByRole('button', { name: 'Voir les 3 pros' })
+  await expect(voir).toBeVisible({ timeout: 5_000 })
+  await expect(voir).toBeFocused()
+  await page.waitForTimeout(1_500)
+  await expect(radar).toBeVisible()
+
+  // La liste monte : du plus proche au plus loin.
+  await voir.click()
+  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible()
   await expect(radar).toBeHidden()
   await expect(page.getByText('à 800 m')).toBeVisible()
   await page.getByRole('button', { name: '3 km', exact: true }).click()
@@ -108,7 +114,8 @@ test('si l’API est lente, le radar continue d’émettre jusqu’à la répons
   await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
   await page.waitForTimeout(3_000)
   await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible({ timeout: 8_000 })
+  await radar.getByRole('button', { name: 'Voir les 3 pros' }).click({ timeout: 10_000 })
+  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible()
 })
 
 test('sans GPS, on choisit sa commune', async ({ page, context }) => {
@@ -123,5 +130,6 @@ test('sans GPS, on choisit sa commune', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Où êtes-vous ?' })).toBeVisible()
   await page.getByRole('button', { name: 'Choisir ma commune' }).click()
   await page.getByRole('button', { name: 'Yopougon', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Voir les 3 pros' }).click({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible()
 })

@@ -1,24 +1,27 @@
 /**
- * La chronologie du radar, sans React : quand chaque pro « s'allume » et quand le spectacle
- * s'arrête. Le temps part du moment où l'on connaît sa position (les ondes partent déjà).
+ * La chronologie du radar, sans React : quand chaque pro « s'allume » et quand la recherche
+ * est finie. Le temps part du moment où l'on connaît sa position (les ondes partent déjà).
  *
- * - Réponse rapide : premier écho vers 0,65 s, les pros s'allument un par un jusqu'à ~1,65 s,
- *   fin à 2 s pile. Jamais plus de ~3 s, même avec beaucoup de pros.
- * - Réponse lente : on émet jusqu'à la réponse, puis les pros s'allument vite, et c'est fini.
+ * Une fois la recherche finie, le radar reste affiché : c'est la personne qui passe à la liste
+ * (« Voir les N pros »). On prend donc le temps de montrer chaque pro.
+ *
+ * - Réponse rapide : premier écho vers 1,4 s, les pros s'allument un par un jusqu'à ~4 s.
+ * - Réponse lente : on émet jusqu'à la réponse, puis les pros s'allument un peu plus vite.
  * - Mouvement réduit : pas de spectacle, les pros sont là dès la réponse.
  */
 export const DUREES_RADAR = {
   /** Le premier pro ne s'allume pas avant ce moment : on voit d'abord le radar émettre. */
-  premierEcho: 650,
+  premierEcho: 1400,
   /** Si la réponse est là, tous les pros sont allumés à ce moment. */
-  finRevelations: 1650,
+  finRevelations: 4000,
   /** Fenêtre minimale pour allumer les pros quand la réponse est tardive. */
-  fenetreMin: 450,
-  ecartMax: 320,
-  /** Le temps de voir le dernier pro allumé. */
-  pause: 450,
-  /** Le spectacle dure au moins ça. */
-  spectacleMin: 2000,
+  fenetreMin: 1200,
+  /** Au plus ce temps entre deux pros : chacun a le temps d'être vu. */
+  ecartMax: 650,
+  /** Le temps de voir le dernier pro allumé avant que la recherche se dise finie. */
+  pause: 700,
+  /** La recherche ne se dit pas finie avant ce moment, même sans aucun pro. */
+  spectacleMin: 3000,
   /** Mouvement réduit : petite pause après la réponse, sans animation. */
   sobre: 350,
 } as const
@@ -26,7 +29,7 @@ export const DUREES_RADAR = {
 export type Chronologie = {
   /** Moment (ms) où chaque pro s'allume, du plus proche au plus loin. */
   revelations: readonly number[]
-  /** Moment (ms) où l'on passe aux résultats. */
+  /** Moment (ms) où la recherche est finie : le radar s'apaise et propose la liste. */
   fin: number
 }
 

@@ -1,14 +1,15 @@
 /**
  * Le radar en plein écran. Au toucher de « Chercher près de moi », il émet tout de suite :
  * salves d'ondes, anneaux qui clignotent, faisceau, signaux. Dès que l'API répond, les pros
- * s'allument un par un à leur place réelle autour de « Vous » et le compteur monte ; ~2 s plus
- * tard (voir `chronologie`), la liste monte du bas et prend le relais (`surFin(rayon)`, puis
- * `sortie` : l'animation de passage, puis `surSortie`).
+ * s'allument un par un à leur place réelle autour de « Vous » et le compteur monte (voir
+ * `chronologie`). La recherche finie, le radar s'apaise et reste là : « Voir les N pros » fait
+ * monter la liste du bas (`surFin(rayon)`, puis `sortie` : l'animation de passage, puis
+ * `surSortie`).
  *
  * GPS refusé ou muet : on choisit sa commune. C'est un <dialog> modal : le focus reste dedans,
  * Échap revient à l'annuaire.
  */
-import { ArrowClockwise, MapPinLine, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowRight, MapPinLine, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -117,12 +118,15 @@ export function Balayage({
   const [allumage, setAllumage] = useState({ cle, n: 0 })
   const allumes = allumage.cle === cle ? Math.min(allumage.n, trouves.length) : 0
 
-  const fin = useRef(surFin)
+  // La recherche est finie pour cette position : le radar s'apaise et propose la liste.
+  const [terminee, setTerminee] = useState('')
+  const fini = Boolean(cle && final && terminee === cle)
+  const voir = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    fin.current = surFin
-  })
+    if (fini) voir.current?.focus({ preventScroll: true })
+  }, [fini])
 
-  // La réponse est là : on programme l'allumage de chaque pro, puis le passage à la liste.
+  // La réponse est là : on programme l'allumage de chaque pro, puis la fin de la recherche.
   useEffect(() => {
     if (!cle || !final) return
     const ecoule = performance.now() - depart.current.t
@@ -133,7 +137,7 @@ export function Balayage({
         Math.max(0, t - ecoule),
       ),
     )
-    minuteries.push(window.setTimeout(() => fin.current(final), Math.max(0, finMs - ecoule)))
+    minuteries.push(window.setTimeout(() => setTerminee(cle), Math.max(0, finMs - ecoule)))
     return () => minuteries.forEach((m) => window.clearTimeout(m))
   }, [cle, final, trouves.length, sobre])
 
@@ -214,6 +218,7 @@ export function Balayage({
             pros={visibles}
             metier={metier}
             emet={!echec && !panne}
+            calme={fini}
             echelle={echelle ? formaterEchelle(echelle) : undefined}
           />
 
@@ -255,7 +260,7 @@ export function Balayage({
           </div>
         </div>
 
-        <div className="flex min-h-[72px] w-full max-w-3xl items-center justify-center">
+        <div className="flex min-h-[132px] w-full max-w-3xl items-center justify-center">
           {echec || panne ? (
             <div className="grid w-full max-w-sm gap-2.5">
               {echec && (
@@ -277,7 +282,26 @@ export function Balayage({
               </button>
             </div>
           ) : (
-            <Bandeau pros={visibles.map((v) => v.pro)} cherche={!final || allumes < trouves.length} />
+            <div className="grid w-full justify-items-center gap-3">
+              <Bandeau pros={visibles.map((v) => v.pro)} cherche={!final || allumes < trouves.length} />
+              {/* La place du bouton est gardée : rien ne bouge quand il apparaît. */}
+              <div className="flex h-14 w-full max-w-sm">
+                {fini && final && (
+                  <button
+                    ref={voir}
+                    type="button"
+                    onClick={() => surFin(final)}
+                    className={cn(
+                      variantesBouton({ variante: 'clair', taille: 'grande' }),
+                      'radar-arrivee w-full text-primary-fonce shadow-[0_12px_32px_-10px_rgb(40_0_0/0.8)]',
+                    )}
+                  >
+                    {libelleVoir(trouves.length)}
+                    <ArrowRight className="size-5" weight="bold" aria-hidden />
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -291,6 +315,12 @@ export function Balayage({
       />
     </dialog>
   )
+}
+
+/** Le bouton qui fait passer à la liste. */
+function libelleVoir(n: number): string {
+  if (n === 0) return 'Voir les résultats'
+  return n === 1 ? 'Voir le pro' : `Voir les ${n} pros`
 }
 
 /** Les pros trouvés glissent dans le bandeau ; des places vides qui pulsent tant qu'on cherche. */
