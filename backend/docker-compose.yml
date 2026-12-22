@@ -32,5 +32,18 @@ services:
       timeout: 3s
       retries: 20
 
+  # Itinéraires par la route (carte OpenStreetMap de la Côte d'Ivoire). Préparer la carte une
+  # fois : scripts/preparer_itineraires.sh (voir docs/itineraires.md), puis
+  # `docker compose --profile itineraires up -d` et OSRM_URL=http://127.0.0.1:5005.
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [itineraires]
+    command: osrm-routed --algorithm mld /data/cote-divoire.osrm
+    volumes:
+      - ./var/osrm:/data:ro
+    ports:
+      - "127.0.0.1:5005:5000"
+    restart: unless-stopped
+
 volumes:
   pgdata:

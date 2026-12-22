@@ -13,7 +13,7 @@
  *     ajuster            // cadre tous les marqueurs (sinon `centre` + `zoom`, 14 par défaut)
  *     hauteur={280}      // ou '50dvh' ; ou une classe h-… dans className
  *     interactions={false}  // aperçu figé
- *     ligne={[a, b]}     // trait à vol d'oiseau
+ *     ligne={chemin}     // le chemin (2 points ou plus), trait plein bordé de blanc
  *     surClicMarqueur={(id) => …} surClicCarte={(point) => …} surDeplacement={(id, point) => …}
  *   />
  *

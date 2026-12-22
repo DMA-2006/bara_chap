@@ -85,3 +85,26 @@
     animation: none;
   }
 }
+
+/* La distance au milieu du trait : une pastille blanche lisible sur tous les fonds. */
+.carte-v5 .etiquette-ligne-ancre {
+  background: none;
+  border: 0;
+}
+.carte-v5 .etiquette-ligne {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  border-radius: 999px;
+  background: #fff;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1c1a19;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 0 0 2px #e21b23,
+    0 6px 16px -6px rgb(60 30 20 / 0.45);
+}

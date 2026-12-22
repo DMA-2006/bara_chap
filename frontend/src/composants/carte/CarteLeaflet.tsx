@@ -197,23 +197,45 @@ export default function CarteLeaflet(proprietes: ProprietesCarte) {
     }
   }, [carte, marqueurs, reserve])
 
-  // Trait à vol d'oiseau (`cleLigne` résume `ligne`).
+  // Le chemin, comme sur un GPS : un trait plein avec une bordure blanche, qui suit la route
+  // quand on la connaît (`cleLigne` résume `ligne`).
   const cleLigne = ligne ? ligne.map((p) => `${p.latitude},${p.longitude}`).join(';') : ''
   useEffect(() => {
     const points = rappels.current.ligne
-    if (!carte || !cleLigne || !points) return
-    const trait = L.polyline(points.map(versLatLng), {
-      color: ROUGE,
-      weight: 4,
-      opacity: 0.9,
-      dashArray: '1 10',
-      lineCap: 'round',
-      interactive: false,
-    }).addTo(carte)
+    if (!carte || !cleLigne || !points || points.length < 2) return
+    const trace = points.map(versLatLng)
+    const commun = { lineCap: 'round', lineJoin: 'round', interactive: false } as const
+    const bordure = L.polyline(trace, { ...commun, color: '#ffffff', weight: 11, opacity: 1 }).addTo(carte)
+    const trait = L.polyline(trace, { ...commun, color: ROUGE, weight: 6, opacity: 1 }).addTo(carte)
     return () => {
       carte.removeLayer(trait)
+      carte.removeLayer(bordure)
     }
   }, [carte, cleLigne])
+
+  // La distance écrite au milieu du trait. Leaflet pose l'élément ; le texte passe par
+  // `textContent` (jamais de HTML), et la CSS le centre sur le point (pas de style en ligne).
+  const etiquette = proprietes.etiquetteLigne ?? ''
+  useEffect(() => {
+    const points = rappels.current.ligne
+    if (!carte || !cleLigne || !points || !etiquette) return
+    // Le point du milieu du chemin (pas le milieu du segment : la route tourne).
+    const milieu = points[Math.floor((points.length - 1) / 2)]
+    const suivant = points[Math.ceil((points.length - 1) / 2)]
+    if (!milieu || !suivant) return
+    const element = document.createElement('span')
+    element.className = 'etiquette-ligne'
+    element.textContent = etiquette
+    const repere = L.marker([(milieu.latitude + suivant.latitude) / 2, (milieu.longitude + suivant.longitude) / 2], {
+      icon: L.divIcon({ html: element, className: 'etiquette-ligne-ancre', iconSize: [0, 0] }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 900,
+    }).addTo(carte)
+    return () => {
+      carte.removeLayer(repere)
+    }
+  }, [carte, cleLigne, etiquette])
 
   // Cadrage : sur tous les marqueurs (`ajuster`), ou sur le centre demandé. Les clés résument
   // les points : un simple nouveau rendu ne recadre pas la carte sous les doigts.

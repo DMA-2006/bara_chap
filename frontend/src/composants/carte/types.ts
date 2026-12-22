@@ -41,8 +41,10 @@ export type ProprietesCarte = {
   hauteur?: number | string
   /** false : carte figée (aperçu), aucun geste ; true par défaut. */
   interactions?: boolean
-  /** Un trait à vol d'oiseau entre deux points (itinéraire). */
-  ligne?: readonly [PointGeo, PointGeo] | null
+  /** Le chemin à tracer (trait plein, bordure blanche) : deux points ou plus, dans l'ordre. */
+  ligne?: readonly PointGeo[] | null
+  /** Un texte posé au milieu du trait, sur la carte (« 2,4 km »). */
+  etiquetteLigne?: string | null
   surClicMarqueur?: (id: string) => void
   surClicCarte?: (point: PointGeo) => void
   surDeplacement?: (id: string, point: PointGeo) => void

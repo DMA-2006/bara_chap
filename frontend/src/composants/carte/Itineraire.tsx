@@ -1,7 +1,7 @@
 /**
  * Itineraire — aller vers un lieu SANS quitter l'application : carte intégrée avec « Vous »
- * (point bleu) et la destination (épingle rouge, ou zone si la position est approximative), un
- * trait à vol d'oiseau, la distance et une grande flèche de direction. « Boussole » fait
+ * (point bleu) et la destination (épingle rouge, ou zone si la position est approximative), le
+ * chemin par la route comme sur un GPS (temps de trajet écrit dessus), et une grande flèche de direction. « Boussole » fait
  * tourner la flèche avec le téléphone (si l'appareil le permet) ; sinon, la flèche se lit
  * comme la carte, nord en haut.
  *
@@ -10,12 +10,15 @@
  *
  * Props :
  * - `destination: PointGeo`, `libelle: string` (nom du lieu) ;
- * - `depart?: PointGeo | null` : sinon la position du téléphone (`usePosition`), avec un bouton
- *   « Me localiser » tant qu'elle est inconnue ;
+ * - `depart?: PointGeo | null` : sinon la position du téléphone, suivie en direct
+ *   (`usePosition({ suivre })`), avec un bouton « Me localiser » tant qu'elle est inconnue ;
  * - `approx?: boolean`, `rayon_m?: number` (150 par défaut) : zone au lieu d'une épingle ;
  * - `hauteur?: number` (280 par défaut), `className`.
  */
 import { ArrowUp, Compass, Crosshair } from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
+
+import { formaterDuree, requeteItineraire } from '@/api/itineraires'
 
 import { angleFleche, useBoussole } from '@/lib/geo/boussole'
 import { cap, distanceKm, formaterDistance, versLe, type PointGeo } from '@/lib/geo/distance'
@@ -42,7 +45,7 @@ export function Itineraire({
   hauteur?: number
   className?: string
 }) {
-  const { etat, point: positionTelephone, demander } = usePosition({ auto: true })
+  const { etat, point: positionTelephone, demander } = usePosition({ auto: true, suivre: true })
   const boussole = useBoussole()
   const moi = depart ?? positionTelephone
   const precision = !depart && etat.statut === 'ok' ? etat.precision_m : null
@@ -54,7 +57,9 @@ export function Itineraire({
   ]
   if (moi) marqueurs.push({ id: 'vous', genre: 'vous', point: moi, libelle: 'Vous', rayon_m: precision })
 
-  const km = moi ? distanceKm(moi, destination) : null
+  const { data: route } = useQuery(requeteItineraire(moi, destination))
+  const chemin = moi ? (route?.points ?? [moi, destination]) : null
+  const km = moi ? (route?.distance_km ?? distanceKm(moi, destination)) : null
   const direction = moi ? cap(moi, destination) : null
   const rotation = direction === null ? 0 : angleFleche(direction, boussole.capAppareil)
   const boussoleActive = boussole.statut === 'active'
@@ -65,7 +70,8 @@ export function Itineraire({
         libelle={`Carte : vous et ${libelle}`}
         hauteur={hauteur}
         marqueurs={marqueurs}
-        ligne={moi ? [moi, destination] : null}
+        ligne={chemin}
+        etiquetteLigne={route ? formaterDuree(route.duree_min) : km === null ? null : formaterDistance(km)}
         ajuster
         zoom={15}
         className="rounded-none"
@@ -89,10 +95,12 @@ export function Itineraire({
             <>
               <p className="text-[28px] leading-none font-bold tracking-tight tabular-nums">
                 {approx && <span className="text-muted-foreground">≈ </span>}
-                {formaterDistance(km)}
+                {route ? formaterDuree(route.duree_min) : formaterDistance(km)}
               </p>
               <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-                {versLe(direction)} · à vol d’oiseau
+                {route
+                  ? `${formaterDistance(km)} par la route${route.approximatif ? ' (estimation)' : ''}`
+                  : `${versLe(direction)} · à vol d’oiseau`}
               </p>
             </>
           ) : (

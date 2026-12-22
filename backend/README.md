@@ -77,10 +77,54 @@ production sans aucun réglage, l'envoi est refusé. Voir aussi
    `/auth/inscription` (client entreprise) et `/auth/inscription-reparateur` restent en service.
 
 **Connexion** : `POST /api/v1/auth/connexion` avec `{"email", "mot_de_passe"}`. Même réponse
-d'erreur (401 `identifiants_invalides`) que l'adresse existe ou non.
+d'erreur (401 `identifiants_invalides`) que l'adresse existe ou non, et même blocage après 5
+échecs (429 `compte_bloque`) : une adresse sans compte se bloque comme une vraie.
+
+**Changer son mot de passe** (connecté) : `PUT /api/v1/moi/mot-de-passe` avec
+`{"ancien", "nouveau"}`. Un ancien erroné compte comme un échec de connexion (même blocage). Les
+autres sessions sont fermées, celle en cours reste ouverte. Compte sans mot de passe (ouvert avec
+Google) : `ancien` absent, mais la connexion doit dater de moins de 10 minutes
+(`SESSION_RECENTE_MINUTES`), sinon 403 `reconnexion_requise` : un jeton volé ne suffit pas à
+poser un mot de passe.
+
+**Déconnexion** : `POST /api/v1/auth/deconnexion` ferme la session en cours ;
+`POST /api/v1/auth/deconnexion-partout` ferme toutes celles du compte (téléphone perdu).
 
 **Mot de passe oublié** : `POST /api/v1/auth/code`, puis `POST /api/v1/auth/mot-de-passe` avec
 `{"email", "code", "mot_de_passe"}`. Le compte est débloqué, les autres sessions sont fermées.
+
+### Connexion avec Google
+
+`POST /api/v1/auth/google` avec `{"credential": "<jeton d'identité remis par Google>"}`. Le back
+vérifie lui-même le jeton : signature RS256 avec les clés publiques de Google (gardées en mémoire
+le temps de leur `Cache-Control`), émetteur `accounts.google.com`, destinataire
+`GOOGLE_CLIENT_ID`, expiration, adresse vérifiée par Google.
+
+- Compte Google déjà rattaché, ou adresse Gmail d'un compte existant : **connexion** (même
+  réponse que `/auth/connexion`). Le compte Google (`sub`) est alors rattaché au compte.
+  Pour une adresse hors Gmail, le rattachement n'est accepté que si Google gère le domaine
+  (Google Workspace) ; sinon 409 `google_non_rattachable` (se connecter par mot de passe).
+- Adresse inconnue : `{"inscription_requise": true, "jeton_inscription", "email", "nom"}`. Le
+  jeton (aléatoire, 15 minutes, usage unique) s'utilise avec `POST /auth/creer-compte` **sans
+  code e-mail** ; l'adresse vient du serveur, jamais du navigateur.
+- Sans `GOOGLE_CLIENT_ID` : 404 `google_non_configure`.
+
+**Obtenir l'identifiant Google** (gratuit, 5 minutes) :
+
+1. https://console.cloud.google.com → créer (ou choisir) un projet.
+2. « API et services » → « Écran de consentement OAuth » : type **Externe**, nom
+   « BARA'CHAP », adresse d'assistance, logo facultatif. Champs d'application : `openid`,
+   `email`, `profile` (les seuls utilisés). Publier l'application (« En production »).
+3. « API et services » → « Identifiants » → « Créer des identifiants » → « ID client OAuth » →
+   type **Application Web**.
+4. « Origines JavaScript autorisées » : `http://localhost:5173` (et `http://localhost` : exigé
+   par Google pour le bouton en local) puis le domaine de production, par exemple
+   `https://app.barachap.ci`. Aucune « URI de redirection » n'est nécessaire.
+5. Copier l'**ID client** (`…apps.googleusercontent.com`) dans `GOOGLE_CLIENT_ID` (`.env` du
+   back) et `VITE_GOOGLE_CLIENT_ID` (`.env.local` du front), puis redémarrer les deux. Ce n'est
+   pas un secret ; aucun « code secret du client » n'est utilisé.
+
+En production, la CSP de `frontend/deploy/nginx.conf` autorise déjà les adresses de Google.
 
 Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utiliser le bouton
 « Authorize ».
@@ -92,7 +136,7 @@ Envoyer ensuite l'en-tête `Authorization: Bearer <jeton>`. Dans `/docs`, utilis
 | Validité d'un code | 5 minutes, 5 essais |
 | Envois par adresse e-mail | 1 par minute, 5 par heure, 10 par jour |
 | Envois par adresse IP | 30 par heure (les adresses ne sont pas enregistrées en clair) |
-| Durée d'une connexion | 30 jours, révocable (déconnexion, désactivation du compte) |
+| Durée d'une connexion | 30 jours, révocable (déconnexion, déconnexion partout, nouveau mot de passe, désactivation du compte) |
 | Téléphones acceptés (contact) | Mobiles ivoiriens (01, 05, 07) ; un même numéro peut servir à plusieurs comptes |
 | Adresses e-mail | Passées en minuscules ; une seule par compte |
 

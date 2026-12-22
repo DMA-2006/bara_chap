@@ -20,6 +20,9 @@
  * `definir({ latitude, longitude }, source, commune?)` : position choisie à la main (repli).
  * `oublier()` : revient à `idle` et efface la mémoire de session.
  *
+ * `usePosition({ suivre: true })` : tant que l'écran est ouvert et que le GPS a déjà répondu,
+ *   la position suit le téléphone en direct (`watchPosition`, partagé entre les écrans).
+ *
  * `lireGps()` est exporté pour un usage ponctuel hors React (formulaire de lieu, par exemple).
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -137,6 +140,45 @@ export function demanderPosition(): Promise<EtatPosition> {
   return lectureEnCours
 }
 
+// ---- Suivi en direct : un seul `watchPosition` pour tous les écrans qui le demandent ----
+
+let suiveurs = 0
+let idSuivi: number | null = null
+
+function gpsDisponible(): boolean {
+  return typeof navigator !== 'undefined' && 'geolocation' in navigator && window.isSecureContext !== false
+}
+
+/** Suit le téléphone jusqu'à l'appel de la fonction rendue ; le GPS s'éteint au dernier arrêt. */
+export function suivrePosition(): () => void {
+  if (!gpsDisponible()) return () => {}
+  suiveurs += 1
+  idSuivi ??= navigator.geolocation.watchPosition(
+    ({ coords }) =>
+      ecrire({
+        statut: 'ok',
+        lat: Number(coords.latitude.toFixed(6)),
+        lng: Number(coords.longitude.toFixed(6)),
+        precision_m: Math.round(coords.accuracy),
+        source: 'gps',
+        horodatage: Date.now(),
+      }),
+    // Une lecture ratée (tunnel, immeuble) garde la dernière position connue.
+    () => {},
+    { enableHighAccuracy: true, maximumAge: 5_000, timeout: 30_000 },
+  )
+  let arrete = false
+  return () => {
+    if (arrete) return
+    arrete = true
+    suiveurs -= 1
+    if (suiveurs === 0 && idSuivi !== null) {
+      navigator.geolocation.clearWatch(idSuivi)
+      idSuivi = null
+    }
+  }
+}
+
 /** Pose une position choisie à la main (épingle sur la carte, centre d'une commune). */
 export function definirPosition(point: PointGeo, source: Exclude<SourcePosition, 'gps'>, commune?: Commune) {
   ecrire({
@@ -163,6 +205,8 @@ export function pointDe(etat: EtatPosition): PointGeo | null {
 export function reinitialiserPosition() {
   etatCourant = null
   lectureEnCours = null
+  suiveurs = 0
+  idSuivi = null
 }
 
 async function accesDejaAccorde(): Promise<boolean> {
@@ -174,8 +218,12 @@ async function accesDejaAccorde(): Promise<boolean> {
   }
 }
 
-export function usePosition({ auto = false }: { auto?: boolean } = {}) {
+export function usePosition({ auto = false, suivre = false }: { auto?: boolean; suivre?: boolean } = {}) {
   const etat = useSyncExternalStore(sAbonner, lireEtat, lireEtat)
+  // Le suivi ne démarre qu'après une première lecture GPS réussie : l'autorisation est acquise,
+  // aucune question ne surgit sans geste de l'utilisateur.
+  const gpsAcquis = etat.statut === 'ok' && etat.source === 'gps'
+  useEffect(() => (suivre && gpsAcquis ? suivrePosition() : undefined), [suivre, gpsAcquis])
 
   useEffect(() => {
     if (!auto || lireEtat().statut !== 'idle') return
