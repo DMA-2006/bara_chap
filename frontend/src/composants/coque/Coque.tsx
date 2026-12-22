@@ -13,7 +13,7 @@
  */
 import { Question, SignOut } from '@phosphor-icons/react'
 import { Link, useLocation } from '@tanstack/react-router'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { useImageProtegee } from '@/api/images'
 import type { MonCompte } from '@/api/types'
@@ -64,6 +64,7 @@ export function Coque({ moi, children }: { moi: MonCompte; children: ReactNode }
   const sujet = guide ? sujetBienvenue(id, guide) : null
   const bienvenue = sujet !== null && !(bienvenueVue[sujet] ?? dejaVu(sujet))
   const [aide, setAide] = useState(false)
+  const contenu = useEntreePage(chemin)
   // La feuille d'aide se ferme quand on change d'écran (lien suivi depuis la feuille).
   const [cheminAide, setCheminAide] = useState(chemin)
   if (cheminAide !== chemin) {
@@ -95,7 +96,10 @@ export function Coque({ moi, children }: { moi: MonCompte; children: ReactNode }
         accueil={accueil}
         surAide={() => setAide(true)}
       />
-      <header className="pt-sur sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl lg:hidden">
+      <header
+        className="pt-sur sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl lg:hidden"
+        style={{ viewTransitionName: 'en-tete-coque' }}
+      >
         <div className="flex h-14 items-center gap-1.5 px-3">
           <Link
             to={accueil}
@@ -133,6 +137,7 @@ export function Coque({ moi, children }: { moi: MonCompte; children: ReactNode }
       </header>
       <main className="pb-[calc(env(safe-area-inset-bottom)+7rem)] lg:pb-16 lg:pl-72">
         <div
+          ref={contenu}
           className={cn(
             'mx-auto animate-apparition px-4 pt-5 sm:px-6 lg:px-10 lg:pt-10',
             large ? 'max-w-7xl' : 'max-w-6xl',
@@ -151,6 +156,31 @@ export function Coque({ moi, children }: { moi: MonCompte; children: ReactNode }
       {bienvenue && guide && <Bienvenue mode={guide} prenom={nom.split(/\s+/)[0]} surFin={finirBienvenue} />}
     </div>
   )
+}
+
+/**
+ * L'entrée d'un nouvel écran quand le navigateur n'a pas l'API View Transitions (le routeur
+ * l'utilise sinon, voir main.tsx et index.css) : le contenu arrive en fondu en montant de 8 px,
+ * comme avec l'API. Transform et opacité seulement ; rien si les mouvements sont réduits.
+ */
+function useEntreePage(chemin: string) {
+  const ref = useRef<HTMLDivElement>(null)
+  const precedent = useRef(chemin)
+  useEffect(() => {
+    if (precedent.current === chemin) return
+    precedent.current = chemin
+    const el = ref.current
+    if (!el || typeof el.animate !== 'function' || 'startViewTransition' in document) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    el.animate(
+      [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }, [chemin])
+  return ref
 }
 
 /**
@@ -173,6 +203,7 @@ function BarreOnglets({
     <nav
       aria-label="Navigation principale"
       className="pb-sur fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-card/85 backdrop-blur-xl lg:hidden"
+      style={{ viewTransitionName: 'barre-onglets' }}
     >
       <ul className="mx-auto flex h-[62px] max-w-lg items-stretch px-1">
         {onglets
@@ -188,7 +219,7 @@ function BarreOnglets({
                   aria-current={actif ? 'page' : undefined}
                   className="group -mt-6 flex min-w-0 flex-col items-center gap-0.5 rounded-2xl focus-visible:outline-none"
                 >
-                  <span className="flex size-[58px] items-center justify-center rounded-full bg-marque text-white shadow-rouge ring-4 ring-background transition-transform duration-150 group-active:scale-95 group-focus-visible:ring-ring">
+                  <span className="flex size-[58px] items-center justify-center rounded-full bg-marque text-white shadow-rouge ring-4 ring-background transition-transform duration-150 group-active:scale-[0.92] group-active:duration-75 group-focus-visible:ring-ring">
                     <Icone className="size-7" weight="bold" aria-hidden />
                   </span>
                   <span
@@ -226,7 +257,10 @@ function BarreOnglets({
                   )}
                 >
                   <Icone
-                    className={cn('size-[26px] transition-transform group-active:scale-90', actif && 'animate-ressort')}
+                    className={cn(
+                      'size-[26px] transition-transform duration-150 group-active:scale-[0.86] group-active:duration-75',
+                      actif && 'animate-rebond',
+                    )}
                     weight={actif ? 'fill' : 'regular'}
                     aria-hidden
                   />
@@ -264,9 +298,12 @@ function BarreLaterale({
   const { nom, email } = moi.utilisateur
   const principal = onglets.find((o) => o.principal)
   const ligne =
-    'flex h-11 w-full items-center gap-3 rounded-xl px-2 text-[15px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    'flex h-11 w-full items-center gap-3 rounded-xl px-2 text-[15px] transition-[background-color,box-shadow,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-border bg-creme px-4 pt-6 pb-4 lg:flex">
+    <aside
+      className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-border bg-creme px-4 pt-6 pb-4 lg:flex"
+      style={{ viewTransitionName: 'barre-laterale' }}
+    >
       <Link
         to={accueil}
         aria-label="Accueil de mon espace"

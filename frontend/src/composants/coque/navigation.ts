@@ -11,7 +11,7 @@
 import {
   ChatCenteredText,
   ClipboardText,
-  Envelope,
+  GearSix,
   Hammer,
   House,
   type Icon,
@@ -42,7 +42,7 @@ type Chemin =
   | '/equipe'
   | '/equipe/demandes'
   | '/equipe/reparateurs'
-  | '/equipe/courriel'
+  | '/equipe/administration'
   | '/compte'
 
 /** Les rubriques du menu latéral, dans cet ordre. */
@@ -266,12 +266,13 @@ function ongletsEquipe(role: Role): Onglet[] {
     ...(role === 'admin'
       ? [
           {
-            to: '/equipe/courriel',
-            libelle: 'E-mails',
-            libelleLong: 'Envoi des e-mails',
-            icone: Envelope,
-            teinte: 'rose',
-            actif: sous('/equipe/courriel'),
+            to: '/equipe/administration',
+            libelle: 'Admin',
+            libelleLong: 'Administration',
+            icone: GearSix,
+            teinte: 'gris',
+            // Le réglage des e-mails est une rubrique de l'administration.
+            actif: (c: string) => sous('/equipe/administration')(c) || sous('/equipe/courriel')(c),
             groupe: 'gestion',
           } satisfies Onglet,
         ]

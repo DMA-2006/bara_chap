@@ -22,7 +22,7 @@ export function Alerte({ children, ton = 'erreur' }: { children: ReactNode; ton?
     <div
       role={ton === 'erreur' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-3 rounded-2xl px-4 py-3.5 text-sm leading-relaxed ring-1 ring-inset',
+        'flex animate-apparition items-start gap-3 rounded-2xl px-4 py-3.5 text-sm leading-relaxed ring-1 ring-inset',
         classes,
       )}
     >

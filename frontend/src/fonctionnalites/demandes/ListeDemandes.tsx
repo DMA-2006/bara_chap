@@ -18,6 +18,8 @@ import { Bouton } from '@/composants/ui/bouton'
 import { Chargement, EtatVide } from '@/composants/ui/etat'
 import { GrandTitre } from '@/composants/ui/grand-titre'
 import { LigneListe, ListeGroupee } from '@/composants/ui/liste-groupee'
+import { pageAdresse, usePagination } from '@/composants/ui/paginer'
+import { ZonePaginee } from '@/composants/ui/pagination'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { abandonnerEnvoi, type Envoi } from '@/lib/file-envoi'
 import { cn } from '@/lib/utils'
@@ -107,7 +109,7 @@ function Puce({ actif, onClick, children }: { actif: boolean; onClick: () => voi
 /** « 10 déc. » : la date courte d'une ligne. */
 const jourCourt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Abidjan' })
 
-const rangeePuces = '-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:flex-wrap'
+const rangeePuces = '-mx-4 flex gap-2 defile-x px-4 py-1 sm:mx-0 sm:px-0 lg:flex-wrap'
 
 export function ListeDemandes({
   filtres,
@@ -119,7 +121,8 @@ export function ListeDemandes({
   const { data: demandes, isPending, isError, error, refetch } = useQuery(requeteDemandes)
   const { enAttente, fichiersDe } = useEnvoisDemandes()
   const etat = filtres.etat ?? 'en_cours'
-  const changer = (suite: Partial<FiltresDemandes>) => surFiltres({ ...filtres, ...suite })
+  // Changer un filtre ramène à la première page.
+  const changer = (suite: Partial<FiltresDemandes>) => surFiltres({ ...filtres, page: undefined, ...suite })
 
   const toutes = demandes ?? []
   const visibles = filtrerDemandes(toutes, filtres)
@@ -128,6 +131,7 @@ export function ListeDemandes({
     (m) => m === filtres.service || toutes.some((d) => d.categorie === m && correspondEtat(d, etat)),
   )
   const actifs = filtresActifs(filtres)
+  const { tranche, mode } = usePagination(visibles, filtres.page)
 
   return (
     <section className="space-y-5">
@@ -245,17 +249,24 @@ export function ListeDemandes({
           )}
 
           {visibles.length > 0 && (
-            <ListeGroupee
-              titre={
-                <span role="status">
-                  {visibles.length} demande{visibles.length > 1 ? 's' : ''}
-                </span>
-              }
+            <ZonePaginee
+              tranche={tranche}
+              mode={mode}
+              nom="demandes"
+              surPage={(page) => changer({ page: pageAdresse(page) })}
             >
-              {visibles.map((demande) => (
-                <LigneDemande key={demande.id} demande={demande} />
-              ))}
-            </ListeGroupee>
+              <ListeGroupee
+                titre={
+                  <span role="status">
+                    {visibles.length} demande{visibles.length > 1 ? 's' : ''}
+                  </span>
+                }
+              >
+                {tranche.elements.map((demande) => (
+                  <LigneDemande key={demande.id} demande={demande} />
+                ))}
+              </ListeGroupee>
+            </ZonePaginee>
           )}
         </div>
       </div>

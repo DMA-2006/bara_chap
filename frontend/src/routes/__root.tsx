@@ -1,17 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, Link, Outlet, useRouter } from '@tanstack/react-router'
-import { type ReactNode, useEffect } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect } from 'react'
 
 import { messageErreur } from '@/api/erreurs'
-import { BandeauReseau } from '@/composants/BandeauReseau'
 import { InviteMiseAJour } from '@/composants/InviteMiseAJour'
 import { Alerte } from '@/composants/ui/alerte'
 import { MarqueLogo } from '@/composants/Logo'
 import { Bouton } from '@/composants/ui/bouton'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
-import { oublierCompte } from '@/lib/deconnexion'
 import { surSessionExpiree } from '@/lib/session'
 import { cn } from '@/lib/utils'
+
+// Le bandeau réseau lit la file d'envois (Dexie) : chargé après le premier affichage.
+const BandeauReseau = lazy(() => import('@/composants/BandeauReseau').then((m) => ({ default: m.BandeauReseau })))
 
 export interface ContexteRoutes {
   clientRequetes: QueryClient
@@ -57,10 +58,12 @@ function Racine() {
   useEffect(
     () =>
       surSessionExpiree(() => {
-        void oublierCompte().then(() => {
-          // L'accueil est public : on y reste. Ailleurs, il faut se reconnecter.
-          if (router.state.location.pathname !== '/') void router.navigate({ to: '/connexion' })
-        })
+        void import('@/lib/deconnexion')
+          .then(({ oublierCompte }) => oublierCompte())
+          .then(() => {
+            // L'accueil est public : on y reste. Ailleurs, il faut se reconnecter.
+            if (router.state.location.pathname !== '/') void router.navigate({ to: '/connexion' })
+          })
       }),
     [router],
   )
@@ -68,7 +71,9 @@ function Racine() {
   return (
     <>
       <Outlet />
-      <BandeauReseau />
+      <Suspense fallback={null}>
+        <BandeauReseau />
+      </Suspense>
       <InviteMiseAJour />
     </>
   )

@@ -6,28 +6,8 @@ import { Icone3D } from '@/composants/Icone3D'
 import type { NomIcone3D } from '@/composants/icones3d'
 import { cn } from '@/lib/utils'
 
-/** Des blocs gris qui pulsent, le temps que les données arrivent. */
-export function Chargement({ lignes = 3, className }: { lignes?: number; className?: string }) {
-  return (
-    <div role="status" aria-label="Chargement…" className={cn('space-y-3', className)}>
-      {Array.from({ length: lignes }, (_, i) => (
-        <div
-          key={i}
-          className="h-[72px] animate-pulse rounded-2xl bg-card shadow-carte"
-          style={{ animationDelay: `${i * 120}ms` }}
-        >
-          <div className="flex h-full items-center gap-4 px-4">
-            <div className="size-10 rounded-full bg-muted" />
-            <div className="flex-1 space-y-2">
-              <div className="h-3 w-2/5 rounded-full bg-muted" />
-              <div className="h-3 w-3/4 rounded-full bg-muted" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
+// Les squelettes vivent à part (léger : le routeur s'en sert dès le premier affichage).
+export { Chargement, ChargementPage } from './squelette'
 
 /**
  * EtatVide — un écran ou une liste vide qui dit quoi faire : une illustration, une phrase, une
@@ -64,7 +44,14 @@ export function EtatVide({
       {mascotte ? (
         <span className="relative mb-2 flex size-24 items-center justify-center">
           <span aria-hidden className="absolute inset-2 rounded-full bg-primary-doux" />
-          <img src={mascotteImage} alt="" className="relative size-20 animate-flotte object-contain" />
+          <img
+            src={mascotteImage}
+            alt=""
+            width={80}
+            height={80}
+            decoding="async"
+            className="relative size-20 animate-flotte object-contain"
+          />
         </span>
       ) : illustration ? (
         <span className="mb-2 flex size-16 items-center justify-center rounded-full bg-primary-doux">

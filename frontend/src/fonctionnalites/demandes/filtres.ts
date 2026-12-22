@@ -1,8 +1,9 @@
 /**
  * Filtres de « Mes demandes » : texte libre, avancement et service. Ils vivent dans l'adresse
- * (`?q=fuite&etat=toutes&service=plomberie`) pour survivre au retour arrière.
+ * (`?q=fuite&etat=toutes&service=plomberie&page=2`) pour survivre au retour arrière.
  */
 import { type Demande, type Metier, METIERS } from '@/api/demandes'
+import { lirePage } from '@/composants/ui/paginer'
 import { COMMUNES } from '@/lib/validation'
 
 import { estEnCours } from './suivi'
@@ -10,7 +11,12 @@ import { estEnCours } from './suivi'
 export const ETATS = { en_cours: 'En cours', terminees: 'Terminées', toutes: 'Toutes' } as const
 export type Etat = keyof typeof ETATS
 
-export type FiltresDemandes = { q?: string | undefined; etat?: Etat | undefined; service?: Metier | undefined }
+export type FiltresDemandes = {
+  q?: string | undefined
+  etat?: Etat | undefined
+  service?: Metier | undefined
+  page?: number | undefined
+}
 
 /** Lit les paramètres de l'adresse ; ce qui est inconnu est ignoré. `etat` vaut « en_cours » par défaut. */
 export function lireFiltres(search: Record<string, unknown>): FiltresDemandes {
@@ -20,6 +26,8 @@ export function lireFiltres(search: Record<string, unknown>): FiltresDemandes {
     filtres.etat = search.etat as Etat
   }
   if (typeof search.service === 'string' && search.service in METIERS) filtres.service = search.service as Metier
+  const page = lirePage(search.page)
+  if (page) filtres.page = page
   return filtres
 }
 

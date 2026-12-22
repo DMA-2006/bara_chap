@@ -27,6 +27,7 @@ import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
 import { Carte, Rubrique } from '@/composants/ui/carte'
 import { Chargement } from '@/composants/ui/etat'
+import { SuiviEnDirect } from '@/fonctionnalites/suivi/SuiviEnDirect'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { ZoneTexte } from '@/composants/ui/zone-texte'
 import { telephoneAssistance } from '@/fonctionnalites/guidage/contenu'
@@ -332,6 +333,7 @@ export function SectionTravaux({ demandeId, statut }: { demandeId: string; statu
 
   return (
     <Rubrique titre={statut === 'AFFECTEE' ? 'Votre réparateur' : 'Les travaux'}>
+      {statut === 'AFFECTEE' && <SuiviEnDirect demandeId={demandeId} nom={intervention.reparateur_nom} />}
       <QuiVient demandeId={demandeId} intervention={intervention} />
       {statut === 'PREUVES_ENVOYEES' && <AValider demandeId={demandeId} intervention={intervention} />}
       {(statut === 'AFFECTEE' || statut === 'EN_COURS') && <ProblemeAvantFin demandeId={demandeId} />}

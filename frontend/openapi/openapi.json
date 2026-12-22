@@ -205,6 +205,59 @@
     }
    }
   },
+  "/api/v1/auth/google": {
+   "post": {
+    "tags": [
+     "connexion"
+    ],
+    "summary": "Connecter Avec Google Route",
+    "description": "« Continuer avec Google » : connexion, ou inscription à terminer sans code e-mail.\n\nLe jeton d'inscription renvoyé sert à POST /auth/creer-compte, comme après un code.",
+    "operationId": "connecter_avec_google_route_api_v1_auth_google_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConnexionGoogle"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Connexion"
+          },
+          {
+           "$ref": "#/components/schemas/InscriptionRequise"
+          }
+         ],
+         "title": "Response Connecter Avec Google Route Api V1 Auth Google Post"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Connexion Google non configurée (GOOGLE_CLIENT_ID)"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/inscription": {
    "post": {
     "tags": [
@@ -295,6 +348,26 @@
     ],
     "summary": "Deconnecter",
     "operationId": "deconnecter_api_v1_auth_deconnexion_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/auth/deconnexion-partout": {
+   "post": {
+    "tags": [
+     "connexion"
+    ],
+    "summary": "Deconnecter Partout",
+    "description": "Ferme toutes les sessions du compte, celle-ci comprise (téléphone perdu, prêté…).",
+    "operationId": "deconnecter_partout_api_v1_auth_deconnexion_partout_post",
     "responses": {
      "204": {
       "description": "Successful Response"
@@ -624,6 +697,25 @@
       }
      },
      {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Nom, e-mail ou téléphone",
+       "title": "Q"
+      },
+      "description": "Nom, e-mail ou téléphone"
+     },
+     {
       "name": "limite",
       "in": "query",
       "required": false,
@@ -717,6 +809,33 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/admin/utilisateurs/comptes": {
+   "get": {
+    "tags": [
+     "utilisateurs"
+    ],
+    "summary": "Compter Utilisateurs",
+    "description": "Combien de comptes par rôle, pour les compteurs de la page Utilisateurs.",
+    "operationId": "compter_utilisateurs_api_v1_admin_utilisateurs_comptes_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComptesParRole"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/admin/utilisateurs/{utilisateur_id}": {
@@ -921,6 +1040,46 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/NouveauCodeSecret"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/moi/mot-de-passe": {
+   "put": {
+    "tags": [
+     "mon compte"
+    ],
+    "summary": "Changer Mon Mot De Passe",
+    "description": "Nouveau mot de passe, avec l'ancien. Les autres sessions du compte sont fermées.\n\nSans mot de passe encore (compte ouvert avec Google) : pas d'ancien, mais une connexion\nrécente est exigée (403 `reconnexion_requise` sinon).",
+    "operationId": "changer_mon_mot_de_passe_api_v1_moi_mot_de_passe_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangementMotDePasse"
        }
       }
      },
@@ -8033,6 +8192,607 @@
      }
     }
    }
+  },
+  "/api/v1/itineraire": {
+   "get": {
+    "tags": [
+     "itinéraires"
+    ],
+    "summary": "Itineraire",
+    "description": "Le chemin par la route, sa longueur et le temps de trajet (comme sur un GPS).",
+    "operationId": "itineraire_api_v1_itineraire_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "depart_latitude",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 90,
+       "minimum": -90,
+       "title": "Depart Latitude"
+      }
+     },
+     {
+      "name": "depart_longitude",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 180,
+       "minimum": -180,
+       "title": "Depart Longitude"
+      }
+     },
+     {
+      "name": "arrivee_latitude",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 90,
+       "minimum": -90,
+       "title": "Arrivee Latitude"
+      }
+     },
+     {
+      "name": "arrivee_longitude",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "maximum": 180,
+       "minimum": -180,
+       "title": "Arrivee Longitude"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Itineraire"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/interventions/{intervention_id}/trajet": {
+   "put": {
+    "tags": [
+     "suivi en route"
+    ],
+    "summary": "Partager Ma Position",
+    "description": "En route vers le client : à envoyer toutes les 10 à 20 secondes.",
+    "operationId": "partager_ma_position_api_v1_moi_interventions__intervention_id__trajet_put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "intervention_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Intervention Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NouvellePosition"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Suivi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "suivi en route"
+    ],
+    "summary": "Mon Trajet",
+    "operationId": "mon_trajet_api_v1_moi_interventions__intervention_id__trajet_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "intervention_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Intervention Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Suivi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/moi/interventions/{intervention_id}/trajet/arreter": {
+   "post": {
+    "tags": [
+     "suivi en route"
+    ],
+    "summary": "Arreter Le Partage",
+    "operationId": "arreter_le_partage_api_v1_moi_interventions__intervention_id__trajet_arreter_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "intervention_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Intervention Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Suivi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/demandes/{demande_id}/suivi": {
+   "get": {
+    "tags": [
+     "suivi en route"
+    ],
+    "summary": "Suivre",
+    "description": "Où est le réparateur attendu, et à quelle distance du lieu.",
+    "operationId": "suivre_api_v1_demandes__demande_id__suivi_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "demande_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Demande Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Suivi"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/transactions": {
+   "get": {
+    "tags": [
+     "traçabilité"
+    ],
+    "summary": "Lister Les Transactions",
+    "description": "Chaque entrée et sortie d'argent, annulations comprises, la plus récente d'abord.",
+    "operationId": "lister_les_transactions_api_v1_admin_transactions_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sens",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Sens-Input"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Sens"
+      }
+     },
+     {
+      "name": "objet",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Objet"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Objet"
+      }
+     },
+     {
+      "name": "moyen",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Moyen"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Moyen"
+      }
+     },
+     {
+      "name": "depuis",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Depuis"
+      }
+     },
+     {
+      "name": "jusqu_au",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Jusqu Au"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limite"
+      }
+     },
+     {
+      "name": "decalage",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Decalage"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TransactionLue"
+         },
+         "title": "Response Lister Les Transactions Api V1 Admin Transactions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/transactions/resume": {
+   "get": {
+    "tags": [
+     "traçabilité"
+    ],
+    "summary": "Resumer Les Transactions",
+    "description": "Par jour et par semaine (bougies), paiements confirmés seulement. 90 jours par défaut.",
+    "operationId": "resumer_les_transactions_api_v1_admin_transactions_resume_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "depuis",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Depuis"
+      }
+     },
+     {
+      "name": "jusqu_au",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Jusqu Au"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResumeArgent"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/journal": {
+   "get": {
+    "tags": [
+     "traçabilité"
+    ],
+    "summary": "Lire Le Journal",
+    "description": "Qui a fait quoi, et quand : statuts, paiements, annulations, retenues.",
+    "operationId": "lire_le_journal_api_v1_admin_journal_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "avant",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Avant"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limite"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageJournal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/sante": {
+   "get": {
+    "tags": [
+     "traçabilité"
+    ],
+    "summary": "Lire La Sante",
+    "description": "L'API tient-elle le coup ? Mesures du processus qui répond, depuis son démarrage.",
+    "operationId": "lire_la_sante_api_v1_admin_sante_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Sante"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -8100,6 +8860,16 @@
       "type": "string",
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "montant": {
       "type": "integer",
       "title": "Montant"
@@ -8126,6 +8896,7 @@
      "reparateur_id",
      "reparateur_nom",
      "numero_paiement",
+     "moyen_paiement",
      "montant",
      "exigible_depuis",
      "a_payer_avant",
@@ -8753,6 +9524,52 @@
     ],
     "title": "Body_envoyer_piece_identite_api_v1_admin_reparateurs__reparateur_id__piece_identite_put"
    },
+   "Bougie": {
+    "properties": {
+     "debut": {
+      "type": "string",
+      "format": "date",
+      "title": "Debut"
+     },
+     "ouverture": {
+      "type": "integer",
+      "title": "Ouverture"
+     },
+     "cloture": {
+      "type": "integer",
+      "title": "Cloture"
+     },
+     "haut": {
+      "type": "integer",
+      "title": "Haut"
+     },
+     "bas": {
+      "type": "integer",
+      "title": "Bas"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "meilleur_jour": {
+      "type": "string",
+      "format": "date",
+      "title": "Meilleur Jour"
+     }
+    },
+    "type": "object",
+    "required": [
+     "debut",
+     "ouverture",
+     "cloture",
+     "haut",
+     "bas",
+     "total",
+     "meilleur_jour"
+    ],
+    "title": "Bougie",
+    "description": "Une semaine d'encaissements : premier et dernier jour, meilleur et plus faible jour."
+   },
    "Canal": {
     "type": "string",
     "enum": [
@@ -8783,6 +9600,16 @@
      "numero_paiement": {
       "type": "string",
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reference_nom": {
       "anyOf": [
@@ -8858,6 +9685,7 @@
      "metiers",
      "communes",
      "numero_paiement",
+     "moyen_paiement",
      "reference_nom",
      "reference_telephone",
      "a_une_photo",
@@ -8892,6 +9720,16 @@
      "numero_paiement": {
       "type": "string",
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reference_nom": {
       "anyOf": [
@@ -9016,6 +9854,7 @@
      "metiers",
      "communes",
      "numero_paiement",
+     "moyen_paiement",
      "reference_nom",
      "reference_telephone",
      "a_une_photo",
@@ -9076,6 +9915,16 @@
       ],
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "reference_nom": {
       "anyOf": [
        {
@@ -9116,6 +9965,35 @@
     "additionalProperties": false,
     "type": "object",
     "title": "CandidatureModification"
+   },
+   "ChangementMotDePasse": {
+    "properties": {
+     "ancien": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 128,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ancien"
+     },
+     "nouveau": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Nouveau"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "nouveau"
+    ],
+    "title": "ChangementMotDePasse"
    },
    "Cloture": {
     "properties": {
@@ -9320,6 +10198,36 @@
     ],
     "title": "ComplementSaisie"
    },
+   "ComptesParRole": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "par_role": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "$ref": "#/components/schemas/Role"
+      },
+      "type": "object",
+      "title": "Par Role"
+     },
+     "desactives": {
+      "type": "integer",
+      "title": "Desactives"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "par_role",
+     "desactives"
+    ],
+    "title": "ComptesParRole",
+    "description": "Combien de comptes par rôle (tous états confondus), et combien sont désactivés."
+   },
    "ConfirmationParCode": {
     "properties": {
      "code_secret": {
@@ -9361,6 +10269,22 @@
      "utilisateur"
     ],
     "title": "Connexion"
+   },
+   "ConnexionGoogle": {
+    "properties": {
+     "credential": {
+      "type": "string",
+      "maxLength": 4096,
+      "minLength": 20,
+      "title": "Credential"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "credential"
+    ],
+    "title": "ConnexionGoogle"
    },
    "Consultation": {
     "properties": {
@@ -9417,6 +10341,10 @@
       "format": "uuid",
       "title": "Reparateur Id"
      },
+     "reparateur_nom": {
+      "type": "string",
+      "title": "Reparateur Nom"
+     },
      "objet": {
       "$ref": "#/components/schemas/ObjetConsulte"
      },
@@ -9444,6 +10372,7 @@
      "auteur_id",
      "auteur_nom",
      "reparateur_id",
+     "reparateur_nom",
      "objet",
      "preuve_id",
      "cree_le"
@@ -9492,6 +10421,16 @@
        }
       ],
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reference_nom": {
       "anyOf": [
@@ -9993,6 +10932,16 @@
        }
       ],
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reference_nom": {
       "anyOf": [
@@ -10648,6 +11597,119 @@
     ],
     "title": "Encours"
    },
+   "EntreeJournal": {
+    "properties": {
+     "quand": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Quand"
+     },
+     "genre": {
+      "$ref": "#/components/schemas/GenreEntree"
+     },
+     "auteur_nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auteur Nom"
+     },
+     "demande_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Demande Id"
+     },
+     "demande_reference": {
+      "type": "string",
+      "title": "Demande Reference"
+     },
+     "ancien_statut": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Statut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nouveau_statut": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Statut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sens": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/app__modules__paiements__models__Sens"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "objet": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Objet"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "montant": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Montant"
+     },
+     "moyen": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Moyen"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "motif": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Motif"
+     }
+    },
+    "type": "object",
+    "required": [
+     "quand",
+     "genre",
+     "auteur_nom",
+     "demande_id",
+     "demande_reference"
+    ],
+    "title": "EntreeJournal"
+   },
    "EntrepriseClient": {
     "properties": {
      "id": {
@@ -10939,6 +12001,16 @@
     ],
     "title": "EtatIntervention"
    },
+   "EtatSuivi": {
+    "type": "string",
+    "enum": [
+     "inactif",
+     "en_route",
+     "signal_perdu",
+     "arrive"
+    ],
+    "title": "EtatSuivi"
+   },
    "FactureLue": {
     "properties": {
      "id": {
@@ -11115,6 +12187,16 @@
     ],
     "title": "Finances",
     "description": "L'argent d'un dossier. La marge se calcule, elle ne se saisit pas."
+   },
+   "GenreEntree": {
+    "type": "string",
+    "enum": [
+     "statut",
+     "paiement",
+     "annulation_paiement",
+     "retenue"
+    ],
+    "title": "GenreEntree"
    },
    "HTTPValidationError": {
     "properties": {
@@ -11428,6 +12510,16 @@
       "type": "string",
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "reference_nom": {
       "type": "string",
       "maxLength": 120,
@@ -11465,6 +12557,28 @@
      "jeton_inscription": {
       "type": "string",
       "title": "Jeton Inscription"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom"
      }
     },
     "type": "object",
@@ -12121,6 +13235,42 @@
     "title": "InterventionReparateur",
     "description": "La mission du réparateur affecté : le lieu et ses propres prix, rien du client."
    },
+   "Itineraire": {
+    "properties": {
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/PointChemin"
+      },
+      "type": "array",
+      "title": "Points",
+      "description": "Le tracé, du départ à l'arrivée"
+     },
+     "distance_km": {
+      "type": "number",
+      "title": "Distance Km",
+      "description": "Par la route, 1 décimale"
+     },
+     "duree_min": {
+      "type": "integer",
+      "title": "Duree Min",
+      "description": "Temps de trajet estimé en voiture ou à moto, en minutes"
+     },
+     "approximatif": {
+      "type": "boolean",
+      "title": "Approximatif",
+      "description": "Calcul d'itinéraire indisponible : trait direct et estimation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "points",
+     "distance_km",
+     "duree_min",
+     "approximatif"
+    ],
+    "title": "Itineraire",
+    "description": "Le chemin par la route entre deux points, comme sur un GPS."
+   },
    "Jour": {
     "type": "string",
     "enum": [
@@ -12133,6 +13283,35 @@
      "dim"
     ],
     "title": "Jour"
+   },
+   "JourArgent": {
+    "properties": {
+     "jour": {
+      "type": "string",
+      "format": "date",
+      "title": "Jour"
+     },
+     "entrant": {
+      "type": "integer",
+      "title": "Entrant"
+     },
+     "sortant": {
+      "type": "integer",
+      "title": "Sortant"
+     },
+     "nombre": {
+      "type": "integer",
+      "title": "Nombre"
+     }
+    },
+    "type": "object",
+    "required": [
+     "jour",
+     "entrant",
+     "sortant",
+     "nombre"
+    ],
+    "title": "JourArgent"
    },
    "Lieu": {
     "properties": {
@@ -12712,6 +13891,39 @@
     ],
     "title": "MessageLu"
    },
+   "MesureRoute": {
+    "properties": {
+     "route": {
+      "type": "string",
+      "title": "Route"
+     },
+     "requetes": {
+      "type": "integer",
+      "title": "Requetes"
+     },
+     "erreurs": {
+      "type": "integer",
+      "title": "Erreurs"
+     },
+     "p50_ms": {
+      "type": "number",
+      "title": "P50 Ms"
+     },
+     "p95_ms": {
+      "type": "number",
+      "title": "P95 Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "route",
+     "requetes",
+     "erreurs",
+     "p50_ms",
+     "p95_ms"
+    ],
+    "title": "MesureRoute"
+   },
    "Metier": {
     "type": "string",
     "enum": [
@@ -13157,6 +14369,17 @@
     ],
     "title": "Moyen"
    },
+   "MoyenMobile": {
+    "type": "string",
+    "enum": [
+     "wave",
+     "orange_money",
+     "mtn_money",
+     "moov_money"
+    ],
+    "title": "MoyenMobile",
+    "description": "L'application où le réparateur reçoit ses gains (sous-ensemble des moyens de paiement)."
+   },
    "NouveauCodeSecret": {
     "properties": {
      "mot_de_passe": {
@@ -13184,6 +14407,16 @@
      "numero_paiement": {
       "type": "string",
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "code_secret": {
       "anyOf": [
@@ -13576,6 +14809,35 @@
     "title": "Opportunite",
     "description": "Un besoin publié, vu par un prestataire : ni client, ni adresse, ni coordonnées."
    },
+   "PageJournal": {
+    "properties": {
+     "entrees": {
+      "items": {
+       "$ref": "#/components/schemas/EntreeJournal"
+      },
+      "type": "array",
+      "title": "Entrees"
+     },
+     "suivant": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suivant"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entrees",
+     "suivant"
+    ],
+    "title": "PageJournal"
+   },
    "PaiementClient": {
     "properties": {
      "id": {
@@ -13843,6 +15105,16 @@
        }
       ],
       "title": "Modifie Le"
+     },
+     "minimum": {
+      "type": "integer",
+      "title": "Minimum",
+      "readOnly": true
+     },
+     "maximum": {
+      "type": "integer",
+      "title": "Maximum",
+      "readOnly": true
      }
     },
     "type": "object",
@@ -13850,7 +15122,9 @@
      "cle",
      "valeur",
      "description",
-     "modifie_le"
+     "modifie_le",
+     "minimum",
+     "maximum"
     ],
     "title": "ParametreLu"
    },
@@ -14045,6 +15319,42 @@
     ],
     "title": "Plage",
     "description": "Le prestataire travaille ce jour-là, de « debut » à « fin » (heure d'Abidjan)."
+   },
+   "PointChemin": {
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "latitude",
+     "longitude"
+    ],
+    "title": "PointChemin"
+   },
+   "PointSuivi": {
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "title": "Latitude"
+     },
+     "longitude": {
+      "type": "number",
+      "title": "Longitude"
+     }
+    },
+    "type": "object",
+    "required": [
+     "latitude",
+     "longitude"
+    ],
+    "title": "PointSuivi"
    },
    "PositionApprox": {
     "properties": {
@@ -14710,6 +16020,16 @@
       "type": "string",
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "contrat_signe_le": {
       "anyOf": [
        {
@@ -14766,6 +16086,16 @@
      "numero_paiement": {
       "type": "string",
       "title": "Numero Paiement"
+     },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "statut": {
       "$ref": "#/components/schemas/StatutReparateur"
@@ -14860,6 +16190,7 @@
      "metiers",
      "communes",
      "numero_paiement",
+     "moyen_paiement",
      "statut",
      "contrat_signe_le",
      "id",
@@ -14918,6 +16249,16 @@
       ],
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "contrat_signe_le": {
       "anyOf": [
        {
@@ -14968,6 +16309,16 @@
       "type": "string",
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "statut": {
       "$ref": "#/components/schemas/StatutReparateur"
      },
@@ -14989,6 +16340,7 @@
      "metiers",
      "communes",
      "numero_paiement",
+     "moyen_paiement",
      "statut",
      "contrat_signe_le"
     ],
@@ -15003,6 +16355,46 @@
      "refuse"
     ],
     "title": "ReponseComplement"
+   },
+   "ResumeArgent": {
+    "properties": {
+     "depuis": {
+      "type": "string",
+      "format": "date",
+      "title": "Depuis"
+     },
+     "jusqu_au": {
+      "type": "string",
+      "format": "date",
+      "title": "Jusqu Au"
+     },
+     "jours": {
+      "items": {
+       "$ref": "#/components/schemas/JourArgent"
+      },
+      "type": "array",
+      "title": "Jours"
+     },
+     "semaines": {
+      "items": {
+       "$ref": "#/components/schemas/Bougie"
+      },
+      "type": "array",
+      "title": "Semaines"
+     },
+     "totaux": {
+      "$ref": "#/components/schemas/TotauxArgent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "depuis",
+     "jusqu_au",
+     "jours",
+     "semaines",
+     "totaux"
+    ],
+    "title": "ResumeArgent"
    },
    "RetenueLue": {
     "properties": {
@@ -15437,6 +16829,85 @@
     ],
     "title": "Role"
    },
+   "Sante": {
+    "properties": {
+     "demarre_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Demarre Le"
+     },
+     "requetes": {
+      "type": "integer",
+      "title": "Requetes"
+     },
+     "erreurs_serveur": {
+      "type": "integer",
+      "title": "Erreurs Serveur"
+     },
+     "refus_client": {
+      "type": "integer",
+      "title": "Refus Client"
+     },
+     "p50_ms": {
+      "type": "number",
+      "title": "P50 Ms"
+     },
+     "p95_ms": {
+      "type": "number",
+      "title": "P95 Ms"
+     },
+     "base_ms": {
+      "type": "number",
+      "title": "Base Ms"
+     },
+     "base_ok": {
+      "type": "boolean",
+      "title": "Base Ok"
+     },
+     "routes_lentes": {
+      "items": {
+       "$ref": "#/components/schemas/MesureRoute"
+      },
+      "type": "array",
+      "title": "Routes Lentes"
+     },
+     "routes_en_erreur": {
+      "items": {
+       "$ref": "#/components/schemas/MesureRoute"
+      },
+      "type": "array",
+      "title": "Routes En Erreur"
+     },
+     "taches_en_retard": {
+      "type": "integer",
+      "title": "Taches En Retard"
+     }
+    },
+    "type": "object",
+    "required": [
+     "demarre_le",
+     "requetes",
+     "erreurs_serveur",
+     "refus_client",
+     "p50_ms",
+     "p95_ms",
+     "base_ms",
+     "base_ok",
+     "routes_lentes",
+     "routes_en_erreur",
+     "taches_en_retard"
+    ],
+    "title": "Sante",
+    "description": "Mesures du processus qui répond : chaque processus de l'API compte les siennes."
+   },
+   "Sens-Input": {
+    "type": "string",
+    "enum": [
+     "entrant",
+     "sortant"
+    ],
+    "title": "Sens"
+   },
    "Signalement": {
     "properties": {
      "motif": {
@@ -15630,6 +17101,16 @@
       "type": "string",
       "title": "Numero Paiement"
      },
+     "moyen_paiement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoyenMobile"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "du": {
       "type": "integer",
       "title": "Du"
@@ -15664,6 +17145,7 @@
      "reparateur_id",
      "reparateur_nom",
      "numero_paiement",
+     "moyen_paiement",
      "du",
      "paye",
      "retenu",
@@ -15766,6 +17248,127 @@
      "refuse"
     ],
     "title": "StatutRetour"
+   },
+   "Suivi": {
+    "properties": {
+     "etat": {
+      "$ref": "#/components/schemas/EtatSuivi"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PointSuivi"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "precision_m": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Precision M"
+     },
+     "depart_le": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Depart Le"
+     },
+     "maj_le": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Maj Le"
+     },
+     "destination": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PointSuivi"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "distance_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Km",
+      "description": "À vol d'oiseau jusqu'au lieu, 2 décimales"
+     },
+     "chemin": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PointSuivi"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chemin"
+     },
+     "distance_route_km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance Route Km"
+     },
+     "duree_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duree Min",
+      "description": "Temps de trajet restant estimé"
+     },
+     "chemin_approximatif": {
+      "type": "boolean",
+      "title": "Chemin Approximatif",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "etat"
+    ],
+    "title": "Suivi"
    },
    "TableauDeBord": {
     "properties": {
@@ -15884,6 +17487,161 @@
      "en_retard"
     ],
     "title": "TacheLue"
+   },
+   "TotauxArgent": {
+    "properties": {
+     "entrant": {
+      "type": "integer",
+      "title": "Entrant"
+     },
+     "sortant": {
+      "type": "integer",
+      "title": "Sortant"
+     },
+     "frais": {
+      "type": "integer",
+      "title": "Frais"
+     },
+     "net": {
+      "type": "integer",
+      "title": "Net"
+     },
+     "nombre": {
+      "type": "integer",
+      "title": "Nombre"
+     },
+     "annules": {
+      "type": "integer",
+      "title": "Annules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entrant",
+     "sortant",
+     "frais",
+     "net",
+     "nombre",
+     "annules"
+    ],
+    "title": "TotauxArgent"
+   },
+   "TransactionLue": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "cree_le": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Cree Le"
+     },
+     "sens": {
+      "$ref": "#/components/schemas/app__modules__paiements__models__Sens"
+     },
+     "objet": {
+      "$ref": "#/components/schemas/Objet"
+     },
+     "montant": {
+      "type": "integer",
+      "title": "Montant"
+     },
+     "frais": {
+      "type": "integer",
+      "title": "Frais"
+     },
+     "moyen": {
+      "$ref": "#/components/schemas/Moyen"
+     },
+     "reference_externe": {
+      "type": "string",
+      "title": "Reference Externe"
+     },
+     "statut": {
+      "$ref": "#/components/schemas/StatutPaiement"
+     },
+     "demande_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Demande Id"
+     },
+     "demande_reference": {
+      "type": "string",
+      "title": "Demande Reference"
+     },
+     "reparateur_nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reparateur Nom"
+     },
+     "enregistre_par_nom": {
+      "type": "string",
+      "title": "Enregistre Par Nom"
+     },
+     "annule_le": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Annule Le"
+     },
+     "annule_par_nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Annule Par Nom"
+     },
+     "annulation_motif": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Annulation Motif"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "cree_le",
+     "sens",
+     "objet",
+     "montant",
+     "frais",
+     "moyen",
+     "reference_externe",
+     "statut",
+     "demande_id",
+     "demande_reference",
+     "reparateur_nom",
+     "enregistre_par_nom",
+     "annule_le",
+     "annule_par_nom",
+     "annulation_motif"
+    ],
+    "title": "TransactionLue",
+    "description": "Une entrée ou une sortie d'argent, avec qui l'a saisie et, le cas échéant, annulée."
    },
    "TypeClient": {
     "type": "string",

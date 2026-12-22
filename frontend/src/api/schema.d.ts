@@ -101,6 +101,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connecter Avec Google Route
+         * @description « Continuer avec Google » : connexion, ou inscription à terminer sans code e-mail.
+         *
+         *     Le jeton d'inscription renvoyé sert à POST /auth/creer-compte, comme après un code.
+         */
+        post: operations["connecter_avec_google_route_api_v1_auth_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/inscription": {
         parameters: {
             query?: never;
@@ -149,6 +171,26 @@ export interface paths {
         put?: never;
         /** Deconnecter */
         post: operations["deconnecter_api_v1_auth_deconnexion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/deconnexion-partout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deconnecter Partout
+         * @description Ferme toutes les sessions du compte, celle-ci comprise (téléphone perdu, prêté…).
+         */
+        post: operations["deconnecter_partout_api_v1_auth_deconnexion_partout_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -259,6 +301,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/utilisateurs/comptes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compter Utilisateurs
+         * @description Combien de comptes par rôle, pour les compteurs de la page Utilisateurs.
+         */
+        get: operations["compter_utilisateurs_api_v1_admin_utilisateurs_comptes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/utilisateurs/{utilisateur_id}": {
         parameters: {
             query?: never;
@@ -348,6 +410,29 @@ export interface paths {
          * @description Choisir ou changer son code secret à 4 chiffres, avec son mot de passe.
          */
         put: operations["changer_mon_code_secret_api_v1_moi_code_secret_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/mot-de-passe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Changer Mon Mot De Passe
+         * @description Nouveau mot de passe, avec l'ancien. Les autres sessions du compte sont fermées.
+         *
+         *     Sans mot de passe encore (compte ouvert avec Google) : pas d'ancien, mais une connexion
+         *     récente est exigée (403 `reconnexion_requise` sinon).
+         */
+        put: operations["changer_mon_mot_de_passe_api_v1_moi_mot_de_passe_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2377,6 +2462,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/itineraire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Itineraire
+         * @description Le chemin par la route, sa longueur et le temps de trajet (comme sur un GPS).
+         */
+        get: operations["itineraire_api_v1_itineraire_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/interventions/{intervention_id}/trajet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mon Trajet */
+        get: operations["mon_trajet_api_v1_moi_interventions__intervention_id__trajet_get"];
+        /**
+         * Partager Ma Position
+         * @description En route vers le client : à envoyer toutes les 10 à 20 secondes.
+         */
+        put: operations["partager_ma_position_api_v1_moi_interventions__intervention_id__trajet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moi/interventions/{intervention_id}/trajet/arreter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arreter Le Partage */
+        post: operations["arreter_le_partage_api_v1_moi_interventions__intervention_id__trajet_arreter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demandes/{demande_id}/suivi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suivre
+         * @description Où est le réparateur attendu, et à quelle distance du lieu.
+         */
+        get: operations["suivre_api_v1_demandes__demande_id__suivi_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister Les Transactions
+         * @description Chaque entrée et sortie d'argent, annulations comprises, la plus récente d'abord.
+         */
+        get: operations["lister_les_transactions_api_v1_admin_transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transactions/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumer Les Transactions
+         * @description Par jour et par semaine (bougies), paiements confirmés seulement. 90 jours par défaut.
+         */
+        get: operations["resumer_les_transactions_api_v1_admin_transactions_resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire Le Journal
+         * @description Qui a fait quoi, et quand : statuts, paiements, annulations, retenues.
+         */
+        get: operations["lire_le_journal_api_v1_admin_journal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sante": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire La Sante
+         * @description L'API tient-elle le coup ? Mesures du processus qui répond, depuis son démarrage.
+         */
+        get: operations["lire_la_sante_api_v1_admin_sante_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2417,6 +2660,7 @@ export interface components {
             reparateur_nom: string;
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             /** Montant */
             montant: number;
             /**
@@ -2701,6 +2945,32 @@ export interface components {
             fichier: string;
         };
         /**
+         * Bougie
+         * @description Une semaine d'encaissements : premier et dernier jour, meilleur et plus faible jour.
+         */
+        Bougie: {
+            /**
+             * Debut
+             * Format: date
+             */
+            debut: string;
+            /** Ouverture */
+            ouverture: number;
+            /** Cloture */
+            cloture: number;
+            /** Haut */
+            haut: number;
+            /** Bas */
+            bas: number;
+            /** Total */
+            total: number;
+            /**
+             * Meilleur Jour
+             * Format: date
+             */
+            meilleur_jour: string;
+        };
+        /**
          * Canal
          * @enum {string}
          */
@@ -2717,6 +2987,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom: string | null;
             /** Reference Telephone */
@@ -2743,6 +3014,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom: string | null;
             /** Reference Telephone */
@@ -2783,12 +3055,20 @@ export interface components {
             communes?: components["schemas"]["Commune"][] | null;
             /** Numero Paiement */
             numero_paiement?: string | null;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom?: string | null;
             /** Reference Telephone */
             reference_telephone?: string | null;
             /** Code Secret */
             code_secret?: string | null;
+        };
+        /** ChangementMotDePasse */
+        ChangementMotDePasse: {
+            /** Ancien */
+            ancien?: string | null;
+            /** Nouveau */
+            nouveau: string;
         };
         /** Cloture */
         Cloture: {
@@ -2862,6 +3142,20 @@ export interface components {
             prix_materiaux: number;
         };
         /**
+         * ComptesParRole
+         * @description Combien de comptes par rôle (tous états confondus), et combien sont désactivés.
+         */
+        ComptesParRole: {
+            /** Total */
+            total: number;
+            /** Par Role */
+            par_role: {
+                [key: string]: number;
+            };
+            /** Desactives */
+            desactives: number;
+        };
+        /**
          * ConfirmationParCode
          * @description Corps facultatif d'une action sensible.
          */
@@ -2879,6 +3173,11 @@ export interface components {
             /** Jeton */
             jeton: string;
             utilisateur: components["schemas"]["UtilisateurLu"];
+        };
+        /** ConnexionGoogle */
+        ConnexionGoogle: {
+            /** Credential */
+            credential: string;
         };
         /** Consultation */
         Consultation: {
@@ -2918,6 +3217,8 @@ export interface components {
              * Format: uuid
              */
             reparateur_id: string;
+            /** Reparateur Nom */
+            reparateur_nom: string;
             objet: components["schemas"]["ObjetConsulte"];
             /** Preuve Id */
             preuve_id: string | null;
@@ -2935,6 +3236,7 @@ export interface components {
             communes?: components["schemas"]["Commune"][] | null;
             /** Numero Paiement */
             numero_paiement?: string | null;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom?: string | null;
             /** Reference Telephone */
@@ -3100,6 +3402,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement?: string | null;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom?: string | null;
             /** Reference Telephone */
@@ -3354,6 +3657,33 @@ export interface components {
             /** Nouvelles Demandes Bloquees */
             nouvelles_demandes_bloquees: boolean;
         };
+        /** EntreeJournal */
+        EntreeJournal: {
+            /**
+             * Quand
+             * Format: date-time
+             */
+            quand: string;
+            genre: components["schemas"]["GenreEntree"];
+            /** Auteur Nom */
+            auteur_nom: string | null;
+            /**
+             * Demande Id
+             * Format: uuid
+             */
+            demande_id: string;
+            /** Demande Reference */
+            demande_reference: string;
+            ancien_statut?: components["schemas"]["Statut"] | null;
+            nouveau_statut?: components["schemas"]["Statut"] | null;
+            sens?: components["schemas"]["app__modules__paiements__models__Sens"] | null;
+            objet?: components["schemas"]["Objet"] | null;
+            /** Montant */
+            montant?: number | null;
+            moyen?: components["schemas"]["Moyen"] | null;
+            /** Motif */
+            motif?: string | null;
+        };
         /**
          * EntrepriseClient
          * @description Ce que voit le client de sa propre entreprise.
@@ -3443,6 +3773,11 @@ export interface components {
          */
         EtatIntervention: "affectee" | "en_cours" | "preuves_envoyees" | "validee" | "en_litige" | "annulee";
         /**
+         * EtatSuivi
+         * @enum {string}
+         */
+        EtatSuivi: "inactif" | "en_route" | "signal_perdu" | "arrive";
+        /**
          * FactureLue
          * @description La même pour le client et le personnel : elle ne contient aucun coût.
          */
@@ -3525,6 +3860,11 @@ export interface components {
             /** Marge */
             marge: number;
         };
+        /**
+         * GenreEntree
+         * @enum {string}
+         */
+        GenreEntree: "statut" | "paiement" | "annulation_paiement" | "retenue";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3662,6 +4002,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Reference Nom */
             reference_nom: string;
             /** Reference Telephone */
@@ -3676,6 +4017,10 @@ export interface components {
             inscription_requise: boolean;
             /** Jeton Inscription */
             jeton_inscription: string;
+            /** Email */
+            email?: string | null;
+            /** Nom */
+            nom?: string | null;
         };
         /**
          * InteretInterne
@@ -3907,10 +4252,50 @@ export interface components {
             retours: components["schemas"]["RetourReparateur"][];
         };
         /**
+         * Itineraire
+         * @description Le chemin par la route entre deux points, comme sur un GPS.
+         */
+        Itineraire: {
+            /**
+             * Points
+             * @description Le tracé, du départ à l'arrivée
+             */
+            points: components["schemas"]["PointChemin"][];
+            /**
+             * Distance Km
+             * @description Par la route, 1 décimale
+             */
+            distance_km: number;
+            /**
+             * Duree Min
+             * @description Temps de trajet estimé en voiture ou à moto, en minutes
+             */
+            duree_min: number;
+            /**
+             * Approximatif
+             * @description Calcul d'itinéraire indisponible : trait direct et estimation
+             */
+            approximatif: boolean;
+        };
+        /**
          * Jour
          * @enum {string}
          */
         Jour: "lun" | "mar" | "mer" | "jeu" | "ven" | "sam" | "dim";
+        /** JourArgent */
+        JourArgent: {
+            /**
+             * Jour
+             * Format: date
+             */
+            jour: string;
+            /** Entrant */
+            entrant: number;
+            /** Sortant */
+            sortant: number;
+            /** Nombre */
+            nombre: number;
+        };
         /** Lieu */
         Lieu: {
             /** Entreprise Nom */
@@ -4085,6 +4470,19 @@ export interface components {
              * Format: date-time
              */
             cree_le: string;
+        };
+        /** MesureRoute */
+        MesureRoute: {
+            /** Route */
+            route: string;
+            /** Requetes */
+            requetes: number;
+            /** Erreurs */
+            erreurs: number;
+            /** P50 Ms */
+            p50_ms: number;
+            /** P95 Ms */
+            p95_ms: number;
         };
         /**
          * Metier
@@ -4263,6 +4661,12 @@ export interface components {
          * @enum {string}
          */
         Moyen: "wave" | "orange_money" | "mtn_money" | "moov_money" | "especes" | "virement" | "cheque";
+        /**
+         * MoyenMobile
+         * @description L'application où le réparateur reçoit ses gains (sous-ensemble des moyens de paiement).
+         * @enum {string}
+         */
+        MoyenMobile: "wave" | "orange_money" | "mtn_money" | "moov_money";
         /** NouveauCodeSecret */
         NouveauCodeSecret: {
             /** Mot De Passe */
@@ -4274,6 +4678,7 @@ export interface components {
         NouveauNumeroPaiement: {
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Code Secret */
             code_secret?: string | null;
         };
@@ -4416,6 +4821,13 @@ export interface components {
              */
             distance_km: number | null;
         };
+        /** PageJournal */
+        PageJournal: {
+            /** Entrees */
+            entrees: components["schemas"]["EntreeJournal"][];
+            /** Suivant */
+            suivant: string | null;
+        };
         /**
          * PaiementClient
          * @description Ce que le client voit : ses versements et ses remboursements.
@@ -4521,6 +4933,10 @@ export interface components {
             description: string;
             /** Modifie Le */
             modifie_le: string | null;
+            /** Minimum */
+            readonly minimum: number;
+            /** Maximum */
+            readonly maximum: number;
         };
         /** ParametreModification */
         ParametreModification: {
@@ -4612,6 +5028,20 @@ export interface components {
              * @example 18:00
              */
             fin: string;
+        };
+        /** PointChemin */
+        PointChemin: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
+        /** PointSuivi */
+        PointSuivi: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
         };
         /**
          * PositionApprox
@@ -4863,6 +5293,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Contrat Signe Le */
             contrat_signe_le?: string | null;
             /** Identite Verifiee Le */
@@ -4876,6 +5307,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             statut: components["schemas"]["StatutReparateur"];
             /** Contrat Signe Le */
             contrat_signe_le: string | null;
@@ -4914,6 +5346,7 @@ export interface components {
             communes?: components["schemas"]["Commune"][] | null;
             /** Numero Paiement */
             numero_paiement?: string | null;
+            moyen_paiement?: components["schemas"]["MoyenMobile"] | null;
             /** Contrat Signe Le */
             contrat_signe_le?: string | null;
             /** Identite Verifiee Le */
@@ -4930,6 +5363,7 @@ export interface components {
             communes: components["schemas"]["Commune"][];
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             statut: components["schemas"]["StatutReparateur"];
             /** Contrat Signe Le */
             contrat_signe_le: string | null;
@@ -4939,6 +5373,24 @@ export interface components {
          * @enum {string}
          */
         ReponseComplement: "en_attente" | "accepte" | "refuse";
+        /** ResumeArgent */
+        ResumeArgent: {
+            /**
+             * Depuis
+             * Format: date
+             */
+            depuis: string;
+            /**
+             * Jusqu Au
+             * Format: date
+             */
+            jusqu_au: string;
+            /** Jours */
+            jours: components["schemas"]["JourArgent"][];
+            /** Semaines */
+            semaines: components["schemas"]["Bougie"][];
+            totaux: components["schemas"]["TotauxArgent"];
+        };
         /** RetenueLue */
         RetenueLue: {
             /**
@@ -5111,6 +5563,42 @@ export interface components {
          * @enum {string}
          */
         Role: "client" | "reparateur" | "operateur" | "admin";
+        /**
+         * Sante
+         * @description Mesures du processus qui répond : chaque processus de l'API compte les siennes.
+         */
+        Sante: {
+            /**
+             * Demarre Le
+             * Format: date-time
+             */
+            demarre_le: string;
+            /** Requetes */
+            requetes: number;
+            /** Erreurs Serveur */
+            erreurs_serveur: number;
+            /** Refus Client */
+            refus_client: number;
+            /** P50 Ms */
+            p50_ms: number;
+            /** P95 Ms */
+            p95_ms: number;
+            /** Base Ms */
+            base_ms: number;
+            /** Base Ok */
+            base_ok: boolean;
+            /** Routes Lentes */
+            routes_lentes: components["schemas"]["MesureRoute"][];
+            /** Routes En Erreur */
+            routes_en_erreur: components["schemas"]["MesureRoute"][];
+            /** Taches En Retard */
+            taches_en_retard: number;
+        };
+        /**
+         * Sens
+         * @enum {string}
+         */
+        "Sens-Input": "entrant" | "sortant";
         /** Signalement */
         Signalement: {
             /**
@@ -5185,6 +5673,7 @@ export interface components {
             reparateur_nom: string;
             /** Numero Paiement */
             numero_paiement: string;
+            moyen_paiement: components["schemas"]["MoyenMobile"] | null;
             /** Du */
             du: number;
             /** Paye */
@@ -5240,6 +5729,37 @@ export interface components {
          * @enum {string}
          */
         StatutRetour: "signale" | "planifie" | "realise" | "non_honore" | "refuse";
+        /** Suivi */
+        Suivi: {
+            etat: components["schemas"]["EtatSuivi"];
+            position?: components["schemas"]["PointSuivi"] | null;
+            /** Precision M */
+            precision_m?: number | null;
+            /** Depart Le */
+            depart_le?: string | null;
+            /** Maj Le */
+            maj_le?: string | null;
+            destination?: components["schemas"]["PointSuivi"] | null;
+            /**
+             * Distance Km
+             * @description À vol d'oiseau jusqu'au lieu, 2 décimales
+             */
+            distance_km?: number | null;
+            /** Chemin */
+            chemin?: components["schemas"]["PointSuivi"][] | null;
+            /** Distance Route Km */
+            distance_route_km?: number | null;
+            /**
+             * Duree Min
+             * @description Temps de trajet restant estimé
+             */
+            duree_min?: number | null;
+            /**
+             * Chemin Approximatif
+             * @default false
+             */
+            chemin_approximatif: boolean;
+        };
         /** TableauDeBord */
         TableauDeBord: {
             /** Mois */
@@ -5269,6 +5789,64 @@ export interface components {
             echecs?: number | null;
             /** Erreur */
             erreur?: string | null;
+        };
+        /** TotauxArgent */
+        TotauxArgent: {
+            /** Entrant */
+            entrant: number;
+            /** Sortant */
+            sortant: number;
+            /** Frais */
+            frais: number;
+            /** Net */
+            net: number;
+            /** Nombre */
+            nombre: number;
+            /** Annules */
+            annules: number;
+        };
+        /**
+         * TransactionLue
+         * @description Une entrée ou une sortie d'argent, avec qui l'a saisie et, le cas échéant, annulée.
+         */
+        TransactionLue: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            sens: components["schemas"]["app__modules__paiements__models__Sens"];
+            objet: components["schemas"]["Objet"];
+            /** Montant */
+            montant: number;
+            /** Frais */
+            frais: number;
+            moyen: components["schemas"]["Moyen"];
+            /** Reference Externe */
+            reference_externe: string;
+            statut: components["schemas"]["StatutPaiement"];
+            /**
+             * Demande Id
+             * Format: uuid
+             */
+            demande_id: string;
+            /** Demande Reference */
+            demande_reference: string;
+            /** Reparateur Nom */
+            reparateur_nom: string | null;
+            /** Enregistre Par Nom */
+            enregistre_par_nom: string;
+            /** Annule Le */
+            annule_le: string | null;
+            /** Annule Par Nom */
+            annule_par_nom: string | null;
+            /** Annulation Motif */
+            annulation_motif: string | null;
         };
         /**
          * TypeClient
@@ -5643,6 +6221,46 @@ export interface operations {
             };
         };
     };
+    connecter_avec_google_route_api_v1_auth_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnexionGoogle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connexion"] | components["schemas"]["InscriptionRequise"];
+                };
+            };
+            /** @description Connexion Google non configurée (GOOGLE_CLIENT_ID) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     inscrire_api_v1_auth_inscription_post: {
         parameters: {
             query?: never;
@@ -5710,6 +6328,24 @@ export interface operations {
         };
     };
     deconnecter_api_v1_auth_deconnexion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deconnecter_partout_api_v1_auth_deconnexion_partout_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5915,6 +6551,8 @@ export interface operations {
         parameters: {
             query?: {
                 role?: components["schemas"]["Role"] | null;
+                /** @description Nom, e-mail ou téléphone */
+                q?: string | null;
                 limite?: number;
                 decalage?: number;
             };
@@ -5973,6 +6611,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compter_utilisateurs_api_v1_admin_utilisateurs_comptes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComptesParRole"];
                 };
             };
         };
@@ -6117,6 +6775,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NouveauCodeSecret"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changer_mon_mot_de_passe_api_v1_moi_mot_de_passe_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangementMotDePasse"];
             };
         };
         responses: {
@@ -10237,6 +10926,289 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    itineraire_api_v1_itineraire_get: {
+        parameters: {
+            query: {
+                depart_latitude: number;
+                depart_longitude: number;
+                arrivee_latitude: number;
+                arrivee_longitude: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Itineraire"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mon_trajet_api_v1_moi_interventions__intervention_id__trajet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intervention_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suivi"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    partager_ma_position_api_v1_moi_interventions__intervention_id__trajet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intervention_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouvellePosition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suivi"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arreter_le_partage_api_v1_moi_interventions__intervention_id__trajet_arreter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intervention_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suivi"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suivre_api_v1_demandes__demande_id__suivi_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                demande_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suivi"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_les_transactions_api_v1_admin_transactions_get: {
+        parameters: {
+            query?: {
+                sens?: components["schemas"]["Sens-Input"] | null;
+                objet?: components["schemas"]["Objet"] | null;
+                moyen?: components["schemas"]["Moyen"] | null;
+                depuis?: string | null;
+                jusqu_au?: string | null;
+                limite?: number;
+                decalage?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionLue"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumer_les_transactions_api_v1_admin_transactions_resume_get: {
+        parameters: {
+            query?: {
+                depuis?: string | null;
+                jusqu_au?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeArgent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_le_journal_api_v1_admin_journal_get: {
+        parameters: {
+            query?: {
+                avant?: string | null;
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageJournal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_la_sante_api_v1_admin_sante_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sante"];
                 };
             };
         };

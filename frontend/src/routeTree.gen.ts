@@ -36,11 +36,23 @@ import { Route as ConnecteReparateurPositionRouteImport } from './routes/_connec
 import { Route as ConnecteClientDemandesIndexRouteImport } from './routes/_connecte/client/demandes/index'
 import { Route as ConnecteClientDemandesDemandeIdRouteImport } from './routes/_connecte/client/demandes/$demandeId'
 import { Route as ConnecteClientDemandesNouvelleRouteImport } from './routes/_connecte/client/demandes/nouvelle'
+import { Route as ConnecteClientFacturesIndexRouteImport } from './routes/_connecte/client/factures/index'
+import { Route as ConnecteClientFacturesDemandeIdRouteImport } from './routes/_connecte/client/factures/$demandeId'
 import { Route as ConnecteClientPrestatairesIndexRouteImport } from './routes/_connecte/client/prestataires/index'
 import { Route as ConnecteClientPrestatairesPrestataireIdRouteImport } from './routes/_connecte/client/prestataires/$prestataireId'
 import { Route as ConnecteClientPrestatairesRadarRouteImport } from './routes/_connecte/client/prestataires/radar'
+import { Route as ConnecteEquipeAdministrationIndexRouteImport } from './routes/_connecte/equipe/administration/index'
+import { Route as ConnecteEquipeAdministrationConsultationsRouteImport } from './routes/_connecte/equipe/administration/consultations'
+import { Route as ConnecteEquipeAdministrationJournalRouteImport } from './routes/_connecte/equipe/administration/journal'
+import { Route as ConnecteEquipeAdministrationParametresRouteImport } from './routes/_connecte/equipe/administration/parametres'
+import { Route as ConnecteEquipeAdministrationSanteRouteImport } from './routes/_connecte/equipe/administration/sante'
+import { Route as ConnecteEquipeAdministrationTachesRouteImport } from './routes/_connecte/equipe/administration/taches'
+import { Route as ConnecteEquipeAdministrationTransactionsRouteImport } from './routes/_connecte/equipe/administration/transactions'
+import { Route as ConnecteEquipeAdministrationUtilisateursRouteImport } from './routes/_connecte/equipe/administration/utilisateurs'
 import { Route as ConnecteEquipeDemandesIndexRouteImport } from './routes/_connecte/equipe/demandes/index'
 import { Route as ConnecteEquipeDemandesDemandeIdRouteImport } from './routes/_connecte/equipe/demandes/$demandeId'
+import { Route as ConnecteEquipeFacturesIndexRouteImport } from './routes/_connecte/equipe/factures/index'
+import { Route as ConnecteEquipeFacturesDemandeIdRouteImport } from './routes/_connecte/equipe/factures/$demandeId'
 import { Route as ConnecteEquipeReparateursIndexRouteImport } from './routes/_connecte/equipe/reparateurs/index'
 import { Route as ConnecteEquipeReparateursReparateurIdRouteImport } from './routes/_connecte/equipe/reparateurs/$reparateurId'
 import { Route as ConnecteReparateurConsultationsOffreIdRouteImport } from './routes/_connecte/reparateur/consultations/$offreId'
@@ -196,6 +208,18 @@ const ConnecteClientDemandesNouvelleRoute =
     path: '/demandes/nouvelle',
     getParentRoute: () => ConnecteClientRoute,
   } as any)
+const ConnecteClientFacturesIndexRoute =
+  ConnecteClientFacturesIndexRouteImport.update({
+    id: '/factures/',
+    path: '/factures/',
+    getParentRoute: () => ConnecteClientRoute,
+  } as any)
+const ConnecteClientFacturesDemandeIdRoute =
+  ConnecteClientFacturesDemandeIdRouteImport.update({
+    id: '/factures/$demandeId',
+    path: '/factures/$demandeId',
+    getParentRoute: () => ConnecteClientRoute,
+  } as any)
 const ConnecteClientPrestatairesIndexRoute =
   ConnecteClientPrestatairesIndexRouteImport.update({
     id: '/prestataires/',
@@ -214,6 +238,54 @@ const ConnecteClientPrestatairesRadarRoute =
     path: '/prestataires/radar',
     getParentRoute: () => ConnecteClientRoute,
   } as any)
+const ConnecteEquipeAdministrationIndexRoute =
+  ConnecteEquipeAdministrationIndexRouteImport.update({
+    id: '/administration/',
+    path: '/administration/',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationConsultationsRoute =
+  ConnecteEquipeAdministrationConsultationsRouteImport.update({
+    id: '/administration/consultations',
+    path: '/administration/consultations',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationJournalRoute =
+  ConnecteEquipeAdministrationJournalRouteImport.update({
+    id: '/administration/journal',
+    path: '/administration/journal',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationParametresRoute =
+  ConnecteEquipeAdministrationParametresRouteImport.update({
+    id: '/administration/parametres',
+    path: '/administration/parametres',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationSanteRoute =
+  ConnecteEquipeAdministrationSanteRouteImport.update({
+    id: '/administration/sante',
+    path: '/administration/sante',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationTachesRoute =
+  ConnecteEquipeAdministrationTachesRouteImport.update({
+    id: '/administration/taches',
+    path: '/administration/taches',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationTransactionsRoute =
+  ConnecteEquipeAdministrationTransactionsRouteImport.update({
+    id: '/administration/transactions',
+    path: '/administration/transactions',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeAdministrationUtilisateursRoute =
+  ConnecteEquipeAdministrationUtilisateursRouteImport.update({
+    id: '/administration/utilisateurs',
+    path: '/administration/utilisateurs',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
 const ConnecteEquipeDemandesIndexRoute =
   ConnecteEquipeDemandesIndexRouteImport.update({
     id: '/demandes/',
@@ -224,6 +296,18 @@ const ConnecteEquipeDemandesDemandeIdRoute =
   ConnecteEquipeDemandesDemandeIdRouteImport.update({
     id: '/demandes/$demandeId',
     path: '/demandes/$demandeId',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeFacturesIndexRoute =
+  ConnecteEquipeFacturesIndexRouteImport.update({
+    id: '/factures/',
+    path: '/factures/',
+    getParentRoute: () => ConnecteEquipeRoute,
+  } as any)
+const ConnecteEquipeFacturesDemandeIdRoute =
+  ConnecteEquipeFacturesDemandeIdRouteImport.update({
+    id: '/factures/$demandeId',
+    path: '/factures/$demandeId',
     getParentRoute: () => ConnecteEquipeRoute,
   } as any)
 const ConnecteEquipeReparateursIndexRoute =
@@ -307,17 +391,29 @@ export interface FileRoutesByFullPath {
   '/reparateur/': typeof ConnecteReparateurIndexRoute
   '/client/demandes/$demandeId': typeof ConnecteClientDemandesDemandeIdRoute
   '/client/demandes/nouvelle': typeof ConnecteClientDemandesNouvelleRoute
+  '/client/factures/$demandeId': typeof ConnecteClientFacturesDemandeIdRoute
   '/client/prestataires/$prestataireId': typeof ConnecteClientPrestatairesPrestataireIdRoute
   '/client/prestataires/radar': typeof ConnecteClientPrestatairesRadarRoute
+  '/equipe/administration/consultations': typeof ConnecteEquipeAdministrationConsultationsRoute
+  '/equipe/administration/journal': typeof ConnecteEquipeAdministrationJournalRoute
+  '/equipe/administration/parametres': typeof ConnecteEquipeAdministrationParametresRoute
+  '/equipe/administration/sante': typeof ConnecteEquipeAdministrationSanteRoute
+  '/equipe/administration/taches': typeof ConnecteEquipeAdministrationTachesRoute
+  '/equipe/administration/transactions': typeof ConnecteEquipeAdministrationTransactionsRoute
+  '/equipe/administration/utilisateurs': typeof ConnecteEquipeAdministrationUtilisateursRoute
   '/equipe/demandes/$demandeId': typeof ConnecteEquipeDemandesDemandeIdRoute
+  '/equipe/factures/$demandeId': typeof ConnecteEquipeFacturesDemandeIdRoute
   '/equipe/reparateurs/$reparateurId': typeof ConnecteEquipeReparateursReparateurIdRoute
   '/reparateur/consultations/$offreId': typeof ConnecteReparateurConsultationsOffreIdRoute
   '/reparateur/messages/$demandeId': typeof ConnecteReparateurMessagesDemandeIdRoute
   '/reparateur/missions/$missionId': typeof ConnecteReparateurMissionsMissionIdRoute
   '/reparateur/profil/apercu': typeof ConnecteReparateurProfilApercuRoute
   '/client/demandes/': typeof ConnecteClientDemandesIndexRoute
+  '/client/factures/': typeof ConnecteClientFacturesIndexRoute
   '/client/prestataires/': typeof ConnecteClientPrestatairesIndexRoute
+  '/equipe/administration/': typeof ConnecteEquipeAdministrationIndexRoute
   '/equipe/demandes/': typeof ConnecteEquipeDemandesIndexRoute
+  '/equipe/factures/': typeof ConnecteEquipeFacturesIndexRoute
   '/equipe/reparateurs/': typeof ConnecteEquipeReparateursIndexRoute
   '/reparateur/messages/': typeof ConnecteReparateurMessagesIndexRoute
   '/reparateur/missions/': typeof ConnecteReparateurMissionsIndexRoute
@@ -346,17 +442,29 @@ export interface FileRoutesByTo {
   '/reparateur': typeof ConnecteReparateurIndexRoute
   '/client/demandes/$demandeId': typeof ConnecteClientDemandesDemandeIdRoute
   '/client/demandes/nouvelle': typeof ConnecteClientDemandesNouvelleRoute
+  '/client/factures/$demandeId': typeof ConnecteClientFacturesDemandeIdRoute
   '/client/prestataires/$prestataireId': typeof ConnecteClientPrestatairesPrestataireIdRoute
   '/client/prestataires/radar': typeof ConnecteClientPrestatairesRadarRoute
+  '/equipe/administration/consultations': typeof ConnecteEquipeAdministrationConsultationsRoute
+  '/equipe/administration/journal': typeof ConnecteEquipeAdministrationJournalRoute
+  '/equipe/administration/parametres': typeof ConnecteEquipeAdministrationParametresRoute
+  '/equipe/administration/sante': typeof ConnecteEquipeAdministrationSanteRoute
+  '/equipe/administration/taches': typeof ConnecteEquipeAdministrationTachesRoute
+  '/equipe/administration/transactions': typeof ConnecteEquipeAdministrationTransactionsRoute
+  '/equipe/administration/utilisateurs': typeof ConnecteEquipeAdministrationUtilisateursRoute
   '/equipe/demandes/$demandeId': typeof ConnecteEquipeDemandesDemandeIdRoute
+  '/equipe/factures/$demandeId': typeof ConnecteEquipeFacturesDemandeIdRoute
   '/equipe/reparateurs/$reparateurId': typeof ConnecteEquipeReparateursReparateurIdRoute
   '/reparateur/consultations/$offreId': typeof ConnecteReparateurConsultationsOffreIdRoute
   '/reparateur/messages/$demandeId': typeof ConnecteReparateurMessagesDemandeIdRoute
   '/reparateur/missions/$missionId': typeof ConnecteReparateurMissionsMissionIdRoute
   '/reparateur/profil/apercu': typeof ConnecteReparateurProfilApercuRoute
   '/client/demandes': typeof ConnecteClientDemandesIndexRoute
+  '/client/factures': typeof ConnecteClientFacturesIndexRoute
   '/client/prestataires': typeof ConnecteClientPrestatairesIndexRoute
+  '/equipe/administration': typeof ConnecteEquipeAdministrationIndexRoute
   '/equipe/demandes': typeof ConnecteEquipeDemandesIndexRoute
+  '/equipe/factures': typeof ConnecteEquipeFacturesIndexRoute
   '/equipe/reparateurs': typeof ConnecteEquipeReparateursIndexRoute
   '/reparateur/messages': typeof ConnecteReparateurMessagesIndexRoute
   '/reparateur/missions': typeof ConnecteReparateurMissionsIndexRoute
@@ -390,17 +498,29 @@ export interface FileRoutesById {
   '/_connecte/reparateur/': typeof ConnecteReparateurIndexRoute
   '/_connecte/client/demandes/$demandeId': typeof ConnecteClientDemandesDemandeIdRoute
   '/_connecte/client/demandes/nouvelle': typeof ConnecteClientDemandesNouvelleRoute
+  '/_connecte/client/factures/$demandeId': typeof ConnecteClientFacturesDemandeIdRoute
   '/_connecte/client/prestataires/$prestataireId': typeof ConnecteClientPrestatairesPrestataireIdRoute
   '/_connecte/client/prestataires/radar': typeof ConnecteClientPrestatairesRadarRoute
+  '/_connecte/equipe/administration/consultations': typeof ConnecteEquipeAdministrationConsultationsRoute
+  '/_connecte/equipe/administration/journal': typeof ConnecteEquipeAdministrationJournalRoute
+  '/_connecte/equipe/administration/parametres': typeof ConnecteEquipeAdministrationParametresRoute
+  '/_connecte/equipe/administration/sante': typeof ConnecteEquipeAdministrationSanteRoute
+  '/_connecte/equipe/administration/taches': typeof ConnecteEquipeAdministrationTachesRoute
+  '/_connecte/equipe/administration/transactions': typeof ConnecteEquipeAdministrationTransactionsRoute
+  '/_connecte/equipe/administration/utilisateurs': typeof ConnecteEquipeAdministrationUtilisateursRoute
   '/_connecte/equipe/demandes/$demandeId': typeof ConnecteEquipeDemandesDemandeIdRoute
+  '/_connecte/equipe/factures/$demandeId': typeof ConnecteEquipeFacturesDemandeIdRoute
   '/_connecte/equipe/reparateurs/$reparateurId': typeof ConnecteEquipeReparateursReparateurIdRoute
   '/_connecte/reparateur/consultations/$offreId': typeof ConnecteReparateurConsultationsOffreIdRoute
   '/_connecte/reparateur/messages/$demandeId': typeof ConnecteReparateurMessagesDemandeIdRoute
   '/_connecte/reparateur/missions/$missionId': typeof ConnecteReparateurMissionsMissionIdRoute
   '/_connecte/reparateur/profil/apercu': typeof ConnecteReparateurProfilApercuRoute
   '/_connecte/client/demandes/': typeof ConnecteClientDemandesIndexRoute
+  '/_connecte/client/factures/': typeof ConnecteClientFacturesIndexRoute
   '/_connecte/client/prestataires/': typeof ConnecteClientPrestatairesIndexRoute
+  '/_connecte/equipe/administration/': typeof ConnecteEquipeAdministrationIndexRoute
   '/_connecte/equipe/demandes/': typeof ConnecteEquipeDemandesIndexRoute
+  '/_connecte/equipe/factures/': typeof ConnecteEquipeFacturesIndexRoute
   '/_connecte/equipe/reparateurs/': typeof ConnecteEquipeReparateursIndexRoute
   '/_connecte/reparateur/messages/': typeof ConnecteReparateurMessagesIndexRoute
   '/_connecte/reparateur/missions/': typeof ConnecteReparateurMissionsIndexRoute
@@ -434,17 +554,29 @@ export interface FileRouteTypes {
     | '/reparateur/'
     | '/client/demandes/$demandeId'
     | '/client/demandes/nouvelle'
+    | '/client/factures/$demandeId'
     | '/client/prestataires/$prestataireId'
     | '/client/prestataires/radar'
+    | '/equipe/administration/consultations'
+    | '/equipe/administration/journal'
+    | '/equipe/administration/parametres'
+    | '/equipe/administration/sante'
+    | '/equipe/administration/taches'
+    | '/equipe/administration/transactions'
+    | '/equipe/administration/utilisateurs'
     | '/equipe/demandes/$demandeId'
+    | '/equipe/factures/$demandeId'
     | '/equipe/reparateurs/$reparateurId'
     | '/reparateur/consultations/$offreId'
     | '/reparateur/messages/$demandeId'
     | '/reparateur/missions/$missionId'
     | '/reparateur/profil/apercu'
     | '/client/demandes/'
+    | '/client/factures/'
     | '/client/prestataires/'
+    | '/equipe/administration/'
     | '/equipe/demandes/'
+    | '/equipe/factures/'
     | '/equipe/reparateurs/'
     | '/reparateur/messages/'
     | '/reparateur/missions/'
@@ -473,17 +605,29 @@ export interface FileRouteTypes {
     | '/reparateur'
     | '/client/demandes/$demandeId'
     | '/client/demandes/nouvelle'
+    | '/client/factures/$demandeId'
     | '/client/prestataires/$prestataireId'
     | '/client/prestataires/radar'
+    | '/equipe/administration/consultations'
+    | '/equipe/administration/journal'
+    | '/equipe/administration/parametres'
+    | '/equipe/administration/sante'
+    | '/equipe/administration/taches'
+    | '/equipe/administration/transactions'
+    | '/equipe/administration/utilisateurs'
     | '/equipe/demandes/$demandeId'
+    | '/equipe/factures/$demandeId'
     | '/equipe/reparateurs/$reparateurId'
     | '/reparateur/consultations/$offreId'
     | '/reparateur/messages/$demandeId'
     | '/reparateur/missions/$missionId'
     | '/reparateur/profil/apercu'
     | '/client/demandes'
+    | '/client/factures'
     | '/client/prestataires'
+    | '/equipe/administration'
     | '/equipe/demandes'
+    | '/equipe/factures'
     | '/equipe/reparateurs'
     | '/reparateur/messages'
     | '/reparateur/missions'
@@ -516,17 +660,29 @@ export interface FileRouteTypes {
     | '/_connecte/reparateur/'
     | '/_connecte/client/demandes/$demandeId'
     | '/_connecte/client/demandes/nouvelle'
+    | '/_connecte/client/factures/$demandeId'
     | '/_connecte/client/prestataires/$prestataireId'
     | '/_connecte/client/prestataires/radar'
+    | '/_connecte/equipe/administration/consultations'
+    | '/_connecte/equipe/administration/journal'
+    | '/_connecte/equipe/administration/parametres'
+    | '/_connecte/equipe/administration/sante'
+    | '/_connecte/equipe/administration/taches'
+    | '/_connecte/equipe/administration/transactions'
+    | '/_connecte/equipe/administration/utilisateurs'
     | '/_connecte/equipe/demandes/$demandeId'
+    | '/_connecte/equipe/factures/$demandeId'
     | '/_connecte/equipe/reparateurs/$reparateurId'
     | '/_connecte/reparateur/consultations/$offreId'
     | '/_connecte/reparateur/messages/$demandeId'
     | '/_connecte/reparateur/missions/$missionId'
     | '/_connecte/reparateur/profil/apercu'
     | '/_connecte/client/demandes/'
+    | '/_connecte/client/factures/'
     | '/_connecte/client/prestataires/'
+    | '/_connecte/equipe/administration/'
     | '/_connecte/equipe/demandes/'
+    | '/_connecte/equipe/factures/'
     | '/_connecte/equipe/reparateurs/'
     | '/_connecte/reparateur/messages/'
     | '/_connecte/reparateur/missions/'
@@ -732,6 +888,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnecteClientDemandesNouvelleRouteImport
       parentRoute: typeof ConnecteClientRoute
     }
+    '/_connecte/client/factures/': {
+      id: '/_connecte/client/factures/'
+      path: '/factures'
+      fullPath: '/client/factures/'
+      preLoaderRoute: typeof ConnecteClientFacturesIndexRouteImport
+      parentRoute: typeof ConnecteClientRoute
+    }
+    '/_connecte/client/factures/$demandeId': {
+      id: '/_connecte/client/factures/$demandeId'
+      path: '/factures/$demandeId'
+      fullPath: '/client/factures/$demandeId'
+      preLoaderRoute: typeof ConnecteClientFacturesDemandeIdRouteImport
+      parentRoute: typeof ConnecteClientRoute
+    }
     '/_connecte/client/prestataires/': {
       id: '/_connecte/client/prestataires/'
       path: '/prestataires'
@@ -753,6 +923,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnecteClientPrestatairesRadarRouteImport
       parentRoute: typeof ConnecteClientRoute
     }
+    '/_connecte/equipe/administration/': {
+      id: '/_connecte/equipe/administration/'
+      path: '/administration'
+      fullPath: '/equipe/administration/'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationIndexRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/consultations': {
+      id: '/_connecte/equipe/administration/consultations'
+      path: '/administration/consultations'
+      fullPath: '/equipe/administration/consultations'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationConsultationsRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/journal': {
+      id: '/_connecte/equipe/administration/journal'
+      path: '/administration/journal'
+      fullPath: '/equipe/administration/journal'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationJournalRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/parametres': {
+      id: '/_connecte/equipe/administration/parametres'
+      path: '/administration/parametres'
+      fullPath: '/equipe/administration/parametres'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationParametresRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/sante': {
+      id: '/_connecte/equipe/administration/sante'
+      path: '/administration/sante'
+      fullPath: '/equipe/administration/sante'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationSanteRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/taches': {
+      id: '/_connecte/equipe/administration/taches'
+      path: '/administration/taches'
+      fullPath: '/equipe/administration/taches'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationTachesRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/transactions': {
+      id: '/_connecte/equipe/administration/transactions'
+      path: '/administration/transactions'
+      fullPath: '/equipe/administration/transactions'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationTransactionsRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/administration/utilisateurs': {
+      id: '/_connecte/equipe/administration/utilisateurs'
+      path: '/administration/utilisateurs'
+      fullPath: '/equipe/administration/utilisateurs'
+      preLoaderRoute: typeof ConnecteEquipeAdministrationUtilisateursRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
     '/_connecte/equipe/demandes/': {
       id: '/_connecte/equipe/demandes/'
       path: '/demandes'
@@ -765,6 +991,20 @@ declare module '@tanstack/react-router' {
       path: '/demandes/$demandeId'
       fullPath: '/equipe/demandes/$demandeId'
       preLoaderRoute: typeof ConnecteEquipeDemandesDemandeIdRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/factures/': {
+      id: '/_connecte/equipe/factures/'
+      path: '/factures'
+      fullPath: '/equipe/factures/'
+      preLoaderRoute: typeof ConnecteEquipeFacturesIndexRouteImport
+      parentRoute: typeof ConnecteEquipeRoute
+    }
+    '/_connecte/equipe/factures/$demandeId': {
+      id: '/_connecte/equipe/factures/$demandeId'
+      path: '/factures/$demandeId'
+      fullPath: '/equipe/factures/$demandeId'
+      preLoaderRoute: typeof ConnecteEquipeFacturesDemandeIdRouteImport
       parentRoute: typeof ConnecteEquipeRoute
     }
     '/_connecte/equipe/reparateurs/': {
@@ -837,9 +1077,11 @@ interface ConnecteClientRouteChildren {
   ConnecteClientIndexRoute: typeof ConnecteClientIndexRoute
   ConnecteClientDemandesDemandeIdRoute: typeof ConnecteClientDemandesDemandeIdRoute
   ConnecteClientDemandesNouvelleRoute: typeof ConnecteClientDemandesNouvelleRoute
+  ConnecteClientFacturesDemandeIdRoute: typeof ConnecteClientFacturesDemandeIdRoute
   ConnecteClientPrestatairesPrestataireIdRoute: typeof ConnecteClientPrestatairesPrestataireIdRoute
   ConnecteClientPrestatairesRadarRoute: typeof ConnecteClientPrestatairesRadarRoute
   ConnecteClientDemandesIndexRoute: typeof ConnecteClientDemandesIndexRoute
+  ConnecteClientFacturesIndexRoute: typeof ConnecteClientFacturesIndexRoute
   ConnecteClientPrestatairesIndexRoute: typeof ConnecteClientPrestatairesIndexRoute
 }
 
@@ -847,10 +1089,12 @@ const ConnecteClientRouteChildren: ConnecteClientRouteChildren = {
   ConnecteClientIndexRoute: ConnecteClientIndexRoute,
   ConnecteClientDemandesDemandeIdRoute: ConnecteClientDemandesDemandeIdRoute,
   ConnecteClientDemandesNouvelleRoute: ConnecteClientDemandesNouvelleRoute,
+  ConnecteClientFacturesDemandeIdRoute: ConnecteClientFacturesDemandeIdRoute,
   ConnecteClientPrestatairesPrestataireIdRoute:
     ConnecteClientPrestatairesPrestataireIdRoute,
   ConnecteClientPrestatairesRadarRoute: ConnecteClientPrestatairesRadarRoute,
   ConnecteClientDemandesIndexRoute: ConnecteClientDemandesIndexRoute,
+  ConnecteClientFacturesIndexRoute: ConnecteClientFacturesIndexRoute,
   ConnecteClientPrestatairesIndexRoute: ConnecteClientPrestatairesIndexRoute,
 }
 
@@ -861,19 +1105,47 @@ const ConnecteClientRouteWithChildren = ConnecteClientRoute._addFileChildren(
 interface ConnecteEquipeRouteChildren {
   ConnecteEquipeCourrielRoute: typeof ConnecteEquipeCourrielRoute
   ConnecteEquipeIndexRoute: typeof ConnecteEquipeIndexRoute
+  ConnecteEquipeAdministrationConsultationsRoute: typeof ConnecteEquipeAdministrationConsultationsRoute
+  ConnecteEquipeAdministrationJournalRoute: typeof ConnecteEquipeAdministrationJournalRoute
+  ConnecteEquipeAdministrationParametresRoute: typeof ConnecteEquipeAdministrationParametresRoute
+  ConnecteEquipeAdministrationSanteRoute: typeof ConnecteEquipeAdministrationSanteRoute
+  ConnecteEquipeAdministrationTachesRoute: typeof ConnecteEquipeAdministrationTachesRoute
+  ConnecteEquipeAdministrationTransactionsRoute: typeof ConnecteEquipeAdministrationTransactionsRoute
+  ConnecteEquipeAdministrationUtilisateursRoute: typeof ConnecteEquipeAdministrationUtilisateursRoute
   ConnecteEquipeDemandesDemandeIdRoute: typeof ConnecteEquipeDemandesDemandeIdRoute
+  ConnecteEquipeFacturesDemandeIdRoute: typeof ConnecteEquipeFacturesDemandeIdRoute
   ConnecteEquipeReparateursReparateurIdRoute: typeof ConnecteEquipeReparateursReparateurIdRoute
+  ConnecteEquipeAdministrationIndexRoute: typeof ConnecteEquipeAdministrationIndexRoute
   ConnecteEquipeDemandesIndexRoute: typeof ConnecteEquipeDemandesIndexRoute
+  ConnecteEquipeFacturesIndexRoute: typeof ConnecteEquipeFacturesIndexRoute
   ConnecteEquipeReparateursIndexRoute: typeof ConnecteEquipeReparateursIndexRoute
 }
 
 const ConnecteEquipeRouteChildren: ConnecteEquipeRouteChildren = {
   ConnecteEquipeCourrielRoute: ConnecteEquipeCourrielRoute,
   ConnecteEquipeIndexRoute: ConnecteEquipeIndexRoute,
+  ConnecteEquipeAdministrationConsultationsRoute:
+    ConnecteEquipeAdministrationConsultationsRoute,
+  ConnecteEquipeAdministrationJournalRoute:
+    ConnecteEquipeAdministrationJournalRoute,
+  ConnecteEquipeAdministrationParametresRoute:
+    ConnecteEquipeAdministrationParametresRoute,
+  ConnecteEquipeAdministrationSanteRoute:
+    ConnecteEquipeAdministrationSanteRoute,
+  ConnecteEquipeAdministrationTachesRoute:
+    ConnecteEquipeAdministrationTachesRoute,
+  ConnecteEquipeAdministrationTransactionsRoute:
+    ConnecteEquipeAdministrationTransactionsRoute,
+  ConnecteEquipeAdministrationUtilisateursRoute:
+    ConnecteEquipeAdministrationUtilisateursRoute,
   ConnecteEquipeDemandesDemandeIdRoute: ConnecteEquipeDemandesDemandeIdRoute,
+  ConnecteEquipeFacturesDemandeIdRoute: ConnecteEquipeFacturesDemandeIdRoute,
   ConnecteEquipeReparateursReparateurIdRoute:
     ConnecteEquipeReparateursReparateurIdRoute,
+  ConnecteEquipeAdministrationIndexRoute:
+    ConnecteEquipeAdministrationIndexRoute,
   ConnecteEquipeDemandesIndexRoute: ConnecteEquipeDemandesIndexRoute,
+  ConnecteEquipeFacturesIndexRoute: ConnecteEquipeFacturesIndexRoute,
   ConnecteEquipeReparateursIndexRoute: ConnecteEquipeReparateursIndexRoute,
 }
 
