@@ -20,7 +20,7 @@ export function ChoixService({
     <div
       role="group"
       aria-label="Service"
-      className="-mx-4 flex gap-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-5 lg:mx-0 lg:px-0"
+      className="-mx-4 flex gap-1 defile-x px-3 pb-1 sm:-mx-6 sm:px-5 lg:mx-0 lg:px-0"
     >
       <button type="button" aria-pressed={!choisi} onClick={() => surChoix(undefined)} className={TOUCHE}>
         <TuileIcone

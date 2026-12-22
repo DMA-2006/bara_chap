@@ -14,8 +14,11 @@ import { jetonCourant } from '@/lib/session'
 import { API_BASE } from './client'
 
 async function telechargerImage(chemin: string): Promise<Blob | null> {
+  const adresse = new URL(chemin, API_BASE)
+  // Le jeton ne part que vers l'API : un chemin absolu vers un autre site ne le reçoit pas.
+  if (adresse.origin !== new URL(API_BASE).origin) throw new Error('Image hors de l’API')
   const jeton = jetonCourant()
-  const reponse = await fetch(new URL(chemin, API_BASE), {
+  const reponse = await fetch(adresse, {
     headers: jeton ? { Authorization: `Bearer ${jeton}` } : {},
   })
   if (reponse.status === 404) return null

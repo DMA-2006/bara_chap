@@ -1,5 +1,9 @@
-/** Le radar (`/client/prestataires/radar`) : on se localise, on balaie, puis les résultats. */
-import { useEffect } from 'react'
+/**
+ * Le radar (`/client/prestataires/radar`) : on se localise, le radar émet, puis les résultats.
+ * Au passage, la liste se monte sous le radar pendant que sa feuille monte du bas : pas
+ * d'écran blanc, pas de saut.
+ */
+import { useEffect, useState } from 'react'
 
 import { usePosition } from '@/lib/geo/usePosition'
 
@@ -18,31 +22,40 @@ export function EcranRadar({
 }) {
   const { etat, point, demander } = usePosition()
   const { statut } = etat
+  const [sortie, setSortie] = useState(false)
 
-  // On arrive ici en touchant « Chercher autour de moi » : la question du navigateur est attendue.
+  // On arrive ici en touchant « Chercher près de moi » : la question du navigateur est attendue.
   useEffect(() => {
     if (statut === 'idle') void demander()
   }, [statut, demander])
 
-  if (point && recherche.rayon) {
-    return (
-      <Resultats
-        point={point}
-        rayon={recherche.rayon}
-        recherche={recherche}
-        surChanger={(suite) => surRecherche({ ...recherche, ...suite })}
-        surRelancer={() => surRecherche({ ...recherche, rayon: undefined })}
-      />
-    )
-  }
+  const resultats = Boolean(point && recherche.rayon)
   return (
-    <Balayage
-      point={point}
-      etat={etat}
-      demander={demander}
-      metier={recherche.metier}
-      surFin={(rayon) => surRecherche({ ...recherche, rayon })}
-      surQuitter={surQuitter}
-    />
+    <>
+      {point && recherche.rayon && !sortie && (
+        <Resultats
+          point={point}
+          rayon={recherche.rayon}
+          recherche={recherche}
+          surChanger={(suite) => surRecherche({ ...recherche, ...suite })}
+          surRelancer={() => surRecherche({ ...recherche, rayon: undefined })}
+        />
+      )}
+      {(!resultats || sortie) && (
+        <Balayage
+          point={point}
+          etat={etat}
+          demander={demander}
+          metier={recherche.metier}
+          sortie={sortie && resultats}
+          surFin={(rayon) => {
+            setSortie(true)
+            surRecherche({ ...recherche, rayon })
+          }}
+          surSortie={() => setSortie(false)}
+          surQuitter={surQuitter}
+        />
+      )}
+    </>
   )
 }

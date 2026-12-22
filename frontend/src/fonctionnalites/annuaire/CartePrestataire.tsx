@@ -1,9 +1,10 @@
 /**
- * Une carte de l'annuaire : photo, nom, service en tuile colorée, distance, disponibilité,
- * confiance, et deux boutons ronds Appeler / WhatsApp. Toute la carte ouvre le profil ; les
- * boutons restent au-dessus du lien. `balise="div"` pour une carte seule, hors d'une liste.
+ * Une carte de l'annuaire, du plus important au détail : photo et service, nom, distance en
+ * pastille ; disponibilité et note de confiance ; puis, sous un trait fin, l'expérience et les
+ * deux boutons ronds Appeler / WhatsApp. Toute la carte ouvre le profil ; les boutons restent
+ * au-dessus du lien. `balise="div"` pour une carte seule, hors d'une liste.
  */
-import { MapPin, SealCheck } from '@phosphor-icons/react'
+import { NavigationArrow, SealCheck } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 
 import type { PrestataireResume } from '@/api/annuaire'
@@ -12,10 +13,10 @@ import { TuileMetier } from '@/composants/TuileMetier'
 import { Pastille } from '@/composants/ui/pastille'
 import { cn } from '@/lib/utils'
 
-import { BadgesConfiance } from './BadgesConfiance'
+import { AnneauConfiance } from './BadgesConfiance'
 import { BoutonsContact } from './BoutonsContact'
 import { PhotoPrestataire } from './PhotoPrestataire'
-import { distancePrestataire, metierAffiche, villes } from './presentation'
+import { distancePrestataire, metierAffiche, missions, villes } from './presentation'
 
 export function CartePrestataire({
   prestataire: p,
@@ -39,46 +40,54 @@ export function CartePrestataire({
       onMouseEnter={() => surSurvol?.(p.id)}
       onMouseLeave={() => surSurvol?.(null)}
       className={cn(
-        'relative flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-carte transition-all duration-200 hover:shadow-flottant active:scale-[0.99]',
+        'relative rounded-[22px] bg-card p-4 shadow-carte transition-[box-shadow,transform] duration-200 hover:shadow-flottant active:scale-[0.99]',
         actif && 'ring-2 ring-primary',
       )}
     >
       <div className="flex gap-3.5">
         <span className="relative shrink-0 self-start">
-          <PhotoPrestataire prestataire={p} className="size-[68px] rounded-[20px] text-xl" />
+          <PhotoPrestataire prestataire={p} className="size-16 rounded-[20px] text-lg ring-0" />
           <TuileMetier metier={service} taille="xs" className="absolute -right-1.5 -bottom-1.5 ring-[3px] ring-card" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-center gap-1">
-            <Link
-              to="/client/prestataires/$prestataireId"
-              params={{ prestataireId: p.id }}
-              className="truncate text-[17px] font-bold tracking-tight after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            >
-              {p.nom}
-            </Link>
-            {p.badges.includes('valide') && (
-              <SealCheck className="size-[18px] shrink-0 text-succes" weight="fill" aria-label="Validé par BARA’CHAP" />
+          <div className="flex items-start justify-between gap-2">
+            <p className="flex min-w-0 items-center gap-1 pt-0.5">
+              <Link
+                to="/client/prestataires/$prestataireId"
+                params={{ prestataireId: p.id }}
+                className="truncate text-[17px] leading-tight font-bold tracking-tight after:absolute after:inset-0 after:rounded-[22px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              >
+                {p.nom}
+              </Link>
+              {p.badges.includes('valide') && (
+                <SealCheck
+                  className="size-[18px] shrink-0 text-succes"
+                  weight="fill"
+                  aria-label="Validé par BARA’CHAP"
+                />
+              )}
+            </p>
+            {distance && (
+              <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary-doux px-2.5 text-[13px] font-bold whitespace-nowrap text-primary-fonce">
+                <NavigationArrow className="size-3.5 rotate-90" weight="fill" aria-hidden />
+                {distance}
+              </span>
             )}
-          </p>
-          <p className="truncate text-sm text-muted-foreground">
+          </div>
+          <p className="mt-0.5 truncate text-sm text-muted-foreground">
             {METIERS[service]}
             {autres > 0 && ` +${autres}`}
+            {p.communes.length > 0 && ` · ${villes(p.communes, 1)}`}
           </p>
-          <p className="mt-1.5 flex min-w-0 items-center gap-1 text-sm">
-            <MapPin className="size-4 shrink-0 text-primary" weight="fill" aria-hidden />
-            {distance && <strong className="shrink-0 font-bold">{distance}</strong>}
-            <span className="truncate text-muted-foreground">
-              {distance && '· '}
-              {villes(p.communes, 1)}
-            </span>
+          <p className="mt-2 flex items-center gap-2">
+            <Pastille ton={p.disponible ? 'succes' : 'neutre'}>{p.disponible ? 'Disponible' : 'Occupé'}</Pastille>
+            <AnneauConfiance badges={p.badges} />
           </p>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Pastille ton={p.disponible ? 'succes' : 'neutre'}>{p.disponible ? 'Disponible' : 'Occupé'}</Pastille>
-          <BadgesConfiance badges={p.badges.filter((b) => b === 'reference' || b === 'email_confirme')} compact />
+      <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+        <span className="min-w-0 truncate text-[13px] font-medium text-muted-foreground">
+          {missions(p.nb_missions_terminees)}
         </span>
         <BoutonsContact nom={p.nom} telephone={p.telephone} className="relative z-10" />
       </div>

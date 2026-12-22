@@ -1,13 +1,14 @@
 /**
- * Le radar en plein écran, sur une vraie carte. On voit la recherche se faire :
- * 1. la carte du pays, le temps de se localiser (GPS refusé ou muet : on choisit sa commune) ;
- * 2. un zoom jusqu'à chez soi ;
- * 3. la zone s'élargit, 1 km, 3 km, 5 km… (plus loin seulement s'il le faut) ; les pros
- *    surgissent à leur place sur la carte et dans le panneau, puis `surFin(rayon)`.
+ * Le radar en plein écran. Au toucher de « Chercher près de moi », il émet tout de suite :
+ * salves d'ondes, anneaux qui clignotent, faisceau, signaux. Dès que l'API répond, les pros
+ * s'allument un par un à leur place réelle autour de « Vous » et le compteur monte ; ~2 s plus
+ * tard (voir `chronologie`), la liste monte du bas et prend le relais (`surFin(rayon)`, puis
+ * `sortie` : l'animation de passage, puis `surSortie`).
  *
- * C'est un <dialog> modal : le focus reste dedans, Échap revient à la liste des pros.
+ * GPS refusé ou muet : on choisit sa commune. C'est un <dialog> modal : le focus reste dedans,
+ * Échap revient à l'annuaire.
  */
-import { ArrowRight, Check, MapPinLine, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
+import { ArrowClockwise, MapPinLine, SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -25,22 +26,15 @@ import { cn } from '@/lib/utils'
 import { PhotoPrestataire } from '../PhotoPrestataire'
 import { distancePrestataire } from '../presentation'
 import { MOUVEMENT_REDUIT, useMedia } from '../requeteMedia'
-import { CarteRadar } from './CarteRadar'
-import { LIBELLES_RAYON, PALIERS, type Rayon, rayonFinal, rayonKm } from './placement'
+import { chronologie } from './chronologie'
+import { DisqueRadar } from './DisqueRadar'
+import { echelleRadar, formaterEchelle, placerPros, type Rayon, rayonFinal, rayonKm } from './placement'
 import { blip, reglerSon, sonActif, vibrer } from './son'
 
-/** Toute la Côte d'Ivoire : la vue de départ. */
-const PAYS = { centre: { latitude: 7.55, longitude: -5.55 }, rayon_km: 330 }
-/** Le zoom « chez vous » : quelques rues. */
-const RUES_KM = 0.4
-
-/** Étapes avant les paliers : la carte du pays, puis « chez vous ». */
-const ETAPE_PAYS = -2
-const ETAPE_RUES = -1
-
-const DUREES_MS = { pays: 900, rues: 2600, palier: 1500, sobre: 500 }
-/** Le dernier palier reste un peu plus longtemps : on voit qui a été trouvé. */
-const POSE_FINALE_MS = 1300
+/** Le centre de la requête tant qu'on ne connaît pas la position (requête alors désactivée). */
+const NULLE_PART = { latitude: 0, longitude: 0 }
+/** La durée de l'animation de passage à la liste (`.radar-feuille`). */
+const SORTIE_MS = 460
 
 const AUCUN: readonly PrestataireResume[] = []
 
@@ -49,14 +43,19 @@ export function Balayage({
   etat,
   demander,
   metier,
+  sortie,
   surFin,
+  surSortie,
   surQuitter,
 }: {
   point: PointGeo | null
   etat: EtatPosition
   demander: () => Promise<EtatPosition>
   metier: Metier | undefined
+  /** La liste prend le relais : la feuille monte, puis `surSortie`. */
+  sortie: boolean
   surFin: (rayon: Rayon) => void
+  surSortie: () => void
   surQuitter: () => void
 }) {
   const dialogue = useRef<HTMLDialogElement>(null)
@@ -72,89 +71,98 @@ export function Balayage({
     if (typeof element.showModal === 'function') element.showModal()
     else element.setAttribute('open', '')
   }, [])
+  // La page dessous est déjà figée (`html:has(dialog:modal)`) ; sa gouttière de défilement,
+  // elle, déborderait sur le bord droit du radar.
+  useEffect(() => {
+    const racine = document.documentElement
+    const avant = racine.style.scrollbarGutter
+    racine.style.scrollbarGutter = 'auto'
+    return () => {
+      racine.style.scrollbarGutter = avant
+    }
+  }, [])
 
   const { data, error, refetch, isFetching } = useQuery({
-    ...requeteAutour(point ?? PAYS.centre, { metier }),
+    ...requeteAutour(point ?? NULLE_PART, { metier }),
     enabled: Boolean(point),
   })
-  // L'avancement appartient à un point : une nouvelle position reprend depuis le début.
-  const cle = point ? `${point.latitude},${point.longitude}` : ''
-  const [avancement, setAvancement] = useState({ cle, etape: ETAPE_PAYS })
-  const etape = avancement.cle === cle ? avancement.etape : ETAPE_PAYS
-  const palier = etape >= 0 ? PALIERS[etape]! : null
   const final = useMemo(() => (data && point ? rayonFinal(data.map((p) => p.distance_km)) : null), [data, point])
-  const arrive = palier !== null && final !== null && rayonKm(palier) >= rayonKm(final)
+  // Les pros que la liste montrera, du plus proche au plus loin.
   const trouves = useMemo(
-    () => (palier && data ? data.filter((p) => p.distance_km !== null && p.distance_km <= rayonKm(palier)) : AUCUN),
-    [data, palier],
+    () =>
+      final && data
+        ? data
+            .filter((p) => p.distance_km !== null && p.distance_km <= rayonKm(final))
+            .sort((a, b) => (a.distance_km ?? 0) - (b.distance_km ?? 0))
+        : AUCUN,
+    [data, final],
   )
+  const echelle = final
+    ? echelleRadar(
+        final,
+        trouves.map((p) => p.distance_km),
+      )
+    : null
+  const places = useMemo(
+    () => (point && echelle ? placerPros(point, trouves, echelle) : null),
+    [point, trouves, echelle],
+  )
+
+  // Le temps du radar part du moment où l'on connaît sa position : une nouvelle position recommence.
+  const cle = point ? `${point.latitude},${point.longitude}` : ''
+  const depart = useRef({ cle: '', t: 0 })
+  useEffect(() => {
+    depart.current = { cle, t: performance.now() }
+  }, [cle])
+  const [allumage, setAllumage] = useState({ cle, n: 0 })
+  const allumes = allumage.cle === cle ? Math.min(allumage.n, trouves.length) : 0
 
   const fin = useRef(surFin)
   useEffect(() => {
     fin.current = surFin
   })
 
-  // Une étape après l'autre. À 5 km sans réponse du back, on attend : l'effet repart à son arrivée.
+  // La réponse est là : on programme l'allumage de chaque pro, puis le passage à la liste.
   useEffect(() => {
-    if (!cle || (final === null && palier === '5')) return
-    const duree = sobre
-      ? DUREES_MS.sobre
-      : etape === ETAPE_PAYS
-        ? DUREES_MS.pays
-        : etape === ETAPE_RUES
-          ? DUREES_MS.rues
-          : DUREES_MS.palier
-    const minuterie = window.setTimeout(
-      () => {
-        if (arrive && final) fin.current(final)
-        else setAvancement({ cle, etape: etape + 1 })
-      },
-      duree + (arrive ? POSE_FINALE_MS : 0),
+    if (!cle || !final) return
+    const ecoule = performance.now() - depart.current.t
+    const { revelations, fin: finMs } = chronologie(trouves.length, ecoule, sobre)
+    const minuteries = revelations.map((t, i) =>
+      window.setTimeout(
+        () => setAllumage((avant) => ({ cle, n: avant.cle === cle ? Math.max(avant.n, i + 1) : i + 1 })),
+        Math.max(0, t - ecoule),
+      ),
     )
+    minuteries.push(window.setTimeout(() => fin.current(final), Math.max(0, finMs - ecoule)))
+    return () => minuteries.forEach((m) => window.clearTimeout(m))
+  }, [cle, final, trouves.length, sobre])
+
+  const quitter = useRef(surSortie)
+  useEffect(() => {
+    quitter.current = surSortie
+  })
+  useEffect(() => {
+    if (!sortie) return
+    const minuterie = window.setTimeout(() => quitter.current(), sobre ? 0 : SORTIE_MS)
     return () => window.clearTimeout(minuterie)
-  }, [cle, etape, palier, final, arrive, sobre])
+  }, [sortie, sobre])
 
   // Un pro de plus : une petite vibration, et le « blip » s'il est activé.
-  const n = trouves.length
   const avant = useRef(0)
   useEffect(() => {
-    if (n > avant.current) {
+    if (allumes > avant.current) {
       vibrer()
       if (son) blip()
     }
-    avant.current = n
-  }, [n, son])
-
-  const vue =
-    !point || etape === ETAPE_PAYS
-      ? PAYS
-      : {
-          centre: point,
-          rayon_km:
-            palier === null
-              ? RUES_KM
-              : palier === 'ville'
-                ? Math.max(12, ...trouves.map((p) => (p.distance_km ?? 0) * 1.1))
-                : rayonKm(palier),
-        }
+    avant.current = allumes
+  }, [allumes, son])
 
   const panne = Boolean(error && !data)
-  const pluriel = n > 1 ? 's' : ''
-  const titre = echec
-    ? 'Où êtes-vous ?'
-    : panne
-      ? 'Recherche arrêtée'
-      : etape === ETAPE_PAYS
-        ? 'On vous localise…'
-        : etape === ETAPE_RUES
-          ? 'Vous êtes ici'
-          : arrive
-            ? n > 0
-              ? `${n} pro${pluriel} trouvé${pluriel}`
-              : 'Personne tout près'
-            : palier === 'ville'
-              ? 'On cherche dans toute la ville…'
-              : `On cherche à ${LIBELLES_RAYON[palier!]}…`
+  const visibles = useMemo(
+    () => (places ? trouves.slice(0, allumes).map((pro) => ({ pro, place: places.get(pro.id)! })) : []),
+    [places, trouves, allumes],
+  )
+  const pluriel = allumes > 1 ? 's' : ''
 
   return (
     <dialog
@@ -164,113 +172,117 @@ export function Balayage({
         e.preventDefault()
         surQuitter()
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-card p-0 text-foreground"
+      className="radar-ecran radar-entree m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden p-0 text-white"
     >
-      <div className="radar-sous-panneau flex h-full animate-fondu flex-col lg:flex-row-reverse">
-        <CarteRadar
-          centre={vue.centre}
-          rayon_km={vue.rayon_km}
-          pros={trouves}
-          metier={metier}
-          vol_s={sobre ? 0 : etape === ETAPE_RUES ? 2 : 0.9}
-          etiquette={palier ? LIBELLES_RAYON[palier] : undefined}
-          balaie={!echec && !panne}
-          className="min-h-0 flex-1"
-        />
+      <div className="radar-trame pointer-events-none absolute inset-0" />
+      <div
+        className={cn(
+          'relative flex h-full flex-col items-center px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+          sortie && 'radar-recul',
+        )}
+      >
+        <div className="flex w-full max-w-3xl justify-between">
+          <button
+            type="button"
+            onClick={surQuitter}
+            aria-label="Arrêter la recherche"
+            className={variantesBouton({ variante: 'verre', taille: 'icone' })}
+          >
+            <X className="size-5" weight="bold" aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-pressed={son}
+            aria-label="Son du radar"
+            onClick={() => {
+              reglerSon(!son)
+              setSon(!son)
+              if (!son) blip()
+            }}
+            className={variantesBouton({ variante: 'verre', taille: 'icone' })}
+          >
+            {son ? (
+              <SpeakerHigh className="size-5" weight="fill" aria-hidden />
+            ) : (
+              <SpeakerSlash className="size-5" weight="bold" aria-hidden />
+            )}
+          </button>
+        </div>
 
-        <div className="relative z-10 -mt-7 flex shrink-0 flex-col gap-4 rounded-t-[28px] bg-card px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_-16px_rgb(60_20_10/0.4)] lg:mt-0 lg:w-[420px] lg:justify-center lg:gap-6 lg:rounded-none lg:px-8">
-          <div role="status" className="space-y-1">
-            <h1 key={titre} className="animate-fondu text-[26px] leading-tight font-bold tracking-tight lg:text-[32px]">
-              {titre}
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-6 py-4 lg:gap-8">
+          <DisqueRadar
+            pros={visibles}
+            metier={metier}
+            emet={!echec && !panne}
+            echelle={echelle ? formaterEchelle(echelle) : undefined}
+          />
+
+          <div role="status" className="w-full max-w-md space-y-1.5 text-center">
+            <h1 className="text-[28px] leading-tight font-bold tracking-tight [text-shadow:0_2px_16px_rgb(60_0_0/0.35)] lg:text-[34px]">
+              {echec ? (
+                'Où êtes-vous ?'
+              ) : panne ? (
+                'Recherche arrêtée'
+              ) : !point ? (
+                'On vous localise…'
+              ) : allumes > 0 ? (
+                <>
+                  <span key={allumes} className="radar-compte tabular-nums">
+                    {allumes}
+                  </span>{' '}
+                  pro{pluriel} trouvé{pluriel}
+                </>
+              ) : final && trouves.length === 0 ? (
+                'Personne tout près'
+              ) : (
+                'Recherche en cours…'
+              )}
             </h1>
-            <p className="flex min-h-6 items-center gap-1.5 text-[15px] font-semibold text-muted-foreground">
+            <p className="flex min-h-6 items-center justify-center gap-1.5 text-[15px] font-semibold text-white/85">
               {echec ? (
                 'Votre téléphone n’a pas donné sa position.'
               ) : panne ? (
                 <span role="alert">{messageErreur(error)}</span>
+              ) : point ? (
+                <>
+                  <MapPinLine className="size-[18px]" weight="fill" aria-hidden />
+                  {commune.libelle} · {metier ? METIERS[metier] : 'Tous les services'}
+                </>
               ) : (
-                point && (
-                  <>
-                    <MapPinLine className="size-[18px] text-primary" weight="fill" aria-hidden />
-                    {commune.libelle} · {metier ? METIERS[metier] : 'Tous les services'}
-                  </>
-                )
+                'Une seconde…'
               )}
             </p>
           </div>
+        </div>
 
-          {echec || !point ? (
-            <div className="flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => setFeuille(true)}
-                className={variantesBouton({ variante: echec ? 'principal' : 'contour', taille: 'grande' })}
-              >
-                <MapPinLine className="size-5" weight="fill" aria-hidden /> Choisir ma commune
-              </button>
+        <div className="flex min-h-[72px] w-full max-w-3xl items-center justify-center">
+          {echec || panne ? (
+            <div className="grid w-full max-w-sm gap-2.5">
               {echec && (
                 <button
                   type="button"
-                  onClick={() => void demander()}
-                  className={variantesBouton({ variante: 'doux', taille: 'grande' })}
+                  onClick={() => setFeuille(true)}
+                  className={cn(variantesBouton({ variante: 'clair', taille: 'grande' }), 'text-primary-fonce')}
                 >
-                  Réessayer
+                  <MapPinLine className="size-5" weight="fill" aria-hidden /> Choisir ma commune
                 </button>
               )}
-            </div>
-          ) : panne ? (
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              className={variantesBouton({ taille: 'grande' })}
-            >
-              Réessayer
-            </button>
-          ) : (
-            <>
-              <Paliers etape={etape} arrive={arrive} />
-              <Trouves pros={trouves} cherche={!arrive} />
               <button
                 type="button"
-                disabled={n === 0 || !final}
-                onClick={() => final && surFin(final)}
-                className={variantesBouton({ taille: 'grande' })}
+                onClick={() => void (echec ? demander() : refetch())}
+                disabled={isFetching}
+                className={variantesBouton({ variante: echec ? 'verre' : 'clair', taille: 'grande' })}
               >
-                Voir les pros <ArrowRight className="size-5" weight="bold" aria-hidden />
+                <ArrowClockwise className="size-5" weight="bold" aria-hidden /> Réessayer
               </button>
-            </>
+            </div>
+          ) : (
+            <Bandeau pros={visibles.map((v) => v.pro)} cherche={!final || allumes < trouves.length} />
           )}
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={surQuitter}
-          aria-label="Arrêter la recherche"
-          className={cn(variantesBouton({ variante: 'clair', taille: 'icone' }), 'pointer-events-auto shadow-flottant')}
-        >
-          <X className="size-5" weight="bold" aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-pressed={son}
-          aria-label="Son du radar"
-          onClick={() => {
-            reglerSon(!son)
-            setSon(!son)
-            if (!son) blip()
-          }}
-          className={cn(variantesBouton({ variante: 'clair', taille: 'icone' }), 'pointer-events-auto shadow-flottant')}
-        >
-          {son ? (
-            <SpeakerHigh className="size-5 text-primary" weight="fill" aria-hidden />
-          ) : (
-            <SpeakerSlash className="size-5" weight="bold" aria-hidden />
-          )}
-        </button>
-      </div>
+      {sortie && <div className="radar-feuille absolute inset-0 z-30 bg-background" />}
 
       <FeuilleCommunes
         ouverte={feuille}
@@ -281,57 +293,38 @@ export function Balayage({
   )
 }
 
-/** Où en est la recherche : une barre par distance, qui se remplit pendant qu'on la balaie. */
-function Paliers({ etape, arrive }: { etape: number; arrive: boolean }) {
+/** Les pros trouvés glissent dans le bandeau ; des places vides qui pulsent tant qu'on cherche. */
+function Bandeau({ pros, cherche }: { pros: readonly PrestataireResume[]; cherche: boolean }) {
+  const vides = cherche && pros.length === 0 ? 3 : 0
   return (
-    <ol aria-hidden className="grid grid-cols-5 gap-1.5">
-      {PALIERS.map((r, i) => {
-        const fait = i < etape || (i === etape && arrive)
-        return (
-          <li key={r} className="space-y-1.5">
-            <span className="block h-1.5 overflow-hidden rounded-full bg-border">
-              {(fait || i === etape) && (
-                <span className={cn('block h-full rounded-full bg-primary', !fait && 'radar-jauge')} />
-              )}
-            </span>
-            <span
-              className={cn(
-                'flex items-center justify-center gap-0.5 text-xs font-bold',
-                i <= etape ? 'text-primary' : 'text-muted-foreground',
-              )}
-            >
-              {fait && <Check className="size-3" weight="bold" />}
-              {r === 'ville' ? 'Ville' : LIBELLES_RAYON[r]}
+    <div className="-mx-5 w-[calc(100%+2.5rem)] defile-x px-5">
+      <ul aria-hidden className="mx-auto flex w-max gap-2.5">
+        {pros.map((p) => (
+          <li
+            key={p.id}
+            className="radar-arrivee flex h-[60px] items-center gap-2.5 rounded-[20px] bg-white/14 py-2 pr-4 pl-2 ring-1 ring-white/25 backdrop-blur-md ring-inset"
+          >
+            <PhotoPrestataire prestataire={p} className="size-11 text-sm ring-2 ring-white/70" />
+            <span className="max-w-[124px] min-w-0">
+              <span className="block truncate text-[14px] leading-tight font-bold">{p.nom}</span>
+              <span className="block text-[13px] font-semibold text-white/80">{distancePrestataire(p)}</span>
             </span>
           </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-/** Les pros trouvés, du plus proche au plus loin ; des places vides qui pulsent tant qu'on cherche. */
-function Trouves({ pros, cherche }: { pros: readonly PrestataireResume[]; cherche: boolean }) {
-  const vides = cherche ? Math.max(1, 4 - pros.length) : 0
-  return (
-    <ul className="-mx-5 flex h-[104px] gap-3 overflow-x-auto px-5 pt-1 [scrollbar-width:none] lg:mx-0 lg:h-auto lg:flex-wrap lg:px-0">
-      {pros.map((p, i) => (
-        <li
-          key={p.id}
-          className="radar-trouve w-[76px] shrink-0 text-center"
-          style={{ animationDelay: `${300 + (i % 6) * 180}ms` }}
-        >
-          <PhotoPrestataire prestataire={p} className="mx-auto size-14 text-base" />
-          <span className="mt-1 block truncate text-xs font-semibold">{p.nom}</span>
-          <span className="block text-xs font-bold text-primary">{distancePrestataire(p)}</span>
-        </li>
-      ))}
-      {Array.from({ length: vides }, (_, i) => (
-        <li key={`vide-${i}`} aria-hidden className="w-[76px] shrink-0 animate-pulse">
-          <span className="mx-auto block size-14 rounded-full bg-border/70" />
-          <span className="mx-auto mt-2 block h-2.5 w-12 rounded-full bg-border/70" />
-        </li>
-      ))}
-    </ul>
+        ))}
+        {Array.from({ length: vides }, (_, i) => (
+          <li
+            key={`vide-${i}`}
+            className="flex h-[60px] w-[150px] items-center gap-2.5 rounded-[20px] motion-safe:animate-pulse bg-white/10 px-2 ring-1 ring-white/15 ring-inset"
+            style={{ animationDelay: `${i * 160}ms` }}
+          >
+            <span className="size-11 rounded-full bg-white/15" />
+            <span className="flex-1 space-y-1.5">
+              <span className="block h-2.5 w-16 rounded-full bg-white/20" />
+              <span className="block h-2.5 w-10 rounded-full bg-white/15" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

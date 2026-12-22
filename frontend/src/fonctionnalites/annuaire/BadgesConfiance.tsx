@@ -3,6 +3,8 @@ import { Camera, EnvelopeSimple, type Icon, Phone, SealCheck, UserCheck } from '
 import { type Badge, BADGES, badgesConnus } from '@/api/annuaire'
 import { cn } from '@/lib/utils'
 
+import './annuaire.css'
+
 const ICONES: Readonly<Record<Badge, Icon>> = {
   valide: SealCheck,
   email_confirme: EnvelopeSimple,
@@ -48,5 +50,56 @@ export function BadgesConfiance({
         )
       })}
     </ul>
+  )
+}
+
+/**
+ * La note de confiance : un petit anneau qui se remplit avec les vérifications du pro (validé,
+ * téléphone, e-mail, photo, référence), et « 4/5 » à côté. `grand` : la version du profil.
+ */
+export function AnneauConfiance({
+  badges,
+  grand = false,
+  className,
+}: {
+  badges: readonly string[]
+  grand?: boolean
+  className?: string
+}) {
+  const connus = badgesConnus(badges)
+  const total = Object.keys(BADGES).length
+  const part = connus.length / total
+  const couleur = part >= 0.8 ? 'text-succes' : part >= 0.4 ? 'text-attention' : 'text-muted-foreground'
+  const rayon = 15.9155
+  return (
+    <span
+      role="img"
+      aria-label={`Confiance : ${connus.length} vérification${connus.length > 1 ? 's' : ''} sur ${total}`}
+      title={connus.map((b) => BADGES[b]).join(' · ') || 'Aucune vérification'}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 font-bold tabular-nums',
+        grand ? 'text-base' : 'text-[13px]',
+        className,
+      )}
+    >
+      <svg viewBox="0 0 36 36" className={cn('-rotate-90', grand ? 'size-9' : 'size-[22px]', couleur)} aria-hidden>
+        <circle cx="18" cy="18" r={rayon} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth={5} />
+        <circle
+          cx="18"
+          cy="18"
+          r={rayon}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={5}
+          strokeLinecap="round"
+          strokeDasharray={`${part * 100} 100`}
+          className="anneau-confiance"
+        />
+      </svg>
+      <span>
+        {connus.length}
+        <span className="text-muted-foreground">/{total}</span>
+      </span>
+    </span>
   )
 }

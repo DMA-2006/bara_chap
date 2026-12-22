@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { deplacer } from '@/lib/geo/distance'
 
-import { ecarter, placerSurRadar, rayonFinal, rayonKm, zoomPourRayon } from './placement'
+import {
+  BORNES_RADAR,
+  capDepuisId,
+  ecarter,
+  echelleRadar,
+  placerPros,
+  placerSurRadar,
+  rayonFinal,
+  rayonKm,
+} from './placement'
 
 const VOUS = { latitude: 5.3364, longitude: -4.089 }
 
@@ -26,11 +35,11 @@ describe('radar', () => {
     expect(loin.r).toBeGreaterThan(pres.r)
     // Le même pro se rapproche du centre quand le rayon s'élargit.
     expect(placerSurRadar(VOUS, deplacer(VOUS, 45, 4), 10).r).toBeLessThan(loin.r)
-    expect(placerSurRadar(VOUS, VOUS, 5).r).toBeCloseTo(0.16, 5)
+    expect(placerSurRadar(VOUS, VOUS, 5).r).toBeCloseTo(BORNES_RADAR.min, 5)
     const dehors = placerSurRadar(VOUS, deplacer(VOUS, 45, 12), 5)
-    expect(dehors.r).toBeCloseTo(0.9, 5)
+    expect(dehors.r).toBeCloseTo(BORNES_RADAR.max, 5)
     expect(dehors.dehors).toBe(true)
-    expect(Math.hypot(dehors.x, dehors.y)).toBeCloseTo(0.9, 5)
+    expect(Math.hypot(dehors.x, dehors.y)).toBeCloseTo(BORNES_RADAR.max, 5)
   })
 
   it('choisit le plus petit rayon utile (5 km au moins)', () => {
@@ -44,12 +53,16 @@ describe('radar', () => {
     expect(rayonKm('ville')).toBe(30)
   })
 
-  it('règle le zoom de la carte pour que le cercle couvre le rayon annoncé', () => {
-    // À l'équateur, zoom 0 : 156 543 m par pixel.
-    expect(zoomPourRayon(156.543_033_92 * 50, 0, 100)).toBeCloseTo(0, 6)
-    // Deux fois plus loin : un niveau de zoom de moins.
-    expect(zoomPourRayon(3, 5.3, 340) - zoomPourRayon(6, 5.3, 340)).toBeCloseTo(1, 6)
-    expect(zoomPourRayon(0.001, 5.3, 340)).toBe(19)
+  it('donne au cercle une échelle ronde, juste assez grande pour « toute la ville »', () => {
+    expect(echelleRadar('5', [0.4, 2])).toBe(5)
+    expect(echelleRadar('10', [0.4, 8])).toBe(10)
+    // Le plus loin à 17 km : un cercle de 20 km, pas de 30.
+    expect(echelleRadar('ville', [1.4, 11, 12, 17])).toBe(20)
+    expect(echelleRadar('ville', [1.4, 2])).toBe(3)
+    // Au-delà de la ville, on ignore ; rien de connu : la ville entière.
+    expect(echelleRadar('ville', [1, 80])).toBe(2)
+    expect(echelleRadar('ville', [null])).toBe(1)
+    expect(echelleRadar('ville', [29])).toBe(30)
   })
 
   it('écarte deux pros du même endroit sans changer leur distance', () => {
@@ -61,8 +74,29 @@ describe('radar', () => {
       [b, c],
       [a, c],
     ] as const) {
-      expect(Math.hypot(p!.x - q!.x, p!.y - q!.y)).toBeGreaterThanOrEqual(0.2)
+      expect(Math.hypot(p!.x - q!.x, p!.y - q!.y)).toBeGreaterThanOrEqual(0.3)
     }
     expect(Math.hypot(b!.x, b!.y)).toBeCloseTo(place.r, 6)
+    expect(b!.cap).toBe(place.cap)
+  })
+
+  it('place chaque pro, avec ou sans position, toujours dans le cercle', () => {
+    const pros = [
+      { id: 'a', distance_km: 0.8, position_approx: deplacer(VOUS, 10, 0.8) },
+      { id: 'b', distance_km: 2.4, position_approx: deplacer(VOUS, 120, 2.4) },
+      { id: 'c', distance_km: 4.1, position_approx: null },
+      { id: 'd', distance_km: null },
+    ]
+    const places = placerPros(VOUS, pros, 5)
+    expect(places.size).toBe(4)
+    for (const p of places.values()) {
+      expect(p.r).toBeGreaterThanOrEqual(BORNES_RADAR.min - 1e-9)
+      expect(p.r).toBeLessThanOrEqual(BORNES_RADAR.max + 1e-9)
+    }
+    expect(places.get('a')!.r).toBeLessThan(places.get('b')!.r)
+    // Sans position : un cap stable, tiré de l'identifiant.
+    expect(places.get('c')!.cap).toBe(capDepuisId('c'))
+    expect(placerPros(VOUS, pros, 5).get('c')).toEqual(places.get('c'))
+    expect(places.get('d')!.r).toBeCloseTo(BORNES_RADAR.max, 6)
   })
 })

@@ -92,10 +92,10 @@ export function supprimerRealisation(photoId: string) {
 }
 
 /** Code secret demandé seulement si le compte en a un (`a_code_secret`). */
-export function changerNumeroPaiement(numero: string, codeSecret?: string) {
+export function changerNumeroPaiement(numero: string, codeSecret?: string, moyen: Schema<'MoyenMobile'> | null = null) {
   return exiger(
     api.PUT('/api/v1/moi/numero-paiement', {
-      body: { numero_paiement: numero, ...(codeSecret ? { code_secret: codeSecret } : {}) },
+      body: { numero_paiement: numero, moyen_paiement: moyen, ...(codeSecret ? { code_secret: codeSecret } : {}) },
     }),
   )
 }

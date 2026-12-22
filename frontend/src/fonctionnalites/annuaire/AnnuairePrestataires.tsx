@@ -4,7 +4,7 @@
  * de la commune détectée ; avec, elle couvre tout le pays, du plus proche au plus loin.
  * Sur ordinateur, la carte intégrée reste à côté de la liste.
  */
-import { Broadcast, MapPinLine, Plus, X } from '@phosphor-icons/react'
+import { ArrowRight, MapPinLine, Plus, X } from '@phosphor-icons/react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -14,13 +14,11 @@ import { METIERS } from '@/api/demandes'
 import { messageErreur } from '@/api/erreurs'
 import { BarreRecherche } from '@/composants/BarreRecherche'
 import { FeuilleCommunes } from '@/composants/carte/FeuilleCommunes'
-import { CENTRE_PAR_DEFAUT } from '@/composants/carte/types'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
-import { Chargement, EtatVide } from '@/composants/ui/etat'
+import { EtatVide } from '@/composants/ui/etat'
 import { GrandTitre } from '@/composants/ui/grand-titre'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
-import type { PointGeo } from '@/lib/geo/distance'
 import { libelleCommune, useCommuneProche } from '@/lib/geo/useCommuneProche'
 import { usePosition } from '@/lib/geo/usePosition'
 import { cn } from '@/lib/utils'
@@ -29,45 +27,69 @@ import { CartePrestataire } from './CartePrestataire'
 import { CartePros } from './CartePros'
 import { CarteProche } from './CarteProche'
 import { ChoixService } from './ChoixService'
-import { CarteRadar } from './radar/CarteRadar'
+import { PhotoPrestataire } from './PhotoPrestataire'
+import { DisqueRadar } from './radar/DisqueRadar'
 import { GRAND_ECRAN, useMedia } from './requeteMedia'
+import { SqueletteCartes, SqueletteProches } from './Squelettes'
 
-/** L'aperçu du radar : la vraie carte de mon quartier, balayée ; un toucher lance la recherche. */
-function BoutonRadar({
+/**
+ * L'entrée du radar : un bloc au dégradé de la marque, un petit radar qui émet, et une flèche.
+ * Un toucher lance la recherche.
+ */
+function EntreeRadar({
   metier,
-  point,
   lieu,
-  pros,
+  autour,
+  visages,
 }: {
   metier: FiltresAnnuaire['metier']
-  point: PointGeo | null
   lieu: string | null
-  pros: readonly PrestataireResume[]
+  /** Pros à moins de 5 km, si la position est connue. */
+  autour: number | null
+  /** Les plus proches, en visages superposés (sur grand écran). */
+  visages: readonly PrestataireResume[]
 }) {
   return (
     <Link
       to="/client/prestataires/radar"
       search={metier ? { metier } : {}}
-      className="block overflow-hidden rounded-3xl bg-card shadow-carte transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group relative isolate flex items-center gap-4 overflow-hidden rounded-[26px] bg-marque p-3.5 pr-4 text-white shadow-rouge transition-transform duration-200 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-5 sm:p-4 sm:pr-6"
     >
-      <CarteRadar
-        centre={point ?? CENTRE_PAR_DEFAUT}
-        rayon_km={5}
-        pros={pros}
-        metier={metier}
-        vol_s={0}
-        className="h-60 sm:h-72"
+      {/* Des ondes qui partent du petit radar et traversent le bloc. */}
+      <span
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-[repeating-radial-gradient(circle_at_58px_50%,transparent_0_26px,rgb(255_255_255/0.07)_26px_27px)] sm:bg-[repeating-radial-gradient(circle_at_66px_50%,transparent_0_26px,rgb(255_255_255/0.07)_26px_27px)]"
       />
-      <span className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <span>
-          <span className="block text-xl font-bold tracking-tight">Chercher autour de moi</span>
-          <span className="block text-[15px] text-muted-foreground">
-            {point && lieu ? `Vous êtes à ${lieu}` : 'Les pros les plus proches, sur la carte'}
+      <span className="grid size-[88px] shrink-0 place-items-center rounded-full bg-white/12 ring-1 ring-white/25 ring-inset sm:size-[100px]">
+        <DisqueRadar mini />
+      </span>
+      <span className="min-w-0 flex-1">
+        {lieu && (
+          <span className="mb-0.5 flex items-center gap-1 text-[13px] font-semibold text-white/85">
+            <MapPinLine className="size-4 shrink-0" weight="fill" aria-hidden />
+            <span className="truncate">{lieu}</span>
           </span>
+        )}
+        <span className="block text-[20px] leading-tight font-bold tracking-tight sm:text-[22px]">
+          Chercher près de moi
         </span>
-        <span className={variantesBouton({ variante: 'marque', taille: 'grande' })}>
-          <Broadcast className="size-5" weight="bold" aria-hidden /> Lancer la recherche
+        <span className="mt-0.5 block text-[14px] text-white/85">
+          {autour ? `${autour} pro${autour > 1 ? 's' : ''} à moins de 5 km` : 'Les pros autour de vous'}
         </span>
+      </span>
+      {visages.length > 0 && (
+        <span aria-hidden className="hidden shrink-0 items-center sm:flex">
+          {visages.map((p, i) => (
+            <PhotoPrestataire
+              key={p.id}
+              prestataire={p}
+              className={cn('size-11 text-sm ring-[3px] ring-white/90', i > 0 && '-ml-3')}
+            />
+          ))}
+        </span>
+      )}
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-primary shadow-[0_8px_20px_-8px_rgb(60_0_0/0.6)] transition-transform duration-200 group-hover:translate-x-0.5">
+        <ArrowRight className="size-5" weight="bold" aria-hidden />
       </span>
     </Link>
   )
@@ -96,12 +118,11 @@ export function AnnuairePrestataires({
     requeteAnnuaire({ ...filtres, commune: filtres.commune ?? communeIci ?? undefined }, point),
   )
   const prestataires = useMemo(() => data?.pages.flat() ?? [], [data])
-  const { data: proches = AUCUN } = useQuery({
+  const { data: proches = AUCUN, isPending: prochesEnAttente } = useQuery({
     ...requeteAutour(point ?? { latitude: 0, longitude: 0 }, { limite: 10 }),
     enabled: Boolean(point) && !actifs,
   })
-  // Seulement ceux que le cercle de 5 km contient.
-  const prochesSurCarte = useMemo(() => proches.filter((p) => (p.distance_km ?? 99) <= 5), [proches])
+  const aMoinsDe5Km = proches.filter((p) => (p.distance_km ?? 99) <= 5).length
   const changer = (suite: Partial<FiltresAnnuaire>) => surFiltres({ ...filtres, ...suite })
 
   const titreListe = communeIci
@@ -115,14 +136,20 @@ export function AnnuairePrestataires({
   return (
     <section className="space-y-6">
       <GrandTitre retour={{ to: '/client', libelle: 'Accueil' }} titre="Trouver un pro" />
-      <BoutonRadar metier={filtres.metier} point={point} lieu={ici.libelle} pros={actifs ? AUCUN : prochesSurCarte} />
+      <EntreeRadar
+        metier={filtres.metier}
+        lieu={point ? ici.libelle : null}
+        autour={point && !actifs && aMoinsDe5Km > 0 ? aMoinsDe5Km : null}
+        visages={actifs ? AUCUN : proches.slice(0, 4)}
+      />
 
+      {!actifs && point && prochesEnAttente && <SqueletteProches />}
       {!actifs && proches.length > 0 && (
         <section className="space-y-3" aria-labelledby="titre-proches">
           <h2 id="titre-proches" className="text-xl font-bold">
             Pros près de vous
           </h2>
-          <ul className="echelon -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:px-1">
+          <ul className="echelon -mx-4 flex snap-x scroll-px-4 gap-3 defile-x px-4 pt-1 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:px-1">
             {proches.map((p) => (
               <CarteProche key={p.id} prestataire={p} />
             ))}
@@ -184,7 +211,7 @@ export function AnnuairePrestataires({
             )}
           </div>
 
-          {isPending && <Chargement lignes={4} />}
+          {isPending && <SqueletteCartes nombre={4} className="sm:grid-cols-2 lg:grid-cols-1" />}
           {isError && !data && (
             <div className="space-y-3">
               <Alerte>{messageErreur(error)}</Alerte>

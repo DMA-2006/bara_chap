@@ -13,7 +13,7 @@ import { messageErreur } from '@/api/erreurs'
 import { FeuilleCommunes } from '@/composants/carte/FeuilleCommunes'
 import { Alerte } from '@/composants/ui/alerte'
 import { Bouton } from '@/composants/ui/bouton'
-import { Chargement, EtatVide } from '@/composants/ui/etat'
+import { EtatVide } from '@/composants/ui/etat'
 import { GrandTitre } from '@/composants/ui/grand-titre'
 import { variantesBouton } from '@/composants/ui/variantes-bouton'
 import { CENTRES_COMMUNES } from '@/lib/geo/centres-communes'
@@ -26,6 +26,7 @@ import { CartePrestataire } from '../CartePrestataire'
 import { CartePros } from '../CartePros'
 import { ChoixService } from '../ChoixService'
 import { GRAND_ECRAN, useMedia } from '../requeteMedia'
+import { SqueletteCartes } from '../Squelettes'
 import type { RechercheRadar } from './recherche'
 import { LIBELLES_RAYON, type Rayon, RAYONS, rayonKm } from './placement'
 
@@ -105,7 +106,11 @@ export function Resultats({
 
       <ChoixService choisi={metier} surChoix={(m) => surChanger({ metier: m })} />
 
-      <div role="group" aria-label="Distance" className="flex flex-wrap gap-1.5 sm:gap-2">
+      <div
+        role="group"
+        aria-label="Distance"
+        className="-mx-4 flex gap-1.5 defile-x px-4 pt-0.5 pb-1.5 sm:gap-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0.5"
+      >
         {RAYONS.map((r) => (
           <button
             key={r}
@@ -113,7 +118,7 @@ export function Resultats({
             aria-pressed={r === rayon}
             onClick={() => surChanger({ rayon: r })}
             className={cn(
-              'h-11 shrink-0 rounded-full px-3 text-sm sm:px-4 sm:text-[15px] font-semibold transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'h-11 shrink-0 rounded-full px-3 text-sm font-semibold sm:px-4 sm:text-[15px] transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               r === rayon ? 'bg-primary text-white shadow-rouge' : 'bg-card shadow-carte',
             )}
           >
@@ -141,7 +146,7 @@ export function Resultats({
         </div>
       )}
 
-      {isPending && <Chargement lignes={3} />}
+      {isPending && <SqueletteCartes nombre={3} />}
       {error && !data && (
         <div className="space-y-3">
           <Alerte>{messageErreur(error)}</Alerte>
@@ -178,7 +183,7 @@ export function Resultats({
       {pros.length > 0 && (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6">
           {(grand || vue === 'liste') && (
-            <ul className="echelon grid gap-3">
+            <ul className="echelon grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               {pros.map((p) => (
                 <CartePrestataire
                   key={p.id}

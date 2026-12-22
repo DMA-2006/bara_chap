@@ -72,18 +72,20 @@ async function connecter(page: Page) {
   )
 }
 
-test('le radar trouve les pros autour de moi, en liste puis sur la carte', async ({ page }) => {
+test('le radar émet, trouve les pros autour de moi en ~2 s, puis la liste et la carte', async ({ page }) => {
   await connecter(page)
   await page.goto('/client/prestataires')
-  await page.getByRole('link', { name: /Chercher autour de moi/ }).click()
+  const debut = Date.now()
+  await page.getByRole('link', { name: /Chercher près de moi/ }).click()
 
+  // Le radar émet, puis les pros s'allument un par un et le compteur monte.
   const radar = page.getByRole('dialog', { name: /Radar/ })
-  await expect(radar.getByRole('heading', { name: 'Vous êtes ici' })).toBeVisible()
-  await expect(radar.getByRole('heading', { name: 'On cherche à 1 km…' })).toBeVisible()
-  await expect(radar.getByRole('heading', { name: '3 pros trouvés' })).toBeVisible({ timeout: 15_000 })
+  await expect(radar).toBeVisible()
+  await expect(radar.getByRole('heading', { name: '3 pros trouvés' })).toBeVisible({ timeout: 5_000 })
 
-  // Puis les résultats, du plus proche au plus loin.
-  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible()
+  // Puis la liste monte : du plus proche au plus loin, sans attendre.
+  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible({ timeout: 5_000 })
+  expect(Date.now() - debut).toBeLessThan(5_000)
   await expect(radar).toBeHidden()
   await expect(page.getByText('à 800 m')).toBeVisible()
   await page.getByRole('button', { name: '3 km', exact: true }).click()
@@ -93,6 +95,20 @@ test('le radar trouve les pros autour de moi, en liste puis sur la carte', async
   await expect(page.getByRole('region', { name: /Carte des pros/ })).toBeVisible()
   await page.getByRole('button', { name: 'Koné Plomberie' }).click()
   await expect(page.getByRole('link', { name: 'Koné Plomberie', exact: true })).toBeVisible()
+})
+
+test('si l’API est lente, le radar continue d’émettre jusqu’à la réponse', async ({ page }) => {
+  await connecter(page)
+  await page.route('**/api/v1/prestataires?**', async (route) => {
+    await new Promise((fin) => setTimeout(fin, 3_500))
+    await route.fulfill({ json: PROS })
+  })
+  await page.goto('/client/prestataires/radar')
+  const radar = page.getByRole('dialog', { name: /Radar/ })
+  await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
+  await page.waitForTimeout(3_000)
+  await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible({ timeout: 8_000 })
 })
 
 test('sans GPS, on choisit sa commune', async ({ page, context }) => {
