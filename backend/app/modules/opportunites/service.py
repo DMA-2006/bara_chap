@@ -22,8 +22,10 @@ from app.modules.reparateurs.models import Reparateur
 # Pas encore de prestataire retenu : le besoin est encore à prendre.
 STATUTS_OUVERTS = (Statut.NOUVELLE, Statut.EN_QUALIFICATION)
 
-_COURRIEL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-_TELEPHONE = re.compile(r"\+?\d(?:[\s.\-/]?\d){7,}")
+_COURRIEL = re.compile(r"[\w.+-]+\s*(?:@|\(at\)|\[at\])\s*[\w-]+(?:\s*\.\s*[\w-]+)+", re.I)
+# Au moins 8 chiffres, séparés au plus par trois espaces, points, tirets, barres ou
+# parenthèses : « 07 07 07 07 07 », « (+225) 07-07-07-07-07 », « 07 . 07 . 07 . 07 . 07 ».
+_TELEPHONE = re.compile(r"\+?\d(?:[\s.\-/()]{0,3}\d){7,}")
 
 
 def masquer_coordonnees(texte: str) -> str:

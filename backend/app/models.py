@@ -21,6 +21,7 @@ from app.modules.opportunites import models as opportunites
 from app.modules.paiements import models as paiements
 from app.modules.parametres import models as parametres
 from app.modules.reparateurs import models as reparateurs
+from app.modules.suivi import models as suivi
 from app.modules.taches import models as taches
 
 __all__ = [
@@ -41,5 +42,6 @@ __all__ = [
     "paiements",
     "parametres",
     "reparateurs",
+    "suivi",
     "taches",
 ]

@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from app.core.database import DbSession
+from app.core.fichiers import reponse_fichier
 from app.core.stockage import ServiceStockage
 from app.modules.auth.dependencies import (
     ClientOuInterne,
@@ -140,10 +141,8 @@ def telecharger(
     stockage: ServiceStockage,
 ):
     piece = service.piece_accessible(db, piece_id, utilisateur)
-    return Response(
-        stockage.lire(piece.cle_stockage),
-        media_type=piece.type_mime,
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400"},
+    return reponse_fichier(
+        stockage.lire(piece.cle_stockage), piece.type_mime, "private, max-age=86400"
     )
 
 

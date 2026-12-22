@@ -32,6 +32,7 @@ from app.core.errors import ErreurMetier
 from app.core.securite import hacher_mot_de_passe
 from app.core.stockage import get_stockage
 from app.core.types import MotDePasse
+from app.modules.auth.sessions import revoquer_sessions
 from app.modules.comptes import service
 from app.modules.comptes.models import Role, Utilisateur
 from app.modules.comptes.schemas import PersonnelCreation
@@ -59,7 +60,10 @@ def creer_admin(
 
 
 def definir_mot_de_passe(db: Session, email: str, mot_de_passe: str) -> Utilisateur:
-    """Pour un compte créé sans mot de passe, ou bloqué. Débloque le compte."""
+    """Pour un compte créé sans mot de passe, ou bloqué. Débloque le compte.
+
+    Les connexions ouvertes sont fermées : l'ancien mot de passe a pu fuiter.
+    """
     valide = _REGLE_MOT_DE_PASSE.validate_python(mot_de_passe)
     utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email.strip().lower()))
     if utilisateur is None:
@@ -67,6 +71,7 @@ def definir_mot_de_passe(db: Session, email: str, mot_de_passe: str) -> Utilisat
     utilisateur.mot_de_passe = hacher_mot_de_passe(valide)
     utilisateur.echecs_connexion = 0
     utilisateur.bloque_jusqu_au = None
+    revoquer_sessions(db, utilisateur.id)
     db.commit()
     return utilisateur
 

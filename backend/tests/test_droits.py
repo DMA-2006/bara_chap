@@ -17,6 +17,7 @@ ROUTES_PUBLIQUES = {
     "/api/v1/auth/creer-compte",
     "/api/v1/auth/connexion",
     "/api/v1/auth/mot-de-passe",
+    "/api/v1/auth/google",
     # Commune la plus proche d'un point : utile avant l'inscription, calcul local.
     "/api/v1/geo/commune",
 }
@@ -31,12 +32,14 @@ PUBLIC = {Role.CLIENT, Role.REPARATEUR}
 DROITS = {
     ("GET", "/moi"): set(Role),
     ("POST", "/auth/deconnexion"): set(Role),
+    ("POST", "/auth/deconnexion-partout"): set(Role),
     ("PATCH", "/moi/entreprise"): {Role.CLIENT},
     # Mon compte : profil, photo et code secret pour tous ; capacités pour le public.
     ("PATCH", "/moi"): set(Role),
     ("PUT", "/moi/photo"): set(Role),
     ("GET", "/utilisateurs/{utilisateur_id}/photo"): set(Role),
     ("PUT", "/moi/code-secret"): set(Role),
+    ("PUT", "/moi/mot-de-passe"): set(Role),
     ("POST", "/moi/client"): PUBLIC,
     ("POST", "/moi/prestataire"): PUBLIC,
     ("PUT", "/moi/numero-paiement"): {Role.REPARATEUR},
@@ -49,6 +52,7 @@ DROITS = {
     ("PUT", "/admin/courriel"): ADMIN,
     ("POST", "/admin/courriel/test"): ADMIN,
     ("GET", "/admin/utilisateurs"): ADMIN,
+    ("GET", "/admin/utilisateurs/comptes"): ADMIN,
     ("POST", "/admin/utilisateurs"): ADMIN,
     ("PATCH", "/admin/utilisateurs/{utilisateur_id}"): ADMIN,
     ("POST", "/admin/reparateurs"): ADMIN,
@@ -73,6 +77,11 @@ DROITS = {
     ("GET", "/admin/reparateurs/{reparateur_id}/preuves/{preuve_id}"): ADMIN,
     ("POST", "/admin/reparateurs/{reparateur_id}/refuser"): ADMIN,
     ("GET", "/admin/consultations"): ADMIN,
+    # Traçabilité : argent, journal, santé de l'API.
+    ("GET", "/admin/transactions"): ADMIN,
+    ("GET", "/admin/transactions/resume"): ADMIN,
+    ("GET", "/admin/journal"): ADMIN,
+    ("GET", "/admin/sante"): ADMIN,
     ("POST", "/demandes"): {Role.CLIENT},
     ("GET", "/demandes"): CLIENT_ET_PERSONNEL,
     ("GET", "/demandes/{demande_id}"): CLIENT_ET_PERSONNEL,
@@ -134,6 +143,13 @@ DROITS = {
     ("GET", "/moi/interventions/{intervention_id}"): {Role.REPARATEUR},
     ("POST", "/moi/interventions/{intervention_id}/photos"): {Role.REPARATEUR},
     ("POST", "/moi/interventions/{intervention_id}/demarrer"): {Role.REPARATEUR},
+    # Suivi en route : le réparateur partage, le client et l'équipe regardent.
+    ("PUT", "/moi/interventions/{intervention_id}/trajet"): {Role.REPARATEUR},
+    ("GET", "/moi/interventions/{intervention_id}/trajet"): {Role.REPARATEUR},
+    ("POST", "/moi/interventions/{intervention_id}/trajet/arreter"): {Role.REPARATEUR},
+    ("GET", "/demandes/{demande_id}/suivi"): CLIENT_ET_PERSONNEL,
+    # Le chemin par la route entre deux points : tout compte connecté.
+    ("GET", "/itineraire"): set(Role),
     ("POST", "/moi/interventions/{intervention_id}/terminer"): {Role.REPARATEUR},
     ("POST", "/moi/interventions/{intervention_id}/complement"): {Role.REPARATEUR},
     # Argent : saisi et corrigé par l'administrateur. La facture, jamais pour le réparateur.

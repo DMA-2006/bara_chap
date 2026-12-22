@@ -2,6 +2,7 @@
 rien de plus ne lui est permis.
 """
 
+import uuid
 from collections.abc import Iterator
 from datetime import timedelta
 
@@ -17,6 +18,7 @@ from app.modules.auth import service as auth
 from app.modules.factures import relances
 from app.modules.factures.models import Facture, RelanceFacture
 from app.modules.offres.models import offre_piece
+from app.modules.opportunites import service as opportunites
 from app.modules.taches import service as taches
 from tests.terrain import DossierTerrain
 
@@ -122,6 +124,11 @@ def test_annulation_et_litige_avec_le_role_limite(terrain: DossierTerrain) -> No
 
     assert reponse.status_code == 200, reponse.text
     assert terrain.ajuster(0).status_code == 200
+
+
+def test_retirer_son_interet_avec_le_role_limite(db_session: Session) -> None:
+    # Même sans ligne à effacer, la base vérifie le droit de suppression.
+    opportunites.retirer_interet(db_session, uuid.uuid4(), uuid.uuid4())
 
 
 # Chacun de ces ordres doit être refusé par la base.

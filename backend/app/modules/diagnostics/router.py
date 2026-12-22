@@ -4,6 +4,7 @@ from fastapi import APIRouter, Response, status
 
 from app.core.database import DbSession
 from app.core.errors import ErreurMetier
+from app.core.fichiers import reponse_fichier
 from app.core.pagination import Pagination
 from app.core.stockage import ServiceStockage
 from app.modules.auth.dependencies import Client, ClientOuInterne, Interne, ReparateurConnecte
@@ -109,11 +110,7 @@ def photo_du_reparateur(
     contenu = reparateurs.lire_document(
         db, stockage, diagnostic.reparateur_id, reparateurs.Document.PHOTO
     )
-    return Response(
-        contenu,
-        media_type="image/jpeg",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"},
-    )
+    return reponse_fichier(contenu, "image/jpeg", "private, no-cache")
 
 
 @router.get("/moi/diagnostics", response_model=list[VisiteReparateur], tags=MOI)

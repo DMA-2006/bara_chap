@@ -4,13 +4,23 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import Literal
 
-from fastapi import UploadFile
+from fastapi import Response, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import get_settings
 from app.core.errors import ErreurMetier
 
 PIXELS_MAX = 40_000_000
+# Les seuls types servis : ceux que preparer_envoi produit.
+EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "audio/ogg": "ogg",
+    "audio/webm": "webm",
+    "audio/amr": "amr",
+    "audio/mpeg": "mp3",
+    "audio/wav": "wav",
+    "audio/mp4": "m4a",
+}
 _QUALITES = (85, 75, 65, 55, 45)
 
 
@@ -121,3 +131,25 @@ def preparer_envoi(envoi: UploadFile) -> FichierPret:
     if len(contenu) > reglages.taille_max_vocal:
         raise _trop_gros()
     return FichierPret("vocal", audio[0], audio[1], contenu)
+
+
+def reponse_fichier(contenu: bytes, type_mime: str, cache: str) -> Response:
+    """Sert un fichier reçu sans qu'un navigateur puisse l'interpréter autrement.
+
+    Les photos, réécrites par preparer_photo, s'affichent. Les notes vocales, gardées telles
+    qu'envoyées, se téléchargent au lieu de s'ouvrir. L'application les lit par fetch() avec
+    le jeton : l'en-tête ne la gêne pas.
+    """
+    extension = EXTENSIONS.get(type_mime)
+    if extension is None:
+        type_mime, extension = "application/octet-stream", "bin"
+    disposition = "inline" if type_mime == "image/jpeg" else "attachment"
+    return Response(
+        contenu,
+        media_type=type_mime,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": cache,
+            "Content-Disposition": f'{disposition}; filename="fichier.{extension}"',
+        },
+    )

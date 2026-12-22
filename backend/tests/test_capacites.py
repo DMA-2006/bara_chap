@@ -401,6 +401,22 @@ def test_sans_code_secret_rien_nest_exige(client, creer_reparateur_valide) -> No
     assert reponse.json()["numero_paiement"] == "+2250101010101"
 
 
+def test_choisir_lapplication_qui_recoit_les_gains(client, creer_reparateur_valide) -> None:
+    reparateur = creer_reparateur_valide()
+    corps = {"numero_paiement": "0101010101", "moyen_paiement": "wave"}
+
+    reponse = client.put("/api/v1/moi/numero-paiement", json=corps, headers=reparateur.headers)
+
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["moyen_paiement"] == "wave"
+    refus = client.put(
+        "/api/v1/moi/numero-paiement",
+        json={**corps, "moyen_paiement": "especes"},
+        headers=reparateur.headers,
+    )
+    assert refus.status_code == 422
+
+
 def test_changer_le_numero_mobile_money_exige_le_code(
     client, creer_reparateur_valide, db_session
 ) -> None:

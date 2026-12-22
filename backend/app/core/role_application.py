@@ -16,6 +16,13 @@ TABLES_AVEC_SUPPRESSION = (
     "offre_piece",
     "relance_facture",
     "preuve_metier",
+    # Purgées par la tâche « purger » (app/modules/auth/service.py).
+    "tentative_connexion",
+    "inscription_google",
+    # Un réparateur retire son intérêt pour une demande.
+    "interet_demande",
+    # Les positions d'un trajet fini (tâche « effacer-trajets »).
+    "position_en_route",
 )
 
 

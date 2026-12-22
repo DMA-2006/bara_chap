@@ -13,8 +13,9 @@ _TOUJOURS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
-# Une réponse de l'API n'est pas une page : elle ne charge et n'exécute rien.
-_POLITIQUE = "default-src 'none'; frame-ancestors 'none'"
+# Une réponse de l'API n'est pas une page : elle ne charge et n'exécute rien. « sandbox » :
+# même ouvert directement dans le navigateur, un fichier reçu (note vocale) n'a pas d'origine.
+_POLITIQUE = "default-src 'none'; frame-ancestors 'none'; sandbox"
 # La documentation interactive, absente en production, charge ses scripts.
 _PAGES = frozenset({"/docs", "/docs/oauth2-redirect"})
 

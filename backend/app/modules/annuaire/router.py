@@ -6,6 +6,7 @@ from pydantic import StringConstraints
 
 from app.core.database import DbSession
 from app.core.errors import ErreurMetier
+from app.core.fichiers import reponse_fichier
 from app.core.pagination import Pagination
 from app.core.stockage import ServiceStockage
 from app.modules.annuaire import service
@@ -29,11 +30,7 @@ Legende = Annotated[str, StringConstraints(strip_whitespace=True, max_length=140
 
 
 def _image(contenu: bytes) -> Response:
-    return Response(
-        contenu,
-        media_type="image/jpeg",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"},
-    )
+    return reponse_fichier(contenu, "image/jpeg", "private, max-age=300")
 
 
 @router.get("/prestataires", response_model=list[PrestataireResume])

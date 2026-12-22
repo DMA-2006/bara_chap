@@ -9,6 +9,7 @@ from app.core.entetes import EnTetesDeSecurite
 from app.core.errors import installer_gestion_des_erreurs
 from app.core.journal import JournalDesRefus
 from app.core.limites import LimiteTailleRequete
+from app.core.mesures import MesureDesRequetes
 
 
 def create_app() -> FastAPI:
@@ -31,6 +32,8 @@ def create_app() -> FastAPI:
     # Autour des deux limites : leurs refus sont notés et portent les en-têtes.
     app.add_middleware(JournalDesRefus)
     app.add_middleware(EnTetesDeSecurite)
+    # Autour de tout le reste : les refus des limites comptent aussi dans les mesures.
+    app.add_middleware(MesureDesRequetes)
     if reglages.hotes:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=reglages.hotes)
     if reglages.origines_autorisees:
@@ -39,7 +42,7 @@ def create_app() -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=reglages.origines_autorisees,
-            allow_methods=["GET", "POST", "PUT", "PATCH"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
             expose_headers=["Retry-After"],
         )
