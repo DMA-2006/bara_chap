@@ -2,6 +2,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle, EnvelopeSimple, LockKey } from '@phosphor-icons/react'
 import { type CSSProperties, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -203,7 +204,8 @@ export function EcranBienvenue({
 }) {
   const prenom = saisie.nom.trim().split(/\s+/)[0] ?? ''
   const libelle = saisie.client ? 'Accéder à mon espace' : 'Compléter mon dossier'
-  return (
+  // Dans <body> : un ancêtre animé (transform) piégerait sinon cette couche « fixed » sous l'en-tête.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -263,6 +265,7 @@ export function EcranBienvenue({
           {enCours ? 'Ouverture…' : libelle}
         </Bouton>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
