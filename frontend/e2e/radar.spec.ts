@@ -106,7 +106,8 @@ test('le radar émet, trouve les pros autour de moi, attend qu’on demande la l
 test('si l’API est lente, le radar continue d’émettre jusqu’à la réponse', async ({ page }) => {
   await connecter(page)
   await page.route('**/api/v1/prestataires?**', async (route) => {
-    await new Promise((fin) => setTimeout(fin, 3_500))
+    // Bien plus long que l'attente du test : la réponse ne peut pas arriver pendant la vérification.
+    await new Promise((fin) => setTimeout(fin, 6_000))
     await route.fulfill({ json: PROS })
   })
   await page.goto('/client/prestataires/radar')
@@ -114,7 +115,7 @@ test('si l’API est lente, le radar continue d’émettre jusqu’à la répons
   await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
   await page.waitForTimeout(3_000)
   await expect(radar.getByRole('heading', { name: 'Recherche en cours…' })).toBeVisible()
-  await radar.getByRole('button', { name: 'Voir les 3 pros' }).click({ timeout: 10_000 })
+  await radar.getByRole('button', { name: 'Voir les 3 pros' }).click({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: '3 pros près de vous' })).toBeVisible()
 })
 
