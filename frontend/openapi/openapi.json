@@ -3581,7 +3581,8 @@
       "description": "Successful Response",
       "content": {
        "image/jpeg": {},
-       "audio/*": {}
+       "audio/*": {},
+       "application/pdf": {}
       }
      },
      "422": {
@@ -9432,7 +9433,7 @@
       "format": "binary",
       "contentMediaType": "application/octet-stream",
       "title": "Fichier",
-      "description": "Photo ou note vocale"
+      "description": "Photo, note vocale ou document PDF"
      },
      "canal": {
       "anyOf": [
@@ -15240,6 +15241,17 @@
       "type": "integer",
       "title": "Taille"
      },
+     "nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom"
+     },
      "phase": {
       "$ref": "#/components/schemas/Phase"
      },
@@ -15277,6 +15289,17 @@
      "taille": {
       "type": "integer",
       "title": "Taille"
+     },
+     "nom": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nom"
      }
     },
     "type": "object",
@@ -17664,7 +17687,8 @@
     "enum": [
      "texte",
      "photo",
-     "vocal"
+     "vocal",
+     "document"
     ],
     "title": "TypeMessage"
    },
@@ -17680,7 +17704,8 @@
     "type": "string",
     "enum": [
      "photo",
-     "vocal"
+     "vocal",
+     "document"
     ],
     "title": "TypePiece"
    },

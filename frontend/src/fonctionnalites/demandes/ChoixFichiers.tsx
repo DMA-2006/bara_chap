@@ -76,7 +76,7 @@ export function ChoixFichiers({ photos, surPhotos, vocal, surVocal, places }: Ch
     if (retenues.length < choisies.length) setErreur(`${places} fichiers au plus par demande.`)
     setPreparation(true)
     try {
-      surPhotos([...photos, ...(await Promise.all(retenues.map(compresserPhoto)))])
+      surPhotos([...photos, ...(await Promise.all(retenues.map((photo) => compresserPhoto(photo))))])
     } catch {
       setErreur('Une photo n’a pas pu être préparée. Essayez-en une autre.')
     } finally {

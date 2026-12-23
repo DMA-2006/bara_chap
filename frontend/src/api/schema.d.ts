@@ -2905,7 +2905,7 @@ export interface components {
             /**
              * Fichier
              * Format: binary
-             * @description Photo ou note vocale
+             * @description Photo, note vocale ou document PDF
              */
             fichier: string;
             canal?: components["schemas"]["Canal"] | null;
@@ -4992,6 +4992,8 @@ export interface components {
             type_mime: string;
             /** Taille */
             taille: number;
+            /** Nom */
+            nom?: string | null;
             phase: components["schemas"]["Phase"];
             /**
              * Cree Le
@@ -5011,6 +5013,8 @@ export interface components {
             type_mime: string;
             /** Taille */
             taille: number;
+            /** Nom */
+            nom?: string | null;
         };
         /**
          * Plage
@@ -5862,7 +5866,7 @@ export interface components {
          * TypeMessage
          * @enum {string}
          */
-        TypeMessage: "texte" | "photo" | "vocal";
+        TypeMessage: "texte" | "photo" | "vocal" | "document";
         /**
          * TypeOffre
          * @enum {string}
@@ -5872,7 +5876,7 @@ export interface components {
          * TypePiece
          * @enum {string}
          */
-        TypePiece: "photo" | "vocal";
+        TypePiece: "photo" | "vocal" | "document";
         /**
          * TypePreuve
          * @description Ce qui montre que le candidat connaît son métier.
@@ -8330,6 +8334,7 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                     "audio/*": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

@@ -3,6 +3,7 @@ import { ImageBroken } from '@phosphor-icons/react'
 
 import { requeteContenuPiece } from '@/api/demandes'
 import type { Schema } from '@/api/types'
+import { LecteurVocal } from '@/fonctionnalites/messagerie/LecteurVocal'
 import { useAdresseLocale } from '@/lib/apercu'
 
 /** Photo ou note vocale reçue par le serveur, lue avec le jeton de connexion. */
@@ -11,10 +12,10 @@ export function VignettePiece({ piece }: { piece: Schema<'PieceResume'> }) {
   const adresse = useAdresseLocale(data)
 
   if (piece.type === 'vocal') {
-    return adresse ? (
-      <audio controls src={adresse} className="h-10 w-full" />
-    ) : (
-      <div className="h-10 animate-pulse rounded-full bg-muted" />
+    return (
+      <div className="w-fit rounded-3xl bg-muted/60 px-3 py-2">
+        <LecteurVocal pieceId={piece.id} deMoi={false} />
+      </div>
     )
   }
   return (

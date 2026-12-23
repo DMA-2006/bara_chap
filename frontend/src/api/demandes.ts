@@ -275,6 +275,27 @@ export async function envoyerLieu(demandeId: string, lieu: Lieu): Promise<void> 
   void traiterFile()
 }
 
+/** Une photo, une note vocale ou un document PDF dans le fil de la demande. */
+export async function envoyerFichierMessage(
+  demandeId: string,
+  fichier: { blob: Blob; nom?: string; genre: 'photo' | 'vocal' | 'document' },
+): Promise<void> {
+  const nom =
+    fichier.genre === 'vocal'
+      ? nomVocal(fichier.blob)
+      : (fichier.nom ?? (fichier.genre === 'photo' ? 'photo.jpg' : 'document.pdf'))
+  await mettreEnFile({
+    chemin: `/api/v1/demandes/${demandeId}/messages/fichier`,
+    corps: { type: 'formulaire', champs: {}, fichier: { champ: 'fichier', blob: fichier.blob, nom } },
+    libelle: LIBELLES_FICHIER[fichier.genre],
+    nature: 'message',
+    demande_id: demandeId,
+  })
+  void traiterFile()
+}
+
+const LIBELLES_FICHIER = { photo: 'Photo', vocal: 'Note vocale', document: 'Document' } as const
+
 export async function envoyerMessage(demandeId: string, contenu: string): Promise<void> {
   await mettreEnFile({
     chemin: `/api/v1/demandes/${demandeId}/messages`,
