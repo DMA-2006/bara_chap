@@ -86,7 +86,7 @@ def envoyer_fichier(
     stockage: ServiceStockage,
     response: Response,
     cle_envoi: Annotated[uuid.UUID, Form()],
-    fichier: Annotated[UploadFile, File(description="Photo ou note vocale")],
+    fichier: Annotated[UploadFile, File(description="Photo, note vocale ou document PDF")],
     canal: Annotated[Canal | None, Form()] = None,
     reparateur_id: Annotated[uuid.UUID | None, Form()] = None,
 ):
@@ -131,7 +131,7 @@ def lister_fichiers(demande_id: uuid.UUID, utilisateur: ClientOuInterne, db: DbS
 @router.get(
     "/pieces-jointes/{piece_id}/contenu",
     response_class=Response,
-    responses={200: {"content": {"image/jpeg": {}, "audio/*": {}}}},
+    responses={200: {"content": {"image/jpeg": {}, "audio/*": {}, "application/pdf": {}}}},
     tags=["fichiers"],
 )
 def telecharger(
@@ -142,7 +142,7 @@ def telecharger(
 ):
     piece = service.piece_accessible(db, piece_id, utilisateur)
     return reponse_fichier(
-        stockage.lire(piece.cle_stockage), piece.type_mime, "private, max-age=86400"
+        stockage.lire(piece.cle_stockage), piece.type_mime, "private, max-age=86400", piece.nom
     )
 
 

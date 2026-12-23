@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 
 from app.core.config import get_settings
-from app.core.fichiers import preparer_photo
+from app.core.fichiers import nom_de_document, preparer_photo
 from app.modules.comptes.models import Role
 
 VOCAL = b"OggS\x00\x02" + b"\x00" * 200
@@ -275,3 +275,84 @@ def test_un_reparateur_naccepte_pas_une_note_vocale_comme_photo(
 def test_le_stockage_reste_dans_son_dossier(stockage, cle) -> None:
     with pytest.raises(ValueError):
         stockage.lire(cle)
+
+
+PDF = b"%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n"
+
+
+def envoyer_document(dossier: Dossier, compte, contenu: bytes, nom: str = "devis.pdf"):
+    return dossier.http.post(
+        f"{dossier.base}/messages/fichier",
+        data={"cle_envoi": str(uuid.uuid4())},
+        files={"fichier": (nom, contenu, "application/pdf")},
+        headers=compte.headers,
+    )
+
+
+def test_un_document_pdf_part_dans_le_fil_avec_son_nom(dossier: Dossier) -> None:
+    reponse = envoyer_document(dossier, dossier.cliente, PDF, "../../Devis Plomberie été.pdf")
+
+    assert reponse.status_code == 201
+    message = reponse.json()
+    assert message["type"] == "document"
+    assert message["piece_jointe"]["nom"] == "Devis Plomberie été.pdf"
+    assert message["piece_jointe"]["type_mime"] == "application/pdf"
+
+    recu = dossier.telecharger(dossier.operateur, message["piece_jointe"]["id"])
+    assert recu.content == PDF
+    assert recu.headers["content-type"] == "application/pdf"
+    assert recu.headers["x-content-type-options"] == "nosniff"
+    disposition = recu.headers["content-disposition"]
+    assert disposition.startswith('attachment; filename="fichier.pdf"')
+    assert "filename*=UTF-8''Devis%20Plomberie%20%C3%A9t%C3%A9.pdf" in disposition
+
+
+def test_un_document_trop_gros_est_refuse(dossier: Dossier, stockage, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "taille_max_document", len(PDF) - 1)
+
+    assert envoyer_document(dossier, dossier.cliente, PDF).status_code == 413
+    assert fichiers_stockes(stockage) == []
+
+
+def test_un_document_nest_pas_une_photo_de_la_demande(dossier: Dossier) -> None:
+    reponse = dossier.ajouter(dossier.cliente, PDF)
+
+    assert reponse.status_code == 415
+    assert "PDF" not in reponse.json()["detail"]
+
+
+def test_le_fil_dit_quil_accepte_les_pdf(dossier: Dossier) -> None:
+    reponse = dossier.dans_le_fil(dossier.cliente, b"<html></html>")
+
+    assert reponse.status_code == 415
+    assert "document PDF" in reponse.json()["detail"]
+
+
+def test_une_photo_du_fil_reste_nette(dossier: Dossier) -> None:
+    grande = BytesIO()
+    Image.effect_noise((3000, 2200), 30).convert("RGB").save(grande, "JPEG", quality=90)
+
+    message = dossier.dans_le_fil(dossier.cliente, grande.getvalue()).json()
+    recue = dossier.telecharger(dossier.cliente, message["piece_jointe"]["id"]).content
+
+    image = Image.open(BytesIO(recue))
+    assert max(image.size) > 1600
+    assert max(image.size) <= get_settings().photo_message_dimension_max
+    assert len(recue) <= get_settings().photo_message_octets_max
+    assert message["piece_jointe"]["nom"] is None
+
+
+@pytest.mark.parametrize(
+    ("recu", "attendu"),
+    [
+        ("devis.pdf", "devis.pdf"),
+        ("Facture.PDF", "Facture.pdf"),
+        ("C:\\Users\\awa\\plan maison", "plan maison.pdf"),
+        ("  \u202edoc\n.pdf  ", "doc.pdf"),
+        ("", "document.pdf"),
+        (None, "document.pdf"),
+        ("a" * 300 + ".pdf", "a" * 96 + ".pdf"),
+    ],
+)
+def test_nom_de_document(recu, attendu) -> None:
+    assert nom_de_document(recu) == attendu

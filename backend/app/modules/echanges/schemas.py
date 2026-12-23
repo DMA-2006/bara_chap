@@ -26,6 +26,7 @@ class PieceResume(BaseModel):
     type: TypePiece
     type_mime: str
     taille: int
+    nom: str | None = None
 
 
 class PieceLue(PieceResume):

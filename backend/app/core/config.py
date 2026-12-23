@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     taille_max_requete: int = 6 * 1024 * 1024
     taille_max_photo_recue: int = 5 * 1024 * 1024
     taille_max_vocal: int = 2 * 1024 * 1024
+    # Documents PDF envoyés dans un fil de messages (devis, facture, plan…).
+    taille_max_document: int = 5 * 1024 * 1024
+    # Les photos d'un fil de messages se regardent en grand : on les garde plus nettes.
+    photo_message_dimension_max: int = Field(default=2560, ge=800, le=4096)
+    photo_message_octets_max: int = Field(default=1_500_000, ge=200_000, le=4_000_000)
     max_fichiers_par_demande: int = 10
 
     @property

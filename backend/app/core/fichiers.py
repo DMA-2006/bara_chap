@@ -1,8 +1,11 @@
 """Contrôle des fichiers reçus. Le nom et le type annoncés par l'envoyeur sont ignorés."""
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from io import BytesIO
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import Response, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -20,22 +23,24 @@ EXTENSIONS = {
     "audio/mpeg": "mp3",
     "audio/wav": "wav",
     "audio/mp4": "m4a",
+    "application/pdf": "pdf",
 }
 _QUALITES = (85, 75, 65, 55, 45)
 
 
 @dataclass(frozen=True)
 class FichierPret:
-    type: Literal["photo", "vocal"]
+    type: Literal["photo", "vocal", "document"]
     type_mime: str
     extension: str
     contenu: bytes
 
 
-def _format_non_accepte() -> ErreurMetier:
-    return ErreurMetier(
-        415, "format_non_accepte", "Formats acceptés : photo JPEG, PNG ou WebP, note vocale"
-    )
+def _format_non_accepte(documents: bool = False) -> ErreurMetier:
+    formats = "photo JPEG, PNG ou WebP, note vocale"
+    if documents:
+        formats += ", document PDF"
+    return ErreurMetier(415, "format_non_accepte", f"Formats acceptés : {formats}")
 
 
 def _trop_gros() -> ErreurMetier:
@@ -119,21 +124,48 @@ def lire_envoi(envoi: UploadFile, maximum: int) -> bytes:
     return contenu
 
 
-def preparer_envoi(envoi: UploadFile) -> FichierPret:
-    """Accepte une photo ou une note vocale."""
+def preparer_envoi(envoi: UploadFile, *, messagerie: bool = False) -> FichierPret:
+    """Accepte une photo ou une note vocale ; dans un fil de messages (`messagerie`), aussi un
+    document PDF, et les photos y gardent une meilleure définition."""
     reglages = get_settings()
-    contenu = lire_envoi(envoi, reglages.taille_max_photo_recue)
+    maximum = reglages.taille_max_photo_recue
+    if messagerie:
+        maximum = max(maximum, reglages.taille_max_document)
+    contenu = lire_envoi(envoi, maximum)
     if _est_une_image(contenu[:12]):
-        return preparer_photo(contenu)
+        if len(contenu) > reglages.taille_max_photo_recue:
+            raise _trop_gros()
+        if not messagerie:
+            return preparer_photo(contenu)
+        return preparer_photo(
+            contenu,
+            dimension_max=reglages.photo_message_dimension_max,
+            octets_max=reglages.photo_message_octets_max,
+        )
+    if messagerie and contenu.startswith(b"%PDF-"):
+        if len(contenu) > reglages.taille_max_document:
+            raise _trop_gros()
+        return FichierPret("document", "application/pdf", "pdf", contenu)
     audio = _format_audio(contenu[:12])
     if audio is None:
-        raise _format_non_accepte()
+        raise _format_non_accepte(messagerie)
     if len(contenu) > reglages.taille_max_vocal:
         raise _trop_gros()
     return FichierPret("vocal", audio[0], audio[1], contenu)
 
 
-def reponse_fichier(contenu: bytes, type_mime: str, cache: str) -> Response:
+def nom_de_document(nom: str | None) -> str:
+    """Le nom d'un document reçu, sans chemin ni caractère de contrôle, terminé par .pdf."""
+    base = (nom or "").replace("\\", "/").rsplit("/", 1)[-1]
+    base = unicodedata.normalize("NFC", base)
+    base = "".join(c for c in base if unicodedata.category(c)[0] != "C")
+    base = re.sub(r"\s+", " ", base).strip(" .")
+    if base.lower().endswith(".pdf"):
+        base = base[:-4].rstrip(" .")
+    return f"{base[:96] or 'document'}.pdf"
+
+
+def reponse_fichier(contenu: bytes, type_mime: str, cache: str, nom: str | None = None) -> Response:
     """Sert un fichier reçu sans qu'un navigateur puisse l'interpréter autrement.
 
     Les photos, réécrites par preparer_photo, s'affichent. Les notes vocales, gardées telles
@@ -144,12 +176,16 @@ def reponse_fichier(contenu: bytes, type_mime: str, cache: str) -> Response:
     if extension is None:
         type_mime, extension = "application/octet-stream", "bin"
     disposition = "inline" if type_mime == "image/jpeg" else "attachment"
+    entete = f'{disposition}; filename="fichier.{extension}"'
+    if nom:
+        # Le vrai nom (accents compris) pour les navigateurs qui savent le lire.
+        entete += f"; filename*=UTF-8''{quote(nom, safe='')}"
     return Response(
         contenu,
         media_type=type_mime,
         headers={
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": cache,
-            "Content-Disposition": f'{disposition}; filename="fichier.{extension}"',
+            "Content-Disposition": entete,
         },
     )

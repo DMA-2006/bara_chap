@@ -30,11 +30,14 @@ class TypeMessage(StrEnum):
     TEXTE = "texte"
     PHOTO = "photo"
     VOCAL = "vocal"
+    DOCUMENT = "document"
 
 
 class TypePiece(StrEnum):
     PHOTO = "photo"
     VOCAL = "vocal"
+    # Seulement dans un fil de messages : un PDF (devis, facture, plan…).
+    DOCUMENT = "document"
 
 
 class Phase(StrEnum):
@@ -110,6 +113,8 @@ class PieceJointe(Base):
     cle_stockage: Mapped[str] = mapped_column(String(200), unique=True)
     type_mime: Mapped[str] = mapped_column(String(40))
     taille: Mapped[int]
+    # Le nom d'un document, nettoyé (nom_de_document) ; pas de nom pour une photo ou un vocal.
+    nom: Mapped[str | None] = mapped_column(String(120))
     cle_envoi: Mapped[uuid.UUID]
     # Heure de réception par le serveur.
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

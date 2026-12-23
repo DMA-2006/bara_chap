@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ErreurMetier
-from app.core.fichiers import FichierPret, preparer_envoi
+from app.core.fichiers import FichierPret, nom_de_document, preparer_envoi
 from app.core.stockage import Stockage, nouvelle_cle
 from app.modules.comptes.models import MembreEntreprise, Role, Utilisateur
 from app.modules.demandes import service as demandes
@@ -235,15 +235,17 @@ def envoyer_fichier(
     if existant:
         return existant, False
     _verifier_destinataire(db, fil, auteur)
-    pret = preparer_envoi(envoi)  # hors verrou : le traitement d'image est lent
+    # Hors verrou : le traitement d'image est lent.
+    pret = preparer_envoi(envoi, messagerie=True)
 
     verrouiller_demande(db, fil.demande.id)
     existant = _message_deja_recu(db, fil, auteur, cle_envoi)
     if existant:
         return existant, False
     message = _nouveau_message(fil, auteur, cle_envoi, type=TypeMessage(pret.type))
+    nom = nom_de_document(envoi.filename) if pret.type == "document" else None
     piece = nouvelle_piece(
-        fil.demande.id, auteur.id, cle_envoi, pret, phase=Phase.MESSAGE, message=message
+        fil.demande.id, auteur.id, cle_envoi, pret, phase=Phase.MESSAGE, message=message, nom=nom
     )
     enregistrer_avec_fichier(db, stockage, piece, pret)
     return message, True
