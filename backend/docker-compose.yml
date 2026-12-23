@@ -1,0 +1,49 @@
+# Développement uniquement : base de données et boîte aux lettres.
+# Ports décalés (5434, 1026, 8026) pour éviter les conflits avec d'autres projets.
+name: barachap
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: barachap
+      POSTGRES_PASSWORD: barachap
+      POSTGRES_DB: barachap
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U barachap -d barachap"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Boîte aux lettres de développement : reçoit tous les e-mails (codes de connexion,
+  # notifications) et les montre sur http://127.0.0.1:8026. Rien ne part vraiment.
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:1026:1025"   # SMTP, sans chiffrement (SMTP_SECURITE=aucune)
+      - "127.0.0.1:8026:8025"   # boîte de réception dans le navigateur
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Itinéraires par la route (carte OpenStreetMap de la Côte d'Ivoire). Préparer la carte une
+  # fois : scripts/preparer_itineraires.sh (voir docs/itineraires.md), puis
+  # `docker compose --profile itineraires up -d` et OSRM_URL=http://127.0.0.1:5005.
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: [itineraires]
+    command: osrm-routed --algorithm mld /data/cote-divoire.osrm
+    volumes:
+      - ./var/osrm:/data:ro
+    ports:
+      - "127.0.0.1:5005:5000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,42 @@
+/*
+ * Impression d'une facture (« Télécharger en PDF ») : une feuille A4 seule, sans la coque.
+ * La facture à imprimer est rendue dans `.zone-impression`, enfant direct de <body> : tout le
+ * reste est masqué à l'impression, elle seule est masquée à l'écran.
+ */
+.zone-impression {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body > *:not(.zone-impression) {
+    display: none !important;
+  }
+
+  .zone-impression {
+    display: block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .zone-impression .facture-feuille {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 6mm 0 0 !important;
+    max-width: none !important;
+  }
+
+  .zone-impression tr,
+  .zone-impression .facture-bloc {
+    break-inside: avoid;
+  }
+}

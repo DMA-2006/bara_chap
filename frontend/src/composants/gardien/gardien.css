@@ -1,0 +1,109 @@
+/* Les mouvements du Gardien : transform et opacity seulement, courbes douces. */
+.gardien * {
+  transform-box: fill-box;
+}
+
+.gardien-tete {
+  transform-origin: 50% 100%;
+  animation: gardien-souffle 4.5s ease-in-out infinite;
+}
+@keyframes gardien-souffle {
+  50% {
+    transform: translateY(-2px) rotate(-1deg);
+  }
+}
+
+.gardien-pupilles {
+  transform: translateX(var(--regard, 0px));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gardien[data-humeur='repos'] .gardien-pupilles,
+.gardien[data-humeur='triste'] .gardien-pupilles {
+  transform: none;
+}
+.gardien[data-humeur='regarde'] .gardien-pupilles {
+  transform: translate(var(--regard, 0px), 3px);
+}
+
+/* Les yeux : clignement au repos, fermeture pour cacher. */
+.gardien-yeux {
+  transform-origin: 50% 55%;
+  transition: transform 0.18s ease-in;
+}
+.gardien[data-humeur='repos'] .gardien-yeux,
+.gardien[data-humeur='regarde'] .gardien-yeux {
+  animation: gardien-clin 4.2s ease-in-out infinite;
+}
+.gardien-yeux-fermes {
+  transform: scaleY(0.05);
+  animation: none;
+}
+@keyframes gardien-clin {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+.gardien-paupieres {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.gardien-paupieres-visibles {
+  opacity: 1;
+  transition-delay: 0.1s;
+}
+
+.gardien-sourcils path {
+  transition: transform 0.3s ease;
+  transform-origin: 50% 50%;
+}
+.gardien[data-humeur='triste'] .gardien-sourcil-g {
+  transform: rotate(-14deg) translateY(2px);
+}
+.gardien[data-humeur='triste'] .gardien-sourcil-d {
+  transform: rotate(14deg) translateY(2px);
+}
+.gardien[data-humeur='regarde'] .gardien-sourcils path,
+.gardien[data-humeur='coucou'] .gardien-sourcils path {
+  transform: translateY(-3px);
+}
+
+/* Les mains montent des épaules jusqu'aux yeux. */
+.gardien-main {
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 0.2s ease;
+}
+.gardien-main[data-position='bas'] {
+  opacity: 0;
+  transform: translateY(70px) scale(0.85);
+}
+.gardien-main[data-position='devant'] {
+  transform: none;
+}
+.gardien-main-g[data-position='coucou'] {
+  transform: translate(-10px, 10px) rotate(-12deg);
+}
+.gardien-main-d[data-position='coucou'] {
+  transform: translate(10px, 10px) rotate(12deg);
+}
+
+.gardien[data-humeur='content'] .gardien-tete {
+  animation: gardien-joie 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+}
+@keyframes gardien-joie {
+  40% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gardien-tete,
+  .gardien-yeux {
+    animation: none !important;
+  }
+}

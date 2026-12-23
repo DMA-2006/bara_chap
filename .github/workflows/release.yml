@@ -35,7 +35,7 @@ jobs:
       - name: Construire et envoyer l'image
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --target api -t "$image:$GITHUB_REF_NAME" .
+          docker build --target api -t "$image:$GITHUB_REF_NAME" backend
           docker push "$image:$GITHUB_REF_NAME"
           docker tag "$image:$GITHUB_REF_NAME" "$image:$GITHUB_SHA"
           docker push "$image:$GITHUB_SHA"

@@ -1,0 +1,344 @@
+/*
+ * Le radar : il émet des salves d'ondes lumineuses depuis « Vous », les anneaux clignotent à
+ * leur passage, un faisceau tourne, des signaux s'allument et s'éteignent ; un pro détecté
+ * s'allume à sa place avec un écho. Tout est coupé (version sobre) si l'on préfère moins
+ * d'animations.
+ */
+
+/* Le fond de l'écran : le rouge du logo, profond, éclairé depuis le radar. */
+.radar-ecran {
+  background-color: #5a0a0e;
+  background-image:
+    radial-gradient(60% 45% at 50% 38%, rgb(255 110 70 / 0.55), transparent 70%),
+    radial-gradient(120% 85% at 50% 38%, #d8161f 0%, #a10e16 42%, #5e070c 78%, #3a0407 100%);
+}
+.radar-ecran::backdrop {
+  background: transparent;
+}
+/* L'écran s'ouvre comme une onde : un cercle qui grandit depuis le bouton. */
+.radar-entree {
+  animation: radar-entree 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes radar-entree {
+  from {
+    clip-path: circle(0% at 50% 30%);
+  }
+  to {
+    clip-path: circle(150% at 50% 30%);
+  }
+}
+/* Un grain de points très léger : de la matière sans bruit. */
+.radar-trame {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(75% 60% at 50% 38%, black, transparent);
+}
+
+/* Le disque : carré, aussi grand que l'écran le permet. */
+.radar-disque {
+  width: min(84vw, 52dvh, 540px);
+  aspect-ratio: 1;
+}
+/* La version miniature (bouton de l'annuaire). */
+.radar-mini {
+  width: 76px;
+  aspect-ratio: 1;
+}
+
+/* Les anneaux fixes, qui clignotent quand une salve passe. */
+.radar-anneau {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  animation: radar-flash 2.8s ease-out infinite;
+}
+@keyframes radar-flash {
+  0%,
+  100% {
+    border-color: rgb(255 255 255 / 0.16);
+    box-shadow: none;
+  }
+  12% {
+    border-color: rgb(255 255 255 / 0.55);
+    box-shadow:
+      0 0 14px rgb(255 255 255 / 0.25),
+      inset 0 0 14px rgb(255 255 255 / 0.12);
+  }
+  30% {
+    border-color: rgb(255 255 255 / 0.16);
+    box-shadow: none;
+  }
+}
+
+/* Les graduations du cadran, tout autour du disque : une tous les 6°, plus marquée tous les 30°. */
+.radar-graduations {
+  background:
+    repeating-conic-gradient(from -0.6deg, rgb(255 255 255 / 0.5) 0deg 1.2deg, transparent 1.2deg 30deg),
+    repeating-conic-gradient(from -0.3deg, rgb(255 255 255 / 0.22) 0deg 0.6deg, transparent 0.6deg 6deg);
+  mask-image: radial-gradient(circle, transparent 66.5%, black 67%, black 70%, transparent 70.5%);
+}
+
+/* La croix de visée, à peine visible. */
+.radar-croix {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.09)) center / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.09)) center / 100% 1px no-repeat;
+}
+
+/* Le faisceau qui tourne. */
+.radar-faisceau {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 290deg,
+    rgb(255 255 255 / 0.04) 310deg,
+    rgb(255 255 255 / 0.32) 358deg,
+    rgb(255 255 255 / 0.6) 360deg
+  );
+  mask-image: radial-gradient(circle, black 55%, transparent 71%);
+  animation: radar-tour 4s linear infinite;
+}
+@keyframes radar-tour {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Une salve : trois ondes lumineuses très proches, puis un silence. */
+.radar-onde {
+  border: 2px solid rgb(255 255 255 / 0.95);
+  box-shadow:
+    0 0 22px 2px rgb(255 255 255 / 0.45),
+    inset 0 0 22px rgb(255 255 255 / 0.22);
+  opacity: 0;
+  animation: radar-salve 2.8s cubic-bezier(0.18, 0.7, 0.3, 1) infinite;
+}
+.radar-onde:nth-child(2) {
+  animation-delay: 0.25s;
+  border-width: 1.5px;
+}
+.radar-onde:nth-child(3) {
+  animation-delay: 0.5s;
+  border-width: 1px;
+}
+@keyframes radar-salve {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  62% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Le halo de « Vous » : il s'allume à chaque salve, puis s'éteint. */
+.radar-halo {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.75), rgb(255 200 170 / 0.25) 40%, transparent 70%);
+  animation: radar-halo 2.8s ease-out infinite;
+}
+@keyframes radar-halo {
+  0% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  45%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+}
+
+/* Les signaux : de petits points qui clignotent, chacun à son rythme. */
+.radar-signal {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: white;
+  box-shadow: 0 0 10px 2px rgb(255 255 255 / 0.7);
+  opacity: 0;
+  animation: radar-scintille 3.6s ease-in-out infinite;
+}
+@keyframes radar-scintille {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  22% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  34% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  46% {
+    opacity: 0;
+  }
+}
+
+/* Un pro détecté : il apparaît d'un rebond… */
+.radar-trouve {
+  animation: radar-trouve 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes radar-trouve {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* … avec deux échos de sa couleur… */
+.radar-echo {
+  opacity: 0;
+  animation: radar-echo 1.6s ease-out both;
+}
+.radar-echo + .radar-echo {
+  animation-delay: 0.32s;
+}
+@keyframes radar-echo {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+/* … puis une lueur qui respire. */
+.radar-lueur {
+  animation: radar-lueur 2.6s ease-in-out 0.7s infinite;
+}
+@keyframes radar-lueur {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px rgb(255 255 255 / 0.18),
+      0 0 22px 4px var(--lueur);
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgb(255 255 255 / 0.1),
+      0 0 34px 8px var(--lueur);
+  }
+}
+
+/* Le compteur qui monte. */
+.radar-compte {
+  display: inline-block;
+  animation: radar-compte 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes radar-compte {
+  from {
+    transform: translateY(40%) scale(0.7);
+    opacity: 0;
+  }
+}
+
+/* Les pros trouvés qui glissent dans le bandeau du bas. */
+.radar-arrivee {
+  animation: radar-arrivee 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes radar-arrivee {
+  from {
+    transform: translateY(18px) scale(0.92);
+    opacity: 0;
+  }
+}
+
+/* La fin : la liste monte du bas et recouvre le radar, qui s'éloigne. */
+.radar-feuille {
+  animation: radar-feuille 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes radar-feuille {
+  from {
+    transform: translateY(100%);
+    border-radius: 32px 32px 0 0;
+  }
+  to {
+    transform: none;
+    border-radius: 0;
+  }
+}
+.radar-recul {
+  animation: radar-recul 0.46s ease-in both;
+}
+@keyframes radar-recul {
+  to {
+    transform: translateY(-6%) scale(0.9);
+    opacity: 0.3;
+  }
+}
+
+/* La recherche est finie : le faisceau s'éteint, les ondes ralentissent et s'adoucissent, les
+   signaux se taisent. Les pros trouvés restent seuls à briller. */
+.radar-faisceau {
+  transition: opacity 0.9s ease;
+}
+.radar-calme .radar-faisceau {
+  opacity: 0;
+  animation-play-state: paused;
+}
+.radar-calme .radar-signal {
+  animation: none;
+  opacity: 0;
+}
+.radar-calme .radar-onde {
+  animation-duration: 5s;
+  border-color: rgb(255 255 255 / 0.5);
+  box-shadow: 0 0 14px rgb(255 255 255 / 0.2);
+}
+.radar-calme .radar-anneau {
+  animation-duration: 5s;
+}
+.radar-calme .radar-halo {
+  animation-duration: 5s;
+}
+
+/* Le bloc d'entrée de l'annuaire : la petite onde, plus lente. */
+.radar-mini .radar-onde {
+  border-width: 1.5px;
+  box-shadow: 0 0 10px 1px rgb(255 255 255 / 0.4);
+  animation-duration: 3.4s;
+}
+.radar-mini .radar-faisceau {
+  animation-duration: 4.8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-entree,
+  .radar-anneau,
+  .radar-halo,
+  .radar-trouve,
+  .radar-lueur,
+  .radar-compte,
+  .radar-arrivee,
+  .radar-feuille,
+  .radar-recul {
+    animation: none;
+  }
+  .radar-faisceau,
+  .radar-onde,
+  .radar-signal,
+  .radar-echo {
+    display: none;
+  }
+}

@@ -1,0 +1,61 @@
+/*
+ * Le pop-up de bienvenue : le voile s'assombrit, la carte monte avec un rebond, la bulle du
+ * Gardien éclot, quelques confettis tombent une fois. « Mouvement réduit » coupe tout.
+ */
+.bienvenue-voile {
+  animation: bienvenue-voile 0.35s ease-out both;
+}
+@keyframes bienvenue-voile {
+  from {
+    opacity: 0;
+  }
+}
+
+.bienvenue-carte {
+  animation: bienvenue-carte 0.65s cubic-bezier(0.34, 1.4, 0.64, 1) 0.1s both;
+}
+@keyframes bienvenue-carte {
+  from {
+    opacity: 0;
+    transform: translateY(80px) scale(0.92);
+  }
+}
+
+.bienvenue-bulle {
+  transform-origin: 50% 100%;
+  animation: bienvenue-bulle 0.5s cubic-bezier(0.34, 1.7, 0.64, 1) 0.7s both;
+}
+@keyframes bienvenue-bulle {
+  from {
+    opacity: 0;
+    transform: scale(0.4) translateY(10px);
+  }
+}
+
+.bienvenue-confetti {
+  animation: bienvenue-confetti 2.6s cubic-bezier(0.3, 0.6, 0.5, 1) both;
+}
+@keyframes bienvenue-confetti {
+  from {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(105dvh) rotate(calc(var(--tour, 1) * 540deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bienvenue-voile,
+  .bienvenue-carte,
+  .bienvenue-bulle {
+    animation: none;
+  }
+  .bienvenue-confetti {
+    display: none;
+  }
+}

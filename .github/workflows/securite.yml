@@ -33,7 +33,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: astral-sh/setup-uv@v7
-      - run: |
+      - working-directory: backend
+        run: |
           uv export --locked --no-dev --format requirements-txt -o /tmp/dependances.txt
           uvx pip-audit --disable-pip -r /tmp/dependances.txt
 
